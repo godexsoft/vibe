@@ -1,0 +1,26 @@
+name: Check PR title
+
+# PRs are squash-merged, so the PR title becomes the commit subject on main.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  check-title:
+    name: check-title
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Require a 'type: Subject' title"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='build|feat|fix|docs|test|ci|style|refactor|perf|chore|release'
+          if [[ ! "${TITLE}" =~ ^(${types}):\ [A-Z\[] ]]; then
+            echo "::error::PR title '${TITLE}' must look like 'type: Subject'."
+            echo "Allowed types: ${types//|/, }."
+            echo "Start the subject with an uppercase letter, e.g. 'feat: Add spell for X'."
+            exit 1
+          fi

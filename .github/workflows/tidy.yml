@@ -136,7 +136,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         with:
-          commit-message: "[CI] clang-tidy auto fixes"
+          commit-message: "style: Apply clang-tidy auto fixes"
           committer: GitHub Actions <github-actions@github.com>
           author: ${{ github.actor }} <${{ github.actor }}@users.noreply.github.com>
           branch: "clang_tidy/autofix"
@@ -145,7 +145,7 @@ jobs:
           add-paths: |
             src/**
             tests/**
-          title: "style: clang-tidy auto fixes"
+          title: "style: Apply clang-tidy auto fixes"
           body: "Fixes #${{ steps.create_issue.outputs.issue_number }}. Please review the clang-tidy fixes before merging."
           reviewers: ${{ github.actor }}
 
