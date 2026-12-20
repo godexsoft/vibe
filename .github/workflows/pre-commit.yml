@@ -7,6 +7,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   run-hooks:
     runs-on: ubuntu-latest
@@ -32,6 +36,7 @@ jobs:
       - name: Run pre-commit
         env:
           VIBE_USE_LOCAL: "1"
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           nix develop path:.#clang --command \
             cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
