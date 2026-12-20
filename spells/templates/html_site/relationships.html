@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Inheritance diagram</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>Inheritance diagram</h1>
+    <p>
+      Choose a class to see its bases and derived classes. Select a node to
+      explore from there.
+    </p>
+    <div class="relationship-controls">
+      <label for="relationship-search">Class</label>
+      <div class="graph-search">
+        <input
+          id="relationship-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search for a class"
+        />
+      </div>
+      <label for="relationship-base-depth">Base hops</label>
+      <select id="relationship-base-depth">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <label for="relationship-derived-depth">Derived hops</label>
+      <select id="relationship-derived-depth">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <a
+        id="relationship-documentation"
+        class="index-link index-link-small"
+        href="classes.html"
+        >Open class page</a
+      >
+    </div>
+    <div class="relationship-legend" aria-label="Diagram legend">
+      <span
+        ><i class="relationship-swatch class" aria-hidden="true"></i>
+        Class</span
+      >
+      <span
+        ><i class="relationship-swatch struct" aria-hidden="true"></i>
+        Struct</span
+      >
+      <span
+        ><i class="relationship-swatch union" aria-hidden="true"></i>
+        Union</span
+      >
+      <span
+        ><i class="relationship-swatch focused" aria-hidden="true"></i>
+        Selected</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="public" aria-hidden="true"></i> Public</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="protected" aria-hidden="true"></i> Protected</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="private" aria-hidden="true"></i> Private</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="virtual" aria-hidden="true"></i> Virtual inheritance</span
+      >
+    </div>
+    <p id="relationship-selection"></p>
+    <p id="relationship-summary" role="status"></p>
+    <div
+      id="relationship-graph"
+      aria-label="Interactive inheritance graph"
+    ></div>
+    <div id="relationship-details" class="callgraph-sites" aria-live="polite">
+      Select an arrow to inspect the inheritance declaration.
+    </div>
+    <p class="muted">
+      Arrows point from a base class to a derived class. Scroll to zoom; drag to
+      pan. The view shows up to 200 nearby classes and 500 links.
+    </p>
+  </main>
+  <script src="search-index.js" defer></script>
+  <script src="kind-icons.js" defer></script>
+  <script src="site.js" defer></script>
+  <script src="cytoscape.min.js" defer></script>
+  <script src="relationships-data.js" defer></script>
+  <script src="graph-search.js" defer></script>
+  <script src="relationships.js" defer></script>
+</html>

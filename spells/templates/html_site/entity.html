@@ -1,0 +1,117 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{ escapeHtml(displayName(pageTitle, displayRootNamespace)) }}</title
+  ><link rel="stylesheet" href="entity.css" /><link
+    rel="stylesheet"
+    href="site.css"
+  />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(displayName(pageTitle, displayRootNamespace)) }}</h1>
+    {% if kind == "class" or kind == "struct" or (kind == "union" and item.name
+    != "") or kind == "namespaces" %}
+    <div class="entity-page-toolbar">
+      <div class="listing-actions entity-page-actions">
+        {% if kind == "class" or kind == "struct" or (kind == "union" and
+        item.name != "") %}
+        <a
+          class="index-link"
+          data-relationship-link
+          data-record-name="{{ escapeHtml(item.name) }}"
+          href="relationships.html"
+          >View inheritance diagram →</a
+        >
+        <a
+          class="index-link"
+          data-usage-link
+          data-record-name="{{ escapeHtml(item.name) }}"
+          href="usage.html"
+          >View class relationships →</a
+        >
+        {% endif %} {% if kind == "namespaces" %}
+        <a
+          class="index-link"
+          data-namespace-map-link
+          data-namespace-name="{{ escapeHtml(item.name) }}"
+          href="namespace-map.html"
+          >View namespace map →</a
+        >
+        {% endif %}
+      </div>
+    </div>
+    {% endif %} {% if length(topicLinks) > 0 %}
+    <p class="topic-affiliations">
+      Topics: {% for topic in topicLinks %}<a href="{{ topic.url }}"
+        >{{ escapeHtml(topic.name) }}</a
+      >{% if not loop.is_last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %} {% if kind == "class" %}{% set class = item %}{% include
+    "blocks/class.html" %} {% else if kind == "struct" %}{% set struct = item
+    %}{% include "blocks/struct.html" %} {% else if kind == "union" %}{% set un
+    = item %}{% include "blocks/union.html" %} {% else if kind == "namespaces"
+    %}{% set namespace = item %}{% include "blocks/namespace.html" %} {% else if
+    kind == "concepts" %}{% set definition = item %}{% include
+    "blocks/concept.html" %}{% endif %} {% if kind != "namespaces" %}{% include
+    "blocks/compile_time_constructs.html" %}{% endif %} {% include
+    "blocks/reflected_by.html" %} {% if kind == "namespaces" %} {% include
+    "declarations.html" %} {% endif %} {% if (kind == "class" or kind ==
+    "struct") and length(inherited) > 0 %}
+    <h4 data-access-heading>Inherited members</h4>
+    <ul class="member-list inherited-members" data-access-list>
+      {% for member in inherited %}
+      <li data-access="{{ member.access }}">
+        <span class="kind">{{ member.kind }}</span>
+        <a href="{{ member.url }}">{{ escapeHtml(member.name) }}</a>
+        <span class="muted">from {{ escapeHtml(member.owner) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if kind == "namespaces" %} {% if length(contents.namespaces)
+    > 0 %}
+    <h2>Nested namespaces</h2>
+    <ul>
+      {% for child in contents.namespaces %}
+      <li>
+        <a href="{{ child.url }}"
+          >{{ escapeHtml(displayName(child.name, displayRootNamespace)) }}</a
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(contents.records) > 0 %}
+    <h2>Types</h2>
+    <ul>
+      {% for record in contents.records %}
+      <li>
+        <a href="{{ record.url }}"
+          >{{ escapeHtml(displayName(record.name, displayRootNamespace)) }}</a
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(contents.concepts) > 0 %}
+    <h2>Concepts</h2>
+    <ul>
+      {% for concept in contents.concepts %}
+      <li>
+        <a href="{{ concept.url }}"
+          >{{ escapeHtml(displayName(concept.name, displayRootNamespace)) }}</a
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(contents.functions) > 0 %}
+    <h2>Functions</h2>
+    {% for function in contents.functions %} {% include "blocks/function.html"
+    %} {% endfor %}{% endif %} {% endif %}
+  </main>
+</html>

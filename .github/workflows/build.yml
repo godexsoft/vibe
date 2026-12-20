@@ -1,0 +1,19 @@
+name: Build and Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+      fail-fast: false
+    uses: ./.github/workflows/reusable-build.yml
+    with:
+      compiler: ${{ matrix.compiler }}
+      run_tests: true
+    secrets: inherit

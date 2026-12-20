@@ -1,0 +1,21 @@
+name: Bug report
+description: Report a reproducible problem in Vibe
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the command you ran and the result you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Provide a small source file, spell, or repository link when possible.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vibe version or commit

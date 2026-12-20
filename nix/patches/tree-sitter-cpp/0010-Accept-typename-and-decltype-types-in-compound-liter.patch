@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:09 +0000
+Subject: [PATCH 10/27] Accept typename and decltype types in compound literals
+
+
+diff --git a/grammar.js b/grammar.js
+index 11043bf..c99c04a 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1411,6 +1411,8 @@ module.exports = grammar(C, {
+         field('type', choice(
+           $._class_name,
+           $.primitive_type,
++          $.decltype,
++          seq('typename', alias($.qualified_type_identifier, $.qualified_identifier)),
+           seq(optional('typename'), $.splice_type_specifier))),
+         field('value', $.initializer_list),
+       ),
+diff --git a/test/corpus/vibe-compound-literals.txt b/test/corpus/vibe-compound-literals.txt
+new file mode 100644
+index 0000000..f2105a8
+--- /dev/null
++++ b/test/corpus/vibe-compound-literals.txt
+@@ -0,0 +1,46 @@
++================================================================================
++Compound literals with typename and decltype types
++================================================================================
++
++T f() {
++  auto i = typename decltype(c)::const_iterator{it};
++  g(decltype(v){}, 1);
++  return typename T::value_type{};
++}
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (type_identifier)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (declaration
++        (placeholder_type_specifier
++          (auto))
++        (init_declarator
++          (identifier)
++          (compound_literal_expression
++            (qualified_identifier
++              (decltype
++                (identifier))
++              (type_identifier))
++            (initializer_list
++              (identifier)))))
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (compound_literal_expression
++              (decltype
++                (identifier))
++              (initializer_list))
++            (number_literal))))
++      (return_statement
++        (compound_literal_expression
++          (qualified_identifier
++            (namespace_identifier)
++            (type_identifier))
++          (initializer_list))))))

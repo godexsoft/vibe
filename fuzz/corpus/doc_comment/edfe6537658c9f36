@@ -1,0 +1,11 @@
+/**
+     * @brief Resolves a name through bindings, testing candidate names with @p exists.
+     *
+     * Tries the name's own file before other files, and using-directives only after other bindings.
+     *
+     * @param name The name as written
+     * @param scope The qualified scope in which the name is written
+     * @param position Where the name is written
+     * @param exists Whether a qualified name, such as `::api::read`, names a declaration of the wanted kind
+     * @return The single declaration found, or why there is none
+     */

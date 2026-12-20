@@ -1,0 +1,3 @@
+/**
+     * @brief Whether the span is `@a`, `@e`, or `@em` emphasis markup rather than a link.
+     */

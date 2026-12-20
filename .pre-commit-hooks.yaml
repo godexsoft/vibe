@@ -1,0 +1,21 @@
+- id: vibe-lint-doc
+  name: Vibe documentation diagnostics
+  entry: vibe cast lint-doc
+  language: system
+  types: [c++]
+  pass_filenames: false
+
+- id: vibe-check-doc
+  name: Vibe public API documentation coverage
+  entry: vibe cast check-doc
+  language: system
+  types: [c++]
+  pass_filenames: false
+
+# A project must provide .spells/lint-doc-style.lua to use this optional hook.
+- id: vibe-lint-doc-style
+  name: Vibe project documentation style
+  entry: vibe cast lint-doc-style
+  language: system
+  types: [c++]
+  pass_filenames: false

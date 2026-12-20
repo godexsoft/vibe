@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:06 +0000
+Subject: [PATCH 03/27] Accept explicit instantiation of a class template
+
+
+diff --git a/grammar.js b/grammar.js
+index 1529b92..380aed1 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -431,7 +431,7 @@ module.exports = grammar(C, {
+       optional('extern'),
+       'template',
+       optional($._declaration_specifiers),
+-      field('declarator', $._declarator),
++      field('declarator', optional($._declarator)),
+       ';',
+     )),
+
+diff --git a/test/corpus/vibe-explicit-instantiation.txt b/test/corpus/vibe-explicit-instantiation.txt
+new file mode 100644
+index 0000000..043e74b
+--- /dev/null
++++ b/test/corpus/vibe-explicit-instantiation.txt
+@@ -0,0 +1,48 @@
++================================================================================
++Explicit instantiation of class templates
++================================================================================
++
++template class Liquidity<IOU, XRP>;
++extern template class std::vector<int>;
++template struct S<int>;
++template void f<int>(int);
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (template_instantiation
++    (class_specifier
++      (template_type
++        (type_identifier)
++        (template_argument_list
++          (type_descriptor
++            (type_identifier))
++          (type_descriptor
++            (type_identifier))))))
++  (template_instantiation
++    (class_specifier
++      (qualified_identifier
++        (namespace_identifier)
++        (template_type
++          (type_identifier)
++          (template_argument_list
++            (type_descriptor
++              (primitive_type)))))))
++  (template_instantiation
++    (struct_specifier
++      (template_type
++        (type_identifier)
++        (template_argument_list
++          (type_descriptor
++            (primitive_type))))))
++  (template_instantiation
++    (primitive_type)
++    (function_declarator
++      (template_function
++        (identifier)
++        (template_argument_list
++          (type_descriptor
++            (primitive_type))))
++      (parameter_list
++        (parameter_declaration
++          (primitive_type))))))

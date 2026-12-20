@@ -1,0 +1,2 @@
+includePaths:
+  - "^@VIBE_MULL_SOURCE_REGEX@/src/"

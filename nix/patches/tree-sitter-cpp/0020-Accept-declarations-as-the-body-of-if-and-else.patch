@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:13 +0000
+Subject: [PATCH 20/27] Accept declarations as the body of if and else
+
+
+diff --git a/grammar.js b/grammar.js
+index d7eeaac..22642dd 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -994,10 +994,16 @@ module.exports = grammar(C, {
+       'if',
+       optional('constexpr'),
+       field('condition', $.condition_clause),
+-      field('consequence', $.statement),
++      field('consequence', choice($.statement, $._substatement_declaration)),
+       optional(field('alternative', $.else_clause)),
+     )),
+
++    else_clause: $ => seq('else', choice($.statement, $._substatement_declaration)),
++
++    // A declaration as the whole body of an `if` or `else`, `if (x) [[maybe_unused]] auto p = f();`,
++    // which C++ allows as if it were in braces.
++    _substatement_declaration: $ => prec.dynamic(-1, $.declaration),
++
+     // Using prec(1) instead of prec.dynamic(1) causes issues with the
+     // range loop's declaration specifiers if `int` is passed in, it'll
+     // always prefer the standard for loop and give us a parse error.
+diff --git a/test/corpus/vibe-substatement-declarations.txt b/test/corpus/vibe-substatement-declarations.txt
+new file mode 100644
+index 0000000..522f4cc
+--- /dev/null
++++ b/test/corpus/vibe-substatement-declarations.txt
+@@ -0,0 +1,64 @@
++================================================================================
++Declarations as if and else bodies
++================================================================================
++
++void f() {
++  if (prepend(node) != 0) [[maybe_unused]] auto const* inserted = anchor.release();
++  if (x) int y = 1; else int z = 2;
++  if (a) b(c);
++}
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (if_statement
++        (condition_clause
++          (binary_expression
++            (call_expression
++              (identifier)
++              (argument_list
++                (identifier)))
++            (number_literal)))
++        (declaration
++          (attribute_declaration
++            (attribute
++              (identifier)))
++          (placeholder_type_specifier
++            (auto))
++          (type_qualifier)
++          (init_declarator
++            (pointer_declarator
++              (identifier))
++            (call_expression
++              (field_expression
++                (identifier)
++                (field_identifier))
++              (argument_list)))))
++      (if_statement
++        (condition_clause
++          (identifier))
++        (declaration
++          (primitive_type)
++          (init_declarator
++            (identifier)
++            (number_literal)))
++        (else_clause
++          (declaration
++            (primitive_type)
++            (init_declarator
++              (identifier)
++              (number_literal)))))
++      (if_statement
++        (condition_clause
++          (identifier))
++        (expression_statement
++          (call_expression
++            (identifier)
++            (argument_list
++              (identifier))))))))

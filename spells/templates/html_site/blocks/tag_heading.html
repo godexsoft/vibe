@@ -1,0 +1,2 @@
+{{ escapeHtml(default(tag.siteLabel, tag.kind)) }}{% if existsIn(tag,
+"siteSubject") %} <code>{{ escapeHtml(tag.siteSubject) }}</code>{% endif %}

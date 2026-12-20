@@ -1,0 +1,60 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <title>Vibe</title>
+  <defs>
+    <radialGradient id="backdrop" cx="30%" cy="22%" r="95%">
+      <stop offset="0" stop-color="#24124A"/>
+      <stop offset="0.55" stop-color="#0E0B26"/>
+      <stop offset="1" stop-color="#06061A"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="128" x2="128" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00E5FF"/>
+      <stop offset="1" stop-color="#FF2BD6"/>
+    </linearGradient>
+    <linearGradient id="stroke" x1="28" y1="96" x2="100" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00F0FF"/>
+      <stop offset="0.5" stop-color="#7A6BFF"/>
+      <stop offset="1" stop-color="#FF2BD6"/>
+    </linearGradient>
+    <radialGradient id="cyanWash" cx="96" cy="104" r="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#00E5FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="magentaWash" cx="26" cy="20" r="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF2BD6" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#FF2BD6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sparkle" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#FFD6F7"/>
+      <stop offset="1" stop-color="#FF2BD6"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="halo" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <clipPath id="badge">
+      <rect width="128" height="128" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#badge)">
+    <rect width="128" height="128" fill="url(#backdrop)"/>
+    <rect width="128" height="128" fill="url(#cyanWash)"/>
+    <rect width="128" height="128" fill="url(#magentaWash)"/>
+  </g>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="26.5" fill="none" stroke="url(#rim)" stroke-width="3" opacity="0.55"/>
+
+  <!-- A V for Vibe that is also a passing check, drawn by the spell's sparkle. -->
+  <path d="M29 63 L53 92 L95 37" fill="none" stroke="url(#stroke)" stroke-width="16" stroke-linecap="round"
+        stroke-linejoin="round" filter="url(#glow)" opacity="0.85"/>
+  <path d="M29 63 L53 92 L95 37" fill="none" stroke="url(#stroke)" stroke-width="13" stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <path d="M33 64 L53 88" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.3"/>
+
+  <circle cx="103" cy="27" r="11" fill="#FF2BD6" filter="url(#halo)" opacity="0.9"/>
+  <path d="M103 11 Q103 27 119 27 Q103 27 103 43 Q103 27 87 27 Q103 27 103 11 Z" fill="url(#sparkle)"/>
+  <path d="M84 13 Q84 17 88 17 Q84 17 84 21 Q84 17 80 17 Q84 17 84 13 Z" fill="#9FF7FF"/>
+  <circle cx="115" cy="47" r="2.2" fill="#00F0FF"/>
+</svg>

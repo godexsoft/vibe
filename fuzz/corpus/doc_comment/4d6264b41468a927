@@ -1,0 +1,10 @@
+/**
+ * @brief Applies `fn::filter(predicate, onError)` to a std::expected.
+ *
+ * @tparam Result The std::expected type
+ * @tparam Predicate A predicate taking the value
+ * @tparam OnError A callable taking the value and returning an error
+ * @param result The value to filter
+ * @param operation The predicate and error callable
+ * @return @p result if it holds an error or its value satisfies the predicate, otherwise `onError(value)` as the error
+ */

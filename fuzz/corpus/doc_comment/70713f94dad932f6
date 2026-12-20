@@ -1,0 +1,6 @@
+/**
+     * @brief Returns the name of a capture, such as `name` for `@name`.
+     *
+     * @param index The capture index reported in a match
+     * @return The capture name without the `@`
+     */

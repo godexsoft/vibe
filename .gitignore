@@ -1,0 +1,10 @@
+output
+.cache
+/build*/
+clang-tidy-output
+compile_commands.json
+/.direnv/
+.zed
+.vscode
+.DS_Store
+/plans

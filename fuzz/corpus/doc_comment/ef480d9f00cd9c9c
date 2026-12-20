@@ -1,0 +1,7 @@
+/**
+ * @brief Matches nodes whose type is none of the given types.
+ *
+ * @tparam Types Types convertible to std::string_view
+ * @param types The rejected node types, such as `comment`
+ * @return A predicate taking a Node
+ */

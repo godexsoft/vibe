@@ -1,0 +1,107 @@
+name: Fuzzing
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Fuzzing time per target, in seconds"
+        default: "300"
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: doc_comment
+            dict: doxygen.dict
+          - target: scan
+            dict: cpp.dict
+    env:
+      SECONDS_PER_TARGET: ${{ inputs.seconds || '300' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.2.0
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+            experimental-features = nix-command flakes
+
+      - name: Setup Cachix
+        uses: cachix/cachix-action@v18
+        with:
+          name: vibedox
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: Configure CMake with libFuzzer
+        run: |
+          nix develop path:.#clang --command \
+            cmake -B build-fuzz \
+                  -GNinja \
+                  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                  -DENABLE_FUZZING=On
+
+      - name: Build fuzz target
+        run: |
+          nix develop path:.#clang --command \
+            cmake --build build-fuzz --target vibe_fuzz_${{ matrix.target }}
+
+      # The grown corpus carries over between runs through the cache, not the repository.
+      - name: Restore corpus
+        uses: actions/cache/restore@v6
+        with:
+          path: build-fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+
+      # bash with pipefail, so a crash still fails the step through tee.
+      - name: Fuzz
+        shell: bash
+        run: |
+          mkdir -p build-fuzz/corpus/${{ matrix.target }} build-fuzz/artifacts
+          nix develop path:.#clang --command \
+            ./build-fuzz/vibe_fuzz_${{ matrix.target }} \
+              build-fuzz/corpus/${{ matrix.target }} fuzz/corpus/${{ matrix.target }} \
+              -dict=fuzz/dict/${{ matrix.dict }} \
+              -max_total_time="$SECONDS_PER_TARGET" \
+              -artifact_prefix=build-fuzz/artifacts/ \
+              -print_final_stats=1 2>&1 | tee build-fuzz/fuzz.log
+
+      - name: Save corpus
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: build-fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+
+      - name: Summarize
+        if: ${{ !cancelled() && hashFiles('build-fuzz/fuzz.log') != '' }}
+        run: |
+          {
+            echo "## Fuzzing ${{ matrix.target }}"
+            echo
+            grep -aE '^#[0-9]+[[:space:]]+DONE' build-fuzz/fuzz.log | tail -1 | sed 's/^/- /'
+            grep -aE '^SUMMARY:' build-fuzz/fuzz.log | sed 's/^/- /'
+            echo "- Corpus: $(find build-fuzz/corpus/${{ matrix.target }} -type f | wc -l) inputs"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload crash inputs
+        if: ${{ failure() && hashFiles('build-fuzz/artifacts/*') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: build-fuzz/artifacts/

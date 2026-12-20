@@ -1,0 +1,62 @@
+name: Code Coverage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-coverage:
+    name: Build, Test & Report Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.2.0
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+            experimental-features = nix-command flakes
+
+      - name: Setup Cachix
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: cachix/cachix-action@v18
+        with:
+          name: vibedox
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: Configure CMake for Coverage (Clang)
+        run: |
+          nix develop path:.#clang --command \
+            cmake -B build \
+                  -GNinja \
+                  -DCMAKE_BUILD_TYPE=Debug \
+                  -DENABLE_COVERAGE=On
+
+      - name: Build with Coverage (Clang)
+        run: |
+          nix develop path:.#clang --command \
+            cmake --build build --config Debug -j
+
+      - name: Run Tests and Generate Coverage Report (llvm-cov)
+        run: |
+          nix develop path:.#clang --command \
+            cmake --build build --target coverage
+
+      - name: Upload Coverage Report to Codecov
+        if: ${{ hashFiles('./build/coverage.lcov') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: codecov/codecov-action@0b35c9ecc4f0529d0eb674914510c22f85b196b4 # v7.1.0
+        with:
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./build/coverage.lcov
+          fail_ci_if_error: true
+          verbose: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

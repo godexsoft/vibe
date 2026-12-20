@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:10 +0000
+Subject: [PATCH 11/27] Accept references and pointers initialized with
+ parentheses
+
+
+diff --git a/grammar.js b/grammar.js
+index c99c04a..cd7aca5 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -105,6 +105,9 @@ module.exports = grammar(C, {
+     [$.qualified_field_identifier, $.template_method, $.template_type],
+     [$.type_specifier, $.template_type, $.template_function, $.expression],
+     [$.splice_type_specifier, $.splice_expression],
++    // A reference or pointer variable with a parenthesized initializer versus a function declarator.
++    [$._declarator, $._reference_variable_declarator],
++    [$._declarator, $._pointer_variable_declarator],
+   ],
+
+   inline: ($, original) => original.concat([
+@@ -532,6 +535,24 @@ module.exports = grammar(C, {
+           $.initializer_list,
+         )),
+       ),
++      // `T& x(a.b())`, `T* const p(make())`: a reference or pointer to a variable initialized with
++      // parentheses. The general declarators bind `x(` as a function declarator, so a parenthesized
++      // initializer that is not a parameter list would be an error, or silently become an expression.
++      prec.dynamic(2, seq(
++        field('declarator', choice(
++          alias($._reference_variable_declarator, $.reference_declarator),
++          alias($._pointer_variable_declarator, $.pointer_declarator),
++        )),
++        field('value', $.argument_list),
++      )),
++    ),
++
++    _reference_variable_declarator: $ => seq(choice('&', '&&'), $.identifier),
++
++    _pointer_variable_declarator: $ => seq(
++      '*',
++      repeat($.type_qualifier),
++      field('declarator', choice($.identifier, alias($._pointer_variable_declarator, $.pointer_declarator))),
+     ),
+
+     operator_cast: $ => prec.right(1, seq(
+diff --git a/test/corpus/c/ambiguities.txt b/test/corpus/c/ambiguities.txt
+index b3e2a65..ff34b94 100644
+--- a/test/corpus/c/ambiguities.txt
++++ b/test/corpus/c/ambiguities.txt
+@@ -53,13 +53,13 @@ int main() {
+                 (type_identifier)
+                 (identifier))))))
+       (comment)
+-      (expression_statement
+-        (binary_expression
+-          (identifier)
+-          (call_expression
+-            (identifier)
+-            (argument_list
+-              (number_literal)))))
++      (declaration
++        (type_identifier)
++        (init_declarator
++          (pointer_declarator
++            (identifier))
++          (argument_list
++            (number_literal))))
+       (expression_statement
+         (call_expression
+           (identifier)
+diff --git a/test/corpus/vibe-parenthesized-initializers.txt b/test/corpus/vibe-parenthesized-initializers.txt
+new file mode 100644
+index 0000000..89d3644
+--- /dev/null
++++ b/test/corpus/vibe-parenthesized-initializers.txt
+@@ -0,0 +1,96 @@
++================================================================================
++References and pointers initialized with parentheses
++================================================================================
++
++void f() {
++  auto const& config(app.config());
++  auto& entry(*it);
++  Element* const p(make(1));
++  char const* s("text");
++  T const& t(a ? *a : *b);
++  T& g(int);
++}
++
++T& h(U u);
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (declaration
++        (placeholder_type_specifier
++          (auto))
++        (type_qualifier)
++        (init_declarator
++          (reference_declarator
++            (identifier))
++          (argument_list
++            (call_expression
++              (field_expression
++                (identifier)
++                (field_identifier))
++              (argument_list)))))
++      (declaration
++        (placeholder_type_specifier
++          (auto))
++        (init_declarator
++          (reference_declarator
++            (identifier))
++          (argument_list
++            (pointer_expression
++              (identifier)))))
++      (declaration
++        (type_identifier)
++        (init_declarator
++          (pointer_declarator
++            (type_qualifier)
++            (identifier))
++          (argument_list
++            (call_expression
++              (identifier)
++              (argument_list
++                (number_literal))))))
++      (declaration
++        (primitive_type)
++        (type_qualifier)
++        (init_declarator
++          (pointer_declarator
++            (identifier))
++          (argument_list
++            (string_literal
++              (string_content)))))
++      (declaration
++        (type_identifier)
++        (type_qualifier)
++        (init_declarator
++          (reference_declarator
++            (identifier))
++          (argument_list
++            (conditional_expression
++              (identifier)
++              (pointer_expression
++                (identifier))
++              (pointer_expression
++                (identifier))))))
++      (declaration
++        (type_identifier)
++        (reference_declarator
++          (function_declarator
++            (identifier)
++            (parameter_list
++              (parameter_declaration
++                (primitive_type))))))))
++  (declaration
++    (type_identifier)
++    (reference_declarator
++      (function_declarator
++        (identifier)
++        (parameter_list
++          (parameter_declaration
++            (type_identifier)
++            (identifier)))))))

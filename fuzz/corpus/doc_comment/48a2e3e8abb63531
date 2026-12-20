@@ -1,0 +1,6 @@
+/**
+ * @code{.cpp}
+ * int x = 1;
+ * @endcode
+ * @note inside @verbatim raw @endverbatim
+ */

@@ -1,0 +1,10 @@
+{% if length(exampleDocumentation.examples) > 0 %}
+<h4>
+  {% if length(exampleDocumentation.examples) == 1 %}Example{% else %}Examples{%
+  endif %}
+</h4>
+{% for example in exampleDocumentation.examples %}
+<pre
+  class="documentation-code"
+><code class="language-cpp">{{ escapeHtml(example) }}</code>{% if exists("sourcePages") and loop.index < length(exampleDocumentation.exampleLocations) %}{{ sourceIcon(at(exampleDocumentation.exampleLocations, loop.index), sourcePages) }}{% endif %}</pre>
+{% endfor %} {% endif %}

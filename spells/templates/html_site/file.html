@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>{{ escapeHtml(title) }}</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(title) }}</h1>
+    {% if length(topicLinks) > 0 %}
+    <p class="topic-affiliations">
+      Topics: {% for topic in topicLinks %}<a href="{{ topic.url }}"
+        >{{ escapeHtml(topic.name) }}</a
+      >{% if not loop.is_last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    <p><a href="{{ sourceUrl }}">View highlighted source →</a></p>
+    {% if item.hasDocumentation %}
+    <div class="documentation">
+      {{ renderDocumentation(item.documentation, "brief", sourcePages,
+      documentationImageUrls) }} {{ renderDocumentation(item.documentation,
+      "description", sourcePages, documentationImageUrls) }}
+    </div>
+    {% endif %} {% if length(entries) > 0 %}
+    <h2>Declarations</h2>
+    <ul class="file-declarations">
+      {% for entry in entries %}
+      <li>
+        <span class="kind">{{ entry.kind }}</span
+        ><a href="{{ entry.url }}">{{ escapeHtml(entry.name) }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(includes) > 0 %}
+    <h2>Includes</h2>
+    <ul>
+      {% for entry in includes %}
+      <li>
+        <code
+          >{% if entry.url != "" %}<a href="{{ entry.url }}"
+            >{{ escapeHtml(entry.name) }}</a
+          >{% else %}{{ escapeHtml(entry.name) }}{% endif %}</code
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(includedBy) > 0 %}
+    <h2>Included by</h2>
+    <ul>
+      {% for entry in includedBy %}
+      <li><a href="{{ entry.url }}">{{ escapeHtml(entry.name) }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </main>
+</html>

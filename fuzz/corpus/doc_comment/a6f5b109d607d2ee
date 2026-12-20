@@ -1,0 +1,8 @@
+/**
+ * @brief Converts an std::expected to a LuaResult.
+ *
+ * @tparam T The value type of the expected
+ * @param lua The Lua state view
+ * @param result The expected result to convert
+ * @return A LuaResult representing the expected result
+ */

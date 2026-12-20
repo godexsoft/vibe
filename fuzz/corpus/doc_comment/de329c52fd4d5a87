@@ -1,0 +1,13 @@
+/**
+ * @brief Renders Inja templates with the Vibe template callbacks registered.
+ *
+ * @code{.cpp}
+ * // vibe: compile
+ * vibe::TemplateEngine engine;
+ * [[maybe_unused]] auto document = engine.renderString(
+ *     vibe::TemplateText{"Hello, {{ name }}!"}, inja::json{{"name", "Ada"}}
+ * ).value();
+ * @endcode
+ *
+ * @ingroup vibe_templates
+ */

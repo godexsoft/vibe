@@ -1,0 +1,6 @@
+/**
+ * @brief The type an expression of type @p type has after dereferencing a pointer level.
+ *
+ * @param type A pointer type
+ * @return The pointee, or nothing when the type is not a pointer
+ */

@@ -1,0 +1,13 @@
+[package]
+name = "mull-cache"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mull-state.workspace = true
+rusqlite.workspace = true
+twox-hash.workspace = true
+
+[dev-dependencies]
+mull-core.workspace = true

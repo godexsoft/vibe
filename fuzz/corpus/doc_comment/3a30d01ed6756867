@@ -1,0 +1,12 @@
+/**
+ * @brief Compiles a pattern that is a program constant and must be valid.
+ *
+ * Intended for function-local statics so each pattern is compiled once per process.
+ * An invalid constant pattern is a programming error and throws std::logic_error.
+ *
+ * @tparam Names Types convertible to std::string_view
+ * @param language The grammar the pattern is written for
+ * @param source The pattern source
+ * @param captures The capture names the pattern must define
+ * @return The compiled query
+ */

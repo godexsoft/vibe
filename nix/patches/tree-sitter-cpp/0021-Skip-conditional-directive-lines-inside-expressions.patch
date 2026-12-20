@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:14 +0000
+Subject: [PATCH 21/27] Skip conditional directive lines inside expressions
+
+
+diff --git a/grammar.js b/grammar.js
+index 22642dd..3b9bb08 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -62,6 +62,16 @@ module.exports = grammar(C, {
+     $.raw_string_content,
+   ],
+
++  // A conditional directive line where no `#if` block can stand, as in the middle of an expression:
++  // `x.add(a)\n#ifdef T\n.add(b)\n#endif\n;`. It is skipped like a comment, so both branches are
++  // read. Its precedence is below the directive tokens that open and close `#if` blocks, which keep
++  // their structure wherever they are valid.
++  extras: $ => [
++    /\s|\\\r?\n/,
++    $.comment,
++    $.preproc_conditional,
++  ],
++
+   conflicts: $ => [
+     // C
+     [$.type_specifier, $._declarator],
+@@ -1077,6 +1087,14 @@ module.exports = grammar(C, {
+     // stays a separate node.
+     preproc_arg: _ => token(prec(-1, /\S([^/\n]|\/[^*]|\/\*([^*]|\*+[^*\/])*\*+\/[ \t]*(\\\r?\n|[^\/\s])|\\\r?\n)*/)),
+
++    // The generic directive of `#pragma` and other lines ranks below a conditional line, so that an
++    // `#ifdef` where both could be read is the conditional.
++    preproc_directive: _ => token(prec(-2, /#[ \t]*[a-zA-Z0-9]\w*/)),
++
++    preproc_conditional: _ => token(prec(-1,
++      /#[ \t]*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)([ \t\/(!][^\n]*)?/,
++    )),
++
+     // `#include`, `#define`, `#undef` and `#pragma` lines between the elements of braced lists and
+     // enumerator lists, where X-macro headers are included and their macros defined.
+     _preproc_line: $ => choice(
+diff --git a/test/corpus/vibe-conditional-lines.txt b/test/corpus/vibe-conditional-lines.txt
+new file mode 100644
+index 0000000..41c865f
+--- /dev/null
++++ b/test/corpus/vibe-conditional-lines.txt
+@@ -0,0 +1,49 @@
++================================================================================
++Conditional directives inside expressions
++================================================================================
++
++void f() {
++  all.add(gen)
++#ifdef ENABLE_TESTS
++      .add(test)
++#endif
++      .add(hidden);
++#ifdef DEBUG
++  log();
++#endif
++}
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (expression_statement
++        (call_expression
++          (field_expression
++            (call_expression
++              (field_expression
++                (call_expression
++                  (field_expression
++                    (identifier)
++                    (field_identifier))
++                  (argument_list
++                    (identifier)))
++                (preproc_conditional)
++                (field_identifier))
++              (argument_list
++                (identifier)))
++            (preproc_conditional)
++            (field_identifier))
++          (argument_list
++            (identifier))))
++      (preproc_ifdef
++        (identifier)
++        (expression_statement
++          (call_expression
++            (identifier)
++            (argument_list)))))))
+diff --git a/test/corpus/vibe-list-directives.txt b/test/corpus/vibe-list-directives.txt
+index 6accbf3..325010c 100644
+--- a/test/corpus/vibe-list-directives.txt
++++ b/test/corpus/vibe-list-directives.txt
+@@ -69,13 +69,10 @@ static auto const parsers = std::to_array<P>({
+           (initializer_list
+             (string_literal
+               (string_content))
+-            (preproc_call
+-              (preproc_directive)
+-              (preproc_arg))
++            (preproc_conditional)
+             (string_literal
+               (string_content))
+-            (preproc_call
+-              (preproc_directive)))))))
++            (preproc_conditional))))))
+   (declaration
+     (storage_class_specifier)
+     (placeholder_type_specifier

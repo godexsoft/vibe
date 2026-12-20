@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:08 +0000
+Subject: [PATCH 07/27] Accept brace init-captures in lambdas
+
+
+diff --git a/grammar.js b/grammar.js
+index d1e3ca3..ca991f4 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1299,8 +1299,10 @@ module.exports = grammar(C, {
+       optional('&'),
+       optional('...'),
+       field('left', $.identifier),
+-      '=',
+-      field('right', $.expression),
++      choice(
++        seq('=', field('right', $.expression)),
++        field('right', $.initializer_list),
++      ),
+     ),
+
+     _lambda_capture: $ => choice(
+diff --git a/test/corpus/vibe-init-captures.txt b/test/corpus/vibe-init-captures.txt
+new file mode 100644
+index 0000000..fee000f
+--- /dev/null
++++ b/test/corpus/vibe-init-captures.txt
+@@ -0,0 +1,36 @@
++================================================================================
++Brace init-captures
++================================================================================
++
++auto f = [this, callback{std::move(cb)}, &ref{x}, n = 1] { return n; };
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (declaration
++    (placeholder_type_specifier
++      (auto))
++    (init_declarator
++      (identifier)
++      (lambda_expression
++        (lambda_capture_specifier
++          (this)
++          (lambda_capture_initializer
++            (identifier)
++            (initializer_list
++              (call_expression
++                (qualified_identifier
++                  (namespace_identifier)
++                  (identifier))
++                (argument_list
++                  (identifier)))))
++          (lambda_capture_initializer
++            (identifier)
++            (initializer_list
++              (identifier)))
++          (lambda_capture_initializer
++            (identifier)
++            (number_literal)))
++        (compound_statement
++          (return_statement
++            (identifier)))))))

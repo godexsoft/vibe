@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>{{ escapeHtml(title) }}</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(title) }}</h1>
+    {% if exists("description") %}
+    <p>{{ renderDocText(description) }}</p>
+    {% endif %} {% if length(parentLinks) > 0 %}
+    <p>
+      Part of {% for parent in parentLinks %}<a href="{{ parent.url }}"
+        >{{ escapeHtml(parent.name) }}</a
+      >{% if not loop.is_last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %} {% if length(topicLinks) > 0 %}
+    <h2>Subtopics</h2>
+    <ul>
+      {% for child in topicLinks %}
+      <li><a href="{{ child.url }}">{{ escapeHtml(child.name) }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(entries) > 0 %}
+    <h2>Members</h2>
+    <ul class="topic-members">
+      {% for entry in entries %}
+      <li>
+        <span class="kind">{{ entry.kind }}</span
+        ><a href="{{ entry.url }}">{{ escapeHtml(entry.name) }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No documented members were found in the scanned files.</p>
+    {% endif %}
+  </main>
+</html>

@@ -1,0 +1,10 @@
+{% if existsIn(item, "siteReflectedBy") and length(item.siteReflectedBy) > 0 %}
+<section class="reflected-by">
+  <h3>Reflected by</h3>
+  <ul>
+    {% for user in item.siteReflectedBy %}
+    <li><a href="{{ user.url }}">{{ escapeHtml(user.name) }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

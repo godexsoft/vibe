@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:11 +0000
+Subject: [PATCH 14/27] Accept pointers to members in abstract declarators
+
+
+diff --git a/grammar.js b/grammar.js
+index 9ffe374..53e4e0c 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1032,6 +1032,18 @@ module.exports = grammar(C, {
+       ),
+     ),
+
++    // A pointer to member in an abstract declarator, `R (C::*)(int)` or `int C::*`.
++    abstract_pointer_declarator: $ => prec.dynamic(1, prec.right(seq(
++      optional(seq(
++        field('scope', choice($._namespace_identifier, $.template_type)),
++        '::',
++      )),
++      '*',
++      repeat($.ms_pointer_modifier),
++      repeat($.type_qualifier),
++      field('declarator', optional($._abstract_declarator)),
++    ))),
++
+     condition_declaration: $ => seq(
+       $._declaration_specifiers,
+       field('declarator', $._declarator),
+diff --git a/test/corpus/vibe-member-pointers.txt b/test/corpus/vibe-member-pointers.txt
+new file mode 100644
+index 0000000..cdcdf31
+--- /dev/null
++++ b/test/corpus/vibe-member-pointers.txt
+@@ -0,0 +1,47 @@
++================================================================================
++Pointers to members in abstract declarators
++================================================================================
++
++using Method = R (C::*)(int const& x);
++using Field = int C::*;
++std::function<R (C::*)(int)> f;
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (alias_declaration
++    (type_identifier)
++    (type_descriptor
++      (type_identifier)
++      (abstract_function_declarator
++        (abstract_parenthesized_declarator
++          (abstract_pointer_declarator
++            (namespace_identifier)))
++        (parameter_list
++          (parameter_declaration
++            (primitive_type)
++            (type_qualifier)
++            (reference_declarator
++              (identifier)))))))
++  (alias_declaration
++    (type_identifier)
++    (type_descriptor
++      (primitive_type)
++      (abstract_pointer_declarator
++        (namespace_identifier))))
++  (declaration
++    (qualified_identifier
++      (namespace_identifier)
++      (template_type
++        (type_identifier)
++        (template_argument_list
++          (type_descriptor
++            (type_identifier)
++            (abstract_function_declarator
++              (abstract_parenthesized_declarator
++                (abstract_pointer_declarator
++                  (namespace_identifier)))
++              (parameter_list
++                (parameter_declaration
++                  (primitive_type))))))))
++    (identifier)))

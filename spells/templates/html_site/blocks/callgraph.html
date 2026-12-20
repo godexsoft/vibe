@@ -1,0 +1,33 @@
+<section
+  class="inline-callgraph"
+  data-callgraph
+  data-function-id="{{ callgraphKind }}{{ escapeHtml(callgraphOwner) }}{{ callgraphSeparator }}{{ callgraphIndex }}"
+  aria-label="Call graph for this function"
+>
+  <div class="inline-callgraph-header">
+    <h4>Call graph</h4>
+    <label
+      >Hops
+      <select class="inline-callgraph-depth" aria-label="Call graph hops">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+      </select></label
+    >
+    <a
+      class="index-link index-link-small"
+      data-function-path-link
+      data-function-id="{{ callgraphKind }}{{ escapeHtml(callgraphOwner) }}{{ callgraphSeparator }}{{ callgraphIndex }}"
+      href="function-paths.html"
+      >Open call paths</a
+    >
+  </div>
+  <p class="inline-callgraph-summary" role="status"></p>
+  <div
+    class="inline-callgraph-canvas"
+    aria-label="Calls reachable from this function"
+  ></div>
+  <div class="callgraph-sites inline-callgraph-sites" aria-live="polite">
+    Select an arrow to inspect its call sites.
+  </div>
+</section>

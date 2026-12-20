@@ -1,0 +1,9 @@
+{% if length(record.requiresClauses) > 0 %}
+<div class="requirement-block">
+  <h4>Requires</h4>
+  {% for clause in record.requiresClauses %}
+  <pre>
+{% if exists("sourcePages") and exists("typeDeclarations") %}{{ linkedType(formatRequirementExpression(requirementExpression(clause)), record.name, typeDeclarations, sourcePages, record.templateParameters, displayRootNamespace) }}{% else %}{{ escapeHtml(displayName(formatRequirementExpression(requirementExpression(clause)), displayRootNamespace)) }}{% endif %}</pre>
+  {% endfor %}
+</div>
+{% endif %}

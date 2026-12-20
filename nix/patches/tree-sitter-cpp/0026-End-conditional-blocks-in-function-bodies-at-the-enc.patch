@@ -1,0 +1,167 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 10:27:43 +0000
+Subject: [PATCH 26/27] End conditional blocks in function bodies at the
+ enclosing brace
+
+
+diff --git a/grammar.js b/grammar.js
+index 78dded9..6ae5a93 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -142,6 +142,12 @@ module.exports = grammar(C, {
+     [$._declaration_modifiers, $.attributed_statement, $._macro_storage_class, $.using_declaration],
+     [$._declaration_modifiers, $._macro_storage_class],
+     [$._declaration_modifiers, $.attributed_statement, $._macro_storage_class],
++    // A conditional block in a function body that ends with `#endif` or with the enclosing braces.
++    [$.preproc_ifdef_in_block],
++    [$.preproc_if_in_block],
++    [$.preproc_else_in_block],
++    [$.preproc_elifdef_in_block],
++    [$.preproc_elif_in_block],
+     // `operator()(x)` as a call or a declaration; `typename T::x` as a cast or a type.
+     [$._declarator, $.call_expression],
+     [$.type_specifier, $._dependent_qualified_type],
+@@ -216,6 +222,31 @@ module.exports = grammar(C, {
+     ...preprocIf('', $ => $._top_level_item),
+     ...preprocIf('_in_block', $ => $._block_item),
+
++    // In a function body, an `#if` whose `#endif` stands inside a statement, as in
++    // `#ifndef NDEBUG\n if (!done)\n#endif\n { ... }`, is skipped there like a comment; the block
++    // then ends with the enclosing braces instead of a missing `#endif`. A nested `#endif` closes
++    // the innermost block that can take it.
++    preproc_if_in_block: $ => withOptionalEndif(seq(
++      preprocessor('if'),
++      field('condition', $._preproc_expression),
++      '\n',
++      repeat($._block_item),
++      field('alternative', optional($._preproc_alternative_in_block)),
++    )),
++
++    preproc_ifdef_in_block: $ => withOptionalEndif(seq(
++      choice(preprocessor('ifdef'), preprocessor('ifndef')),
++      field('name', $.identifier),
++      repeat($._block_item),
++      field('alternative', optional($._preproc_alternative_in_block)),
++    )),
++
++    _preproc_alternative_in_block: $ => choice(
++      alias($.preproc_else_in_block, $.preproc_else),
++      alias($.preproc_elif_in_block, $.preproc_elif),
++      alias($.preproc_elifdef_in_block, $.preproc_elifdef),
++    ),
++
+     // Types
+
+     placeholder_type_specifier: $ => prec(1, seq(
+@@ -1837,3 +1868,25 @@ module.exports = grammar(C, {
+     _namespace_identifier: $ => alias($.identifier, $.namespace_identifier),
+   },
+ });
++
++/**
++ * A preprocessor directive token, the same token tree-sitter-c defines.
++ *
++ * @param {string} command
++ *
++ * @returns {AliasRule}
++ */
++function preprocessor(command) {
++  return alias(new RegExp('#[ \t]*' + command), '#' + command);
++}
++
++/**
++ * A conditional block that ends with `#endif`, or without it at a lower dynamic precedence.
++ *
++ * @param {Rule} block
++ *
++ * @returns {ChoiceRule}
++ */
++function withOptionalEndif(block) {
++  return choice(seq(block, preprocessor('endif')), prec.dynamic(-1, block));
++}
+diff --git a/test/corpus/vibe-block-conditionals.txt b/test/corpus/vibe-block-conditionals.txt
+new file mode 100644
+index 0000000..99271a7
+--- /dev/null
++++ b/test/corpus/vibe-block-conditionals.txt
+@@ -0,0 +1,79 @@
++================================================================================
++Conditional blocks in function bodies
++================================================================================
++
++void f() {
++#ifdef A
++  a();
++#ifdef B
++  b();
++#endif
++  c();
++#endif
++  d();
++}
++
++void g() {
++#ifndef NDEBUG
++  if (!finished_)
++#endif
++  {
++    --suspended;
++#ifndef NDEBUG
++    finished_ = true;
++#endif
++  }
++}
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (preproc_ifdef
++        (identifier)
++        (expression_statement
++          (call_expression
++            (identifier)
++            (argument_list)))
++        (preproc_ifdef
++          (identifier)
++          (expression_statement
++            (call_expression
++              (identifier)
++              (argument_list))))
++        (expression_statement
++          (call_expression
++            (identifier)
++            (argument_list))))
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list)))))
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (preproc_ifdef
++        (identifier)
++        (if_statement
++          (condition_clause
++            (unary_expression
++              (identifier)))
++          (preproc_conditional)
++          (compound_statement
++            (expression_statement
++              (update_expression
++                (identifier)))
++            (preproc_ifdef
++              (identifier)
++              (expression_statement
++                (assignment_expression
++                  (identifier)
++                  (true))))))))))

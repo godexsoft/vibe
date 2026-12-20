@@ -1,0 +1,16 @@
+/**
+ * @brief Extracts the entities and documentation of one source, or the page of a Markdown file.
+ *
+ * @param source The source text
+ * @param path The file the source was read from; a Markdown extension makes it an authored page
+ * @param resolution Whether to resolve documentation now or leave it for after merging
+ * @return The extracted context, or a description of the failure
+ *
+ * @code{.cpp}
+ * // vibe: compile
+ * auto context = vibe::parse::extractContext(
+ *     vibe::SourceText{"int answer() { return 42; }"}, "answer.cpp"
+ * ).value();
+ * [[maybe_unused]] auto functionCount = context.functions.size();
+ * @endcode
+ */

@@ -1,0 +1,6 @@
+/**
+     * @brief Hashes a string.
+     *
+     * @param value The string to hash
+     * @return The hash of @p value
+     */

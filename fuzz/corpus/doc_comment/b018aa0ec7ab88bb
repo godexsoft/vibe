@@ -1,0 +1,6 @@
+/**
+ * @brief The worker count for a machine with @p hardwareThreads hardware threads: 80% of them, at least one.
+ *
+ * @param hardwareThreads The number of hardware threads, or 0 if unknown
+ * @return The number of worker threads
+ */

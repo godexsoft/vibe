@@ -1,0 +1,62 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{ escapeHtml(displayName(title, displayRootNamespace)) }}</title
+  ><link rel="stylesheet" href="entity.css" /><link
+    rel="stylesheet"
+    href="site.css"
+  />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(displayName(title, displayRootNamespace)) }}</h1>
+    {% if kind == "pages" %} {% if item.isMarkdown %}{{ renderMarkdownPage(item,
+    sourcePages, markdownPagePaths, documentationImageUrls) }} {% else %}{{
+    renderAuthoredPage(item, sourcePages, documentationImageUrls) }}{% endif %}
+    {% else %}
+    <div class="entity-section">
+      <div class="entity-header">
+        <div class="entity-name">
+          {{ escapeHtml(displayName(title, displayRootNamespace)) }}
+        </div>
+        <span class="entity-type">{{ kind }}</span>
+      </div>
+      <div class="entity-content">
+        {% if item.hasDocumentation %} {% set detailBrief =
+        renderDocumentation(item.documentation, "brief", sourcePages,
+        documentationImageUrls) %} {% set detailDescription =
+        renderDocumentation(item.documentation, "description", sourcePages,
+        documentationImageUrls) %} {% if detailBrief != "" %}
+        <p>{{ detailBrief }}</p>
+        {% endif %} {% if detailDescription != "" %}
+        <p>{{ detailDescription }}</p>
+        {% endif %} {% endif %} {% if length(members) > 0 %}
+        <h4>Member functions</h4>
+        {% for member in members %}
+        <p>
+          <code>{{ escapeHtml(member.name) }}</code> {% if
+          member.hasDocumentation %}{{ renderDocumentation(member.documentation,
+          "brief", sourcePages, documentationImageUrls) }} {{
+          renderDocumentation(member.documentation, "description", sourcePages,
+          documentationImageUrls) }}{% endif %}
+        </p>
+        {% endfor %} {% endif %} {% if length(fields) > 0 %}
+        <h4>Fields</h4>
+        <ul>
+          {% for field in fields %}
+          <li><code>{{ escapeHtml(field.name) }}</code></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </main>
+</html>

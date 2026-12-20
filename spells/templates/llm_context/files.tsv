@@ -1,0 +1,3 @@
+source	shard	entities
+{% for file in files %}{{ file.path }}	{{ file.shard }}	{{ length(file.entities) }}
+{% endfor %}

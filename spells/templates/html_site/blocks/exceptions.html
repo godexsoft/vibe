@@ -1,0 +1,25 @@
+{% if length(exceptionTags) > 0 %} {% set exceptionPages = {} %}{% if
+exists("documentationSourcePages") %}{% set exceptionPages =
+documentationSourcePages %}{% else if exists("sourcePages") %}{% set
+exceptionPages = sourcePages %}{% endif %}
+<section class="exception-block" aria-label="Exceptions">
+  <h4>Exceptions</h4>
+  <dl class="documentation-tags">
+    {% for exception in exceptionTags %}
+    <dt>
+      {% if exception.name != "" %}<code
+        >{% if exists("typeDeclarations") and exists("sourcePages") %}{{
+        linkedType(exception.name, exceptionScope, typeDeclarations,
+        sourcePages, [], displayRootNamespace) }}{% else %}{{
+        escapeHtml(exception.name) }}{% endif %}</code
+      >{% else %}Exception{% endif %}
+    </dt>
+    <dd>
+      {{ renderDocumentationFragment(exception, exceptionPages) }}{% if
+      exists("sourcePages") %}{{ sourceIcon(default(exception.location, {}),
+      sourcePages) }}{% endif %}
+    </dd>
+    {% endfor %}
+  </dl>
+</section>
+{% endif %}

@@ -1,0 +1,1 @@
+/** @brief Brief. @param a first @param[in,out] b second @return value @throws std::runtime_error when bad */

@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:11 +0000
+Subject: [PATCH 13/27] Accept attributes and specifiers before friend
+
+
+diff --git a/grammar.js b/grammar.js
+index 2c372a8..9ffe374 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -105,6 +105,9 @@ module.exports = grammar(C, {
+     [$.qualified_field_identifier, $.template_method, $.template_type],
+     [$.type_specifier, $.template_type, $.template_function, $.expression],
+     [$.splice_type_specifier, $.splice_expression],
++    // Attributes before `friend`, a using-declaration, or any other member declaration.
++    [$._declaration_modifiers, $.friend_declaration, $.using_declaration],
++    [$._declaration_modifiers, $.friend_declaration],
+     // A reference or pointer variable with a parenthesized initializer versus a function declarator.
+     [$._declarator, $._reference_variable_declarator],
+     [$._declarator, $._pointer_variable_declarator],
+@@ -688,7 +691,8 @@ module.exports = grammar(C, {
+     pure_virtual_clause: _ => seq('=', /0/, ';'),
+
+     friend_declaration: $ => seq(
+-      optional('constexpr'),
++      repeat($.attribute_declaration),
++      optional(choice('constexpr', 'consteval')),
+       'friend',
+       choice(
+         $.declaration,
+diff --git a/test/corpus/vibe-friend-declarations.txt b/test/corpus/vibe-friend-declarations.txt
+new file mode 100644
+index 0000000..1aa395f
+--- /dev/null
++++ b/test/corpus/vibe-friend-declarations.txt
+@@ -0,0 +1,52 @@
++================================================================================
++Attributes and specifiers before friend
++================================================================================
++
++struct A {
++  [[nodiscard]] friend bool operator==(A, A);
++  [[nodiscard]] friend auto operator<=>(A, A) = default;
++  constexpr friend bool f(A);
++};
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (struct_specifier
++    (type_identifier)
++    (field_declaration_list
++      (friend_declaration
++        (attribute_declaration
++          (attribute
++            (identifier)))
++        (declaration
++          (primitive_type)
++          (function_declarator
++            (operator_name)
++            (parameter_list
++              (parameter_declaration
++                (type_identifier))
++              (parameter_declaration
++                (type_identifier))))))
++      (friend_declaration
++        (attribute_declaration
++          (attribute
++            (identifier)))
++        (function_definition
++          (placeholder_type_specifier
++            (auto))
++          (function_declarator
++            (operator_name)
++            (parameter_list
++              (parameter_declaration
++                (type_identifier))
++              (parameter_declaration
++                (type_identifier))))
++          (default_method_clause)))
++      (friend_declaration
++        (declaration
++          (primitive_type)
++          (function_declarator
++            (identifier)
++            (parameter_list
++              (parameter_declaration
++                (type_identifier)))))))))

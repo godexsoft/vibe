@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:09 +0000
+Subject: [PATCH 09/27] Accept GNU attributes after lambda parameters
+
+
+diff --git a/grammar.js b/grammar.js
+index b27b3f1..11043bf 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1235,7 +1235,7 @@ module.exports = grammar(C, {
+         field('parameters', $.parameter_list),
+         repeat($.lambda_specifier),
+         optional($._function_exception_specification),
+-        repeat($.attribute_declaration),
++        repeat(choice($.attribute_declaration, $.attribute_specifier)),
+         optional($.trailing_return_type),
+         optional($.requires_clause),
+       ),
+diff --git a/test/corpus/vibe-lambda-attributes.txt b/test/corpus/vibe-lambda-attributes.txt
+new file mode 100644
+index 0000000..8542f39
+--- /dev/null
++++ b/test/corpus/vibe-lambda-attributes.txt
+@@ -0,0 +1,32 @@
++================================================================================
++GNU attributes after lambda parameters
++================================================================================
++
++auto g = [&](int p) __attribute__((no_sanitize("address"))) { return p; };
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (declaration
++    (placeholder_type_specifier
++      (auto))
++    (init_declarator
++      (identifier)
++      (lambda_expression
++        (lambda_capture_specifier
++          (lambda_default_capture))
++        (lambda_declarator
++          (parameter_list
++            (parameter_declaration
++              (primitive_type)
++              (identifier)))
++          (attribute_specifier
++            (argument_list
++              (call_expression
++                (identifier)
++                (argument_list
++                  (string_literal
++                    (string_content)))))))
++        (compound_statement
++          (return_statement
++            (identifier)))))))

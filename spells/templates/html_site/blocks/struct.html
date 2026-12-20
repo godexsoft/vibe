@@ -1,0 +1,425 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<div class="entity-section entity-descriptor" id="struct-{{ struct.name }}">
+  <div class="entity-header">
+    <div class="entity-name">
+      {% if exists("sourcePages") %}{{ sourceLink(struct.locations, sourcePages,
+      displayName(struct.name, displayRootNamespace)) }}{% else %}{{
+      escapeHtml(displayName(struct.name, displayRootNamespace)) }}{% endif %}
+      {% if exists("sourcePages") and length(struct.locations) > 0 %}{{
+      sourceIcon(first(struct.locations), sourcePages) }}{% endif %}
+    </div>
+    {% set record = struct %}{% set recordKind = "struct" %}{% include
+    "record_badges.html" %}
+  </div>
+
+  <div class="entity-content">
+    {% set record = struct %}{% include "record_requirements.html" %} {% if
+    struct.enclosingRecord != "" %}
+    <p>
+      {{ struct.access }} member of
+      <code
+        >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+        linkedType(struct.enclosingRecord, struct.name, typeDeclarations,
+        sourcePages, [], displayRootNamespace) }}{% else %}{{
+        struct.enclosingRecord }}{% endif %}</code
+      >
+    </p>
+    {% endif %} {% if length(struct.bases) > 0 %}
+    <h4>Base Classes</h4>
+    <ul>
+      {% for base in struct.bases %}
+      <li>
+        {{ base.access }} {% if base.isVirtual %}virtual {% endif %}<code
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+          linkedType(base.type, struct.name, typeDeclarations, sourcePages,
+          struct.templateParameters, displayRootNamespace) }}{% else %}{{
+          escapeHtml(displayName(base.type, displayRootNamespace)) }}{% endif
+          %}</code
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(struct.derivedRecords) > 0 %}
+    <h4>Derived Classes</h4>
+    <ul>
+      {% for derived in struct.derivedRecords %}
+      <li>
+        <code
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+          linkedType(derived, struct.name, typeDeclarations, sourcePages, [],
+          displayRootNamespace) }}{% else %}{{ derived }}{% endif %}</code
+        >
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if length(struct.friends) > 0 %}
+    <h4>Friends</h4>
+    <ul>
+      {% for relationship in struct.friends %} {% set friendSignature =
+      default(relationship.signature, relationship.declaration) %}
+      <li>
+        <code
+          >{% if exists("sourcePages") %}{{ sourceLink(relationship.location,
+          sourcePages, displayName(friendSignature, displayRootNamespace)) }}{%
+          else %}{{ escapeHtml(friendSignature) }}{% endif %}</code
+        >
+        {% if relationship.hasDocumentation %} {{
+        renderDocumentation(relationship.documentation, "brief",
+        documentationSourcePages) }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(relationship.documentation.briefLocation, {}),
+        sourcePages) }}{% endif %} {% if
+        default(relationship.documentation.description, "") != "" or
+        length(relationship.documentation.seeAlso) > 0 or
+        default(relationship.documentation.images, false) or
+        default(relationship.documentation.includedCode, false) %}
+        <p>
+          {{ renderDocumentation(relationship.documentation, "description",
+          documentationSourcePages, reportImageUrls) }}{% if
+          exists("sourcePages") %}{{
+          sourceIcon(default(relationship.documentation.descriptionLocation,
+          {}), sourcePages) }}{% endif %}
+        </p>
+        {% endif %} {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if struct.hasDocumentation %} {% set structBrief =
+    renderDocumentation(struct.documentation, "brief", documentationSourcePages)
+    %} {% set structDescription = renderDocumentation(struct.documentation,
+    "description", documentationSourcePages, reportImageUrls) %} {% if
+    structBrief != "" or structDescription != "" %}
+    <div class="doc-brief">
+      {% if structBrief != "" %}
+      <p>
+        <strong
+          >{{ structBrief }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(struct.documentation.briefLocation, {}),
+          sourcePages) }}{% endif %}</strong
+        >
+      </p>
+      {% endif %} {% if structDescription != "" %}
+      <div class="doc-description">
+        {{ structDescription }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(struct.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %} {% set recordDocumentation = struct.documentation %}{% include
+    "record_tags.html" %} {% endif %} {% if struct.hasDocumentation %}{% set
+    exampleDocumentation = struct.documentation %}{% include "examples.html"
+    %}{% endif %}
+
+    <!-- Template Parameters -->
+    {% if struct.templateParameters and length(struct.templateParameters) > 0 %}
+    <div class="template-params">
+      <h4>Template Parameters</h4>
+      <table>
+        <tr>
+          <th>Name</th>
+          <th>Kind</th>
+          <th>Default Value</th>
+          <th>Description</th>
+        </tr>
+        {% for tparam in struct.templateParameters %}
+        <tr id="struct-{{ struct.name }}-tparam-{{ loop.index }}">
+          <td>
+            <code
+              >{% if tparam.name != "" %}{{ tparam.name }}{% else %}unnamed{%
+              endif %}{% if tparam.isPack %}...{% endif %}</code
+            >
+          </td>
+          <td>
+            {% if tparam.qualifier %}{{ tparam.qualifier }} {% endif %}{% if
+            tparam.type != "" %} {% if exists("sourcePages") and
+            exists("typeDeclarations") %} {{ linkedType(tparam.type,
+            struct.name, typeDeclarations, sourcePages,
+            struct.templateParameters, displayRootNamespace) }} {% else %}{{
+            escapeHtml(tparam.type) }}{% endif %} {% else %}{{ tparam.kind }}{%
+            endif %}
+          </td>
+          <td>
+            {% if tparam.defaultValue %}{{ tparam.defaultValue }}{% else %}-{%
+            endif %}
+          </td>
+          <td>
+            {% if struct.hasDocumentation %} {% for docTParam in
+            struct.documentation.templateParameters %} {% if docTParam.name ==
+            tparam.name %} {{ renderDocumentationFragment(docTParam,
+            documentationSourcePages) }}{% if exists("sourcePages") %}{{
+            sourceIcon(default(docTParam.location, {}), sourcePages) }}{% endif
+            %} {% endif %} {% endfor %} {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- List member functions for this struct -->
+    {% set memberIndices = [] %} {% if existsIn(memberIndicesByOwner,
+    struct.name) %} {% set memberIndices = at(memberIndicesByOwner, struct.name)
+    %} {% endif %} {% if length(memberIndices) > 0 %}
+    <h4 data-access-heading>Member Functions</h4>
+    <ul class="member-list" data-access-list>
+      {% for memberIndex in memberIndices %} {% set memberFunction =
+      at(memberFunctions, memberIndex) %} {% if existsIn(memberFunction,
+      "siteAnchor") %}{% set memberAnchor = memberFunction.siteAnchor %}{% else
+      %}{% set memberAnchor = memberIndex %}{% endif %} {% if
+      existsIn(memberFunction, "siteMemberCategoryTitle") %}
+      <li class="member-group-heading member-category-heading">
+        <h5>{{ escapeHtml(memberFunction.siteMemberCategoryTitle) }}</h5>
+      </li>
+      {% endif %} {% if existsIn(memberFunction, "siteMemberCategory") and
+      memberFunction.siteMemberCategory == "other" and existsIn(memberFunction,
+      "siteGroupTitle") %}
+      <li class="member-group-heading">
+        <h5>{{ escapeHtml(memberFunction.siteGroupTitle) }}</h5>
+      </li>
+      {% endif %}
+      <li
+        class="member-item"
+        id="member-{{ memberAnchor }}"
+        data-access="{{ memberFunction.access }}"
+      >
+        <div class="function-header">
+          <div class="function-signature has-actions">
+            <div class="function-signature-text">
+              {% for attribute in memberFunction.attributes %}{{
+              escapeHtml(attribute) }} {% endfor %} {{
+              escapeHtml(memberFunction.explicitSpecifier) }} {% if
+              memberFunction.isConstexpr %}constexpr{% endif %} {% if
+              memberFunction.isConsteval %}consteval{% endif %} {% if
+              memberFunction.isCoroutine %}<span class="modifier"
+                >coroutine</span
+              >{% endif %} {% if memberFunction.access != "" %}<span
+                class="modifier"
+                >{{ memberFunction.access }}</span
+              >{% endif %} {% if memberFunction.isConstructor %}
+              <span class="keyword">constructor</span>
+              {% else if memberFunction.isDestructor %}
+              <span class="keyword">destructor</span>
+              {% else if not memberFunction.isConversion %}
+              <span class="return-type"
+                >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+                linkedType(memberFunction.returnType, memberFunction.className,
+                typeDeclarations, sourcePages,
+                memberFunction.templateParameters, displayRootNamespace,
+                "member", memberAnchor, struct.templateParameters, "struct",
+                struct.name) }}{% else %}{{
+                escapeHtml(displayName(memberFunction.returnType,
+                displayRootNamespace)) }}{% endif %}</span
+              >
+              {% endif %}
+              <a href="#member-{{ memberAnchor }}"
+                >{{ escapeHtml(displayName(memberFunction.name,
+                displayRootNamespace)) }}</a
+              >
+              ( {% if memberFunction.parameters and
+              length(memberFunction.parameters) > 0 %} {% for param in
+              memberFunction.parameters %}
+              <span class="type-name"
+                >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+                linkedType(param.type, memberFunction.className,
+                typeDeclarations, sourcePages,
+                memberFunction.templateParameters, displayRootNamespace,
+                "member", memberAnchor, struct.templateParameters, "struct",
+                struct.name) }}{% else %}{{ escapeHtml(param.type) }}{% endif
+                %}</span
+              >
+              {% if param.name != "" %}<span class="param-name"
+                >{{ param.name }}</span
+              >{% endif %}{% if loop.index < length(memberFunction.parameters)-1
+              %}, {% endif %} {% endfor %} {% endif %}{% if
+              memberFunction.isVariadic %}{% if
+              length(memberFunction.parameters) > 0 %}, {% endif %}...{% endif
+              %} ){% if memberFunction.isConst %} const{% endif %}{% if
+              memberFunction.isVolatile %} volatile{% endif %} {{
+              escapeHtml(memberFunction.refQualifier) }} {{
+              escapeHtml(memberFunction.exceptionSpecification) }} {% if
+              memberFunction.isDefaulted %}= default{% endif %}{% if
+              memberFunction.isDeleted %}= delete{% endif %} {% if
+              memberFunction.isStatic %}<span class="modifier">static</span>{%
+              endif %} {% if memberFunction.isVirtual %}<span class="modifier"
+                >virtual</span
+              >{% endif %} {% if memberFunction.isOverride %}<span
+                class="modifier"
+                >override</span
+              >{% endif %}
+            </div>
+            <div class="function-actions">
+              {% if exists("sourcePages") and length(memberFunction.locations) >
+              0 %}{{ sourceIcon(first(memberFunction.locations), sourcePages)
+              }}{% endif %}
+              <a
+                class="call-path-icon"
+                data-function-path-link
+                data-function-id="member:{{ escapeHtml(memberFunction.className) }}:{{ memberAnchor }}"
+                href="function-paths.html"
+                aria-label="Call paths"
+                title="Call paths"
+                ><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M6 12h6m0 0 5-6m-5 6 5 6" />
+                  <circle cx="4" cy="12" r="2" />
+                  <circle cx="19" cy="5" r="2" />
+                  <circle cx="19" cy="19" r="2" /></svg
+              ></a>
+            </div>
+          </div>
+        </div>
+
+        <div class="function-content">
+          {% if length(memberFunction.requiresClauses) > 0 %}
+          <div class="requirement-block">
+            <h5>Requires</h5>
+            {% for clause in memberFunction.requiresClauses %}
+            <pre>
+{% if exists("sourcePages") and exists("typeDeclarations") %}{{ linkedType(formatRequirementExpression(requirementExpression(clause)), memberFunction.className, typeDeclarations, sourcePages, memberFunction.templateParameters, displayRootNamespace, "member", memberAnchor, struct.templateParameters, "struct", struct.name) }}{% else %}{{ escapeHtml(displayName(formatRequirementExpression(requirementExpression(clause)), displayRootNamespace)) }}{% endif %}</pre>
+            {% endfor %}
+          </div>
+          {% endif %} {% if memberFunction.hasDocumentation %} {% set
+          memberBrief = renderDocumentation(memberFunction.documentation,
+          "brief", documentationSourcePages) %} {% set memberDescription =
+          renderDocumentation(memberFunction.documentation, "description",
+          documentationSourcePages, reportImageUrls) %} {% if memberBrief != ""
+          or memberDescription != "" %}
+          <div class="doc-brief">
+            {% if memberBrief != "" %}
+            <p>
+              <strong
+                >{{ memberBrief }}{% if exists("sourcePages") %}{{
+                sourceIcon(default(memberFunction.documentation.briefLocation,
+                {}), sourcePages) }}{% endif %}</strong
+              >
+            </p>
+            {% endif %} {% if memberDescription != "" %}
+            <p>
+              {{ memberDescription }}{% if exists("sourcePages") %}{{
+              sourceIcon(default(memberFunction.documentation.descriptionLocation,
+              {}), sourcePages) }}{% endif %}
+            </p>
+            {% endif %}
+          </div>
+          {% endif %} {% for tag in memberFunction.documentation.tags %}{% if
+          tag.kind == "callgraph" %}{% set callgraphKind = "member:" %}{% set
+          callgraphSeparator = ":" %}{% set callgraphOwner =
+          memberFunction.className %}{% set callgraphIndex = memberAnchor %}{%
+          include "callgraph.html" %}{% endif %}{% endfor %} {% endif %}
+
+          <!-- Template Parameters for member function -->
+          {% if memberFunction.templateParameters and
+          length(memberFunction.templateParameters) > 0 %}
+          <div class="template-params">
+            <h5>Template Parameters</h5>
+            <table>
+              <tr>
+                <th>Name</th>
+                <th>Kind</th>
+                <th>Default Value</th>
+                <th>Description</th>
+              </tr>
+              {% for tparam in memberFunction.templateParameters %}
+              <tr id="member-{{ memberAnchor }}-tparam-{{ loop.index }}">
+                <td>
+                  <code
+                    >{% if tparam.name != "" %}{{ tparam.name }}{% else
+                    %}unnamed{% endif %}{% if tparam.isPack %}...{% endif
+                    %}</code
+                  >
+                </td>
+                <td>
+                  {% if tparam.qualifier %}{{ tparam.qualifier }} {% endif %}{%
+                  if tparam.type != "" %} {% if exists("sourcePages") and
+                  exists("typeDeclarations") %} {{ linkedType(tparam.type,
+                  memberFunction.className, typeDeclarations, sourcePages,
+                  memberFunction.templateParameters, displayRootNamespace,
+                  "member", memberAnchor, struct.templateParameters, "struct",
+                  struct.name) }} {% else %}{{ escapeHtml(tparam.type) }}{%
+                  endif %} {% else %}{{ tparam.kind }}{% endif %}
+                </td>
+                <td>
+                  {% if tparam.defaultValue %}{{ tparam.defaultValue }}{% else
+                  %}-{% endif %}
+                </td>
+                <td>
+                  {% if memberFunction.hasDocumentation %} {% for docTParam in
+                  memberFunction.documentation.templateParameters %} {% if
+                  docTParam.name == tparam.name %} {{
+                  renderDocumentationFragment(docTParam,
+                  documentationSourcePages) }}{% if exists("sourcePages") %}{{
+                  sourceIcon(default(docTParam.location, {}), sourcePages) }}{%
+                  endif %} {% endif %} {% endfor %} {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </table>
+          </div>
+          {% endif %} {% if memberFunction.parameters and
+          length(memberFunction.parameters) > 0 %}
+          <h5>Parameters</h5>
+          <table>
+            <tr>
+              <th>Type</th>
+              <th>Name</th>
+              <th>Description</th>
+            </tr>
+            {% for param in memberFunction.parameters %}
+            <tr>
+              <td>
+                <code
+                  >{% if exists("sourcePages") and exists("typeDeclarations")
+                  %}{{ linkedType(param.type, memberFunction.className,
+                  typeDeclarations, sourcePages,
+                  memberFunction.templateParameters, displayRootNamespace,
+                  "member", memberAnchor, struct.templateParameters, "struct",
+                  struct.name) }}{% else %}{{ escapeHtml(param.type) }}{% endif
+                  %}</code
+                >
+              </td>
+              <td>
+                {% if param.name == "" %}<em>unnamed</em>{% else %}<code
+                  >{{ param.name }}</code
+                >{% endif %}
+              </td>
+              <td>
+                {% if memberFunction.hasDocumentation %} {% for docParam in
+                memberFunction.documentation.parameters %} {% if docParam.name
+                == param.name %} {% if docParam.direction != "" %}<code
+                  >[{{ docParam.direction }}]</code
+                >
+                {% endif %}{{ renderDocumentationFragment(docParam,
+                documentationSourcePages) }}{% if exists("sourcePages") %}{{
+                sourceIcon(default(docParam.location, {}), sourcePages) }}{%
+                endif %} {% endif %} {% endfor %} {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </table>
+          {% endif %} {% if memberFunction.hasDocumentation %} {% for tag in
+          memberFunction.documentation.tags %}{% if tag.kind != "callgraph" and
+          tag.kind != "throws" %}
+          <dl class="documentation-tags">
+            <dt>{% include "tag_heading.html" %}</dt>
+            <dd>
+              {{ renderDocumentationFragment(tag, documentationSourcePages) }}{%
+              if exists("sourcePages") %}{{ sourceIcon(default(tag.location,
+              {}), sourcePages) }}{% endif %}
+            </dd>
+          </dl>
+          {% endif %}{% endfor %} {% endif %} {% set exceptionTags = [] %}{% if
+          existsIn(memberFunction, "siteExceptions") %}{% set exceptionTags =
+          memberFunction.siteExceptions %}{% endif %}{% set exceptionScope =
+          memberFunction.className %}{% include "exceptions.html" %} {% if
+          memberFunction.hasDocumentation %}{% set exampleDocumentation =
+          memberFunction.documentation %}{% include "examples.html" %}{% endif
+          %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %} {% if exists("declarations") and (length(declarations.aliases) >
+    0 or length(declarations.enums) > 0 or length(declarations.fields) > 0) %}
+    {% include "../declarations.html" %} {% endif %}
+  </div>
+</div>

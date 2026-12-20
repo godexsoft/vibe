@@ -1,0 +1,9 @@
+[package]
+name = "mull-state"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mull-core.workspace = true
+rusqlite.workspace = true

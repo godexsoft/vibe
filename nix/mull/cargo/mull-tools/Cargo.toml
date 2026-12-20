@@ -1,0 +1,29 @@
+[package]
+name = "mull-tools"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mull-runner"
+path = "mull-runner.rs"
+
+[[bin]]
+name = "mull-reporter"
+path = "mull-reporter.rs"
+
+[dependencies]
+mull-cache.workspace = true
+mull-core.workspace = true
+mull-filters.workspace = true
+mull-reporters.workspace = true
+mull-state.workspace = true
+mull-tasks.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+indoc.workspace = true
+lddtree.workspace = true
+libc.workspace = true
+object.workspace = true
+serde-saphyr.workspace = true
+wait-timeout.workspace = true

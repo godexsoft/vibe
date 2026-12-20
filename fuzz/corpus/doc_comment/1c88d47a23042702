@@ -1,0 +1,7 @@
+/**
+     * @brief Adapts a range of optionals.
+     *
+     * @tparam R A viewable range of std::optional
+     * @param range The range to unwrap
+     * @return A CompactView over @p range
+     */

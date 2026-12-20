@@ -1,0 +1,95 @@
+---
+# pre-commit is a tool to perform a predefined set of tasks manually and/or
+# automatically before git commits are made.
+#
+# Config reference: https://pre-commit.com/#pre-commit-configyaml---top-level
+#
+# Common tasks
+#
+# - Run on all files:   pre-commit run --all-files
+# - Register git hooks: pre-commit install --install-hooks
+#
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+default_language_version:
+  # Pin Node so nodeenv does not select a prerelease.
+  node: "24.22.3"
+
+# Fuzz inputs are raw bytes; formatting them would change what they test.
+exclude: ^fuzz/(corpus|regressions)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        exclude: ^spells/templates/html_site/vendor/cytoscape-3\.35\.0\.min\.js$
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  # Autoformat: YAML, JSON, Markdown, etc.
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.10.1
+    hooks:
+      - id: prettier
+
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.50.1
+    hooks:
+      - id: markdownlint-fix
+        exclude: LICENSE.md
+        args: ["--disable", "MD013"]
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.52.2 # frozen v1
+    hooks:
+      - id: typos
+        exclude: ^spells/templates/html_site/vendor/
+
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v23.1.5
+    hooks:
+      - id: clang-format
+        args: [--style=file]
+        types: [c++]
+
+  - repo: https://github.com/JohnnyMorganz/StyLua
+    rev: v2.6.0
+    hooks:
+      - id: stylua-github
+
+  - repo: https://github.com/cheshirekow/cmake-format-precommit
+    rev: v0.6.13
+    hooks:
+      - id: cmake-format
+        additional_dependencies: [PyYAML]
+
+  - repo: local
+    hooks:
+      - id: vibe-lint
+        name: Vibe source lint
+        # .spells/lint-config.lua ignores tests/fixtures, whose files deliberately violate the rules.
+        entry: tools/vibe-precommit.sh lint paths=src:tests:fuzz
+        language: system
+        files: ^(src/|tests/|fuzz/|spells/|\.spells/).*\.(h|hpp|cpp|ipp|cxx|cc|lua)$
+        pass_filenames: false
+      - id: vibe-check-examples
+        name: Vibe C++ documentation examples
+        entry: ./build/vibe cast check-examples paths=src all=true compile_commands=build/compile_commands.json
+        language: system
+        stages: [manual]
+        files: ^(src/|spells/|\.spells/).*\.(h|hpp|cpp|ipp|cxx|cc|lua)$
+        pass_filenames: false
+      - id: vibe-architecture
+        name: Vibe architecture
+        entry: tools/vibe-precommit.sh architecture paths=src:tests root=. rules=.spells/architecture-rules.lua
+        language: system
+        files: ^(src/|tests/|spells/|\.spells/).*\.(h|hpp|cpp|ipp|cxx|cc|lua|txt)$
+        pass_filenames: false
+      - id: check-no-h-files
+        name: No .h files
+        entry: There should be no .h files in this repository
+        language: fail
+        files: \.h$

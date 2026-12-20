@@ -1,0 +1,8 @@
+/**
+     * @brief The names @p name may refer to through bindings visible from @p scope.
+     *
+     * @param name The name as written, such as `read`, `sa::Widget`, or `::api::Widget`
+     * @param scope The qualified scope in which the name is written, such as `::client`
+     * @param position Where the name is written
+     * @return Expansions from bindings in the name's own file, then from other files
+     */

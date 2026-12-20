@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Function paths</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>Function paths</h1>
+    <p>
+      Choose a function to see its callers and callees. Each hop follows calls
+      in both directions, while arrows show who calls whom. Select a node to
+      explore from there.
+    </p>
+    <div class="relationship-controls">
+      <label for="function-paths-search">Function</label>
+      <div class="graph-search">
+        <input
+          id="function-paths-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search for a function"
+        />
+      </div>
+      <label for="function-paths-incoming-depth">Caller hops</label>
+      <select id="function-paths-incoming-depth">
+        <option value="0">0</option>
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <label for="function-paths-outgoing-depth">Callee hops</label>
+      <select id="function-paths-outgoing-depth">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <a
+        id="function-paths-documentation"
+        class="index-link index-link-small"
+        href="classes.html"
+        >Open declaration</a
+      >
+    </div>
+    <div class="relationship-legend" aria-label="Diagram legend">
+      <span
+        ><i class="relationship-swatch class" aria-hidden="true"></i>
+        Function</span
+      >
+      <span
+        ><i class="relationship-swatch focused" aria-hidden="true"></i>
+        Selected</span
+      >
+      <span
+        ><i class="relationship-swatch unresolved" aria-hidden="true"></i>
+        Unresolved call</span
+      >
+      <span class="relationship-legend-edge"
+        ><i aria-hidden="true"></i> Calls</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="possible" aria-hidden="true"></i> Possible virtual call</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="conditional" aria-hidden="true"></i> All call sites
+        conditional</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="loop" aria-hidden="true"></i> Call inside a loop</span
+      >
+    </div>
+    <p id="function-paths-selection"></p>
+    <p id="function-paths-summary" role="status"></p>
+    <div
+      id="function-paths-graph"
+      aria-label="Interactive function paths graph"
+    ></div>
+    <div id="function-paths-sites" class="callgraph-sites" aria-live="polite">
+      Select an arrow to inspect its call sites.
+    </div>
+    <p class="muted">
+      Arrows point from caller to callee. Scroll to zoom; drag to pan. The view
+      shows up to 200 nearby functions and 500 calls.
+    </p>
+  </main>
+  <script src="search-index.js" defer></script>
+  <script src="kind-icons.js" defer></script>
+  <script src="site.js" defer></script>
+  <script src="cytoscape.min.js" defer></script>
+  <script src="function-paths-data.js" defer></script>
+  <script src="callgraph-details.js" defer></script>
+  <script src="graph-search.js" defer></script>
+  <script src="function-paths.js" defer></script>
+</html>

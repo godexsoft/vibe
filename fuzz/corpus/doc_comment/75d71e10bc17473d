@@ -1,0 +1,8 @@
+/**
+ * @brief Renders template source text with a new engine.
+ *
+ * @param text The template source
+ * @param data The template data
+ * @return The rendered document, or why parsing or rendering failed
+ * @ingroup vibe_templates
+ */

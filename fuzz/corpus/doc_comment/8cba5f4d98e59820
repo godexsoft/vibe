@@ -1,0 +1,8 @@
+/**
+ * @brief Parses C++ source code
+ *
+ * @param state The current Lua state
+ * @param sourceString C++ source code as a string
+ * @return LuaResult containing the parsed AST or error
+ * @ingroup vibe_lua
+ */

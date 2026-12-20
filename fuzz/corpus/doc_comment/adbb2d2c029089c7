@@ -1,0 +1,10 @@
+/**
+ * @brief Writes a whole file, creating missing parent directories and replacing existing content.
+ *
+ * The content goes to a temporary sibling file that is then renamed over @p path, so an
+ * existing file is replaced in one step rather than truncated and rewritten.
+ *
+ * @param path The file to write
+ * @param content The content to write
+ * @return Nothing on success, or why the file could not be written
+ */

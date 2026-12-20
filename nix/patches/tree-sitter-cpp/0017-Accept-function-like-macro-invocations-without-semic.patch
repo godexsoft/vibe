@@ -1,0 +1,161 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:12 +0000
+Subject: [PATCH 17/27] Accept function-like macro invocations without
+ semicolons
+
+
+diff --git a/grammar.js b/grammar.js
+index f191fcd..72ceaeb 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -108,6 +108,9 @@ module.exports = grammar(C, {
+     // Attributes before `friend`, a using-declaration, or any other member declaration.
+     [$._declaration_modifiers, $.friend_declaration, $.using_declaration],
+     [$._declaration_modifiers, $.friend_declaration],
++    // Macro invocations without a semicolon versus calls in expression statements.
++    [$._declarator, $.type_specifier, $._macro_call],
++    [$._declarator, $.type_specifier, $.expression, $._macro_call],
+     // Directive lines inside braced lists versus the same directives as items elsewhere.
+     [$.comma_expression, $._initializer_element],
+     [$._block_item, $._preproc_line],
+@@ -145,6 +148,7 @@ module.exports = grammar(C, {
+       alias($.constructor_or_destructor_definition, $.function_definition),
+       alias($.operator_cast_definition, $.function_definition),
+       alias($.operator_cast_declaration, $.declaration),
++      alias($._macro_invocation_statement, $.expression_statement),
+     ),
+
+     _block_item: ($, original) => choice(
+@@ -168,8 +172,15 @@ module.exports = grammar(C, {
+       alias($.constructor_or_destructor_definition, $.function_definition),
+       alias($.operator_cast_definition, $.function_definition),
+       alias($.operator_cast_declaration, $.declaration),
++      alias($._macro_invocation_statement, $.expression_statement),
+     ),
+
++    // A function-like macro invoked without a semicolon, as X-macro lists and statement macros
++    // are: `ENTRY(a, 1)` on its own line. It only applies where nothing else parses.
++    _macro_call: $ => seq(field('function', $.identifier), field('arguments', $.argument_list)),
++    _macro_invocation: $ => alias($._macro_call, $.call_expression),
++    _macro_invocation_statement: $ => prec.dynamic(-1, $._macro_invocation),
++
+     ...preprocIf('', $ => $._top_level_item),
+     ...preprocIf('_in_block', $ => $._block_item),
+
+@@ -601,6 +612,7 @@ module.exports = grammar(C, {
+       $.type_definition,
+       $.static_assert_declaration,
+       $.consteval_block_declaration,
++      alias($._macro_invocation_statement, $.expression_statement),
+       ';',
+     ),
+
+@@ -1088,6 +1100,7 @@ module.exports = grammar(C, {
+         alias($.preproc_ifdef_in_enumerator_list, $.preproc_ifdef),
+         seq($.preproc_call, ','),
+         $._preproc_line,
++        prec.dynamic(-1, $._macro_invocation),
+       )),
+       optional(seq(
+         choice(
+diff --git a/test/corpus/vibe-macro-invocations.txt b/test/corpus/vibe-macro-invocations.txt
+new file mode 100644
+index 0000000..46c543d
+--- /dev/null
++++ b/test/corpus/vibe-macro-invocations.txt
+@@ -0,0 +1,94 @@
++================================================================================
++Macro invocations without semicolons
++================================================================================
++
++#define TYPE(T) void to_lua(Value&, T const&);
++TYPE(Position)
++TYPE(Range)
++
++enum Flags : int { XMACRO(TO_ENUM) };
++
++void f() {
++  for (auto const& c : cats) {
++    CATEGORY("a", a)
++    CATEGORY("b", b)
++  }
++  g(1);
++}
++
++struct S {
++  DECLARE_FIELDS(x, y)
++  int z;
++};
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (preproc_function_def
++    (identifier)
++    (preproc_params
++      (identifier))
++    (preproc_arg))
++  (expression_statement
++    (call_expression
++      (identifier)
++      (argument_list
++        (identifier))))
++  (expression_statement
++    (call_expression
++      (identifier)
++      (argument_list
++        (identifier))))
++  (enum_specifier
++    (type_identifier)
++    (primitive_type)
++    (enumerator_list
++      (call_expression
++        (identifier)
++        (argument_list
++          (identifier)))))
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (for_range_loop
++        (placeholder_type_specifier
++          (auto))
++        (type_qualifier)
++        (reference_declarator
++          (identifier))
++        (identifier)
++        (compound_statement
++          (expression_statement
++            (call_expression
++              (identifier)
++              (argument_list
++                (string_literal
++                  (string_content))
++                (identifier))))
++          (expression_statement
++            (call_expression
++              (identifier)
++              (argument_list
++                (string_literal
++                  (string_content))
++                (identifier))))))
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (number_literal))))))
++  (struct_specifier
++    (type_identifier)
++    (field_declaration_list
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (identifier)
++            (identifier))))
++      (field_declaration
++        (primitive_type)
++        (field_identifier)))))

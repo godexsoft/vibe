@@ -1,0 +1,27 @@
+{% if length(recordDocumentation.tags) > 0 %}
+<div class="record-tags">
+  {% for tag in recordDocumentation.tags %} {% if tag.kind == "note" %}
+  <aside
+    class="markdown-alert markdown-alert-note"
+    role="note"
+    aria-label="Note"
+  >
+    <p class="markdown-alert-title">Note</p>
+    <p>
+      {{ renderDocumentationFragment(tag, documentationSourcePages) }}{% if
+      exists("sourcePages") %}{{ sourceIcon(default(tag.location, {}),
+      sourcePages) }}{% endif %}
+    </p>
+  </aside>
+  {% else %}
+  <dl class="documentation-tags">
+    <dt>{% include "tag_heading.html" %}</dt>
+    <dd>
+      {{ renderDocumentationFragment(tag, documentationSourcePages) }}{% if
+      exists("sourcePages") %}{{ sourceIcon(default(tag.location, {}),
+      sourcePages) }}{% endif %}
+    </dd>
+  </dl>
+  {% endif %} {% endfor %}
+</div>
+{% endif %}

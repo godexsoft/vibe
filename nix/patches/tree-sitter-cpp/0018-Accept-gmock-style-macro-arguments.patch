@@ -1,0 +1,132 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:13 +0000
+Subject: [PATCH 18/27] Accept gmock-style macro arguments
+
+
+diff --git a/grammar.js b/grammar.js
+index 72ceaeb..9109c91 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -109,6 +109,10 @@ module.exports = grammar(C, {
+     [$._declaration_modifiers, $.friend_declaration, $.using_declaration],
+     [$._declaration_modifiers, $.friend_declaration],
+     // Macro invocations without a semicolon versus calls in expression statements.
++    [$.type_specifier, $.argument_list],
++    [$.parameter_list, $._fold_operator],
++    [$._declaration_specifiers, $.type_descriptor],
++    [$._declaration_modifiers, $.type_descriptor],
+     [$._declarator, $.type_specifier, $._macro_call],
+     [$._declarator, $.type_specifier, $.expression, $._macro_call],
+     // Directive lines inside braced lists versus the same directives as items elsewhere.
+@@ -1512,9 +1516,26 @@ module.exports = grammar(C, {
+     },
+
+     // The compound_statement is added to parse macros taking statements as arguments, e.g. MYFORLOOP(1, 10, i, { foo(i); bar(i); })
+-    argument_list: $ => seq(
++    argument_list: $ => choice(
++      seq('(', commaSep($._argument), ')'),
++      // A built-in type leading several macro arguments, as in gmock's
++      // `MOCK_METHOD(void, stop, ())`. A single `(int)` stays a parameter list.
++      prec.dynamic(-1, seq('(', $.primitive_type, repeat1(seq(',', $._argument)), ')')),
++    ),
++
++    _argument: $ => choice(
++      $.expression,
++      $.initializer_list,
++      $.compound_statement,
++      // Arguments that only a macro accepts, as in gmock's
++      // `MOCK_METHOD(Result, find, (Path const&), (const, override))`.
++      prec.dynamic(-1, $.parameter_list),
++      prec.dynamic(-1, $.qualifier_list),
++    ),
++
++    qualifier_list: $ => seq(
+       '(',
+-      commaSep(choice($.expression, $.initializer_list, $.compound_statement)),
++      commaSep1(choice($.type_qualifier, $.virtual_specifier, $.noexcept, $.ref_qualifier)),
+       ')',
+     ),
+
+diff --git a/test/corpus/vibe-macro-arguments.txt b/test/corpus/vibe-macro-arguments.txt
+new file mode 100644
+index 0000000..c3444e4
+--- /dev/null
++++ b/test/corpus/vibe-macro-arguments.txt
+@@ -0,0 +1,76 @@
++================================================================================
++Macro arguments that are types and qualifier lists
++================================================================================
++
++class MockStore : public Store {
++public:
++  MOCK_METHOD(std::size_t, load, (Store::LoadCallback const& cb), (override));
++  MOCK_METHOD(void, stop, ());
++  MOCK_METHOD(Result, find, (std::filesystem::path const&), (const));
++};
++
++int (C::*method)(int);
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (class_specifier
++    (type_identifier)
++    (base_class_clause
++      (access_specifier)
++      (type_identifier))
++    (field_declaration_list
++      (access_specifier)
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (qualified_identifier
++              (namespace_identifier)
++              (identifier))
++            (identifier)
++            (parameter_list
++              (parameter_declaration
++                (qualified_identifier
++                  (namespace_identifier)
++                  (type_identifier))
++                (type_qualifier)
++                (reference_declarator
++                  (identifier))))
++            (qualifier_list
++              (virtual_specifier)))))
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (primitive_type)
++            (identifier)
++            (parameter_list))))
++      (expression_statement
++        (call_expression
++          (identifier)
++          (argument_list
++            (identifier)
++            (identifier)
++            (parameter_list
++              (parameter_declaration
++                (qualified_identifier
++                  (namespace_identifier)
++                  (qualified_identifier
++                    (namespace_identifier)
++                    (type_identifier)))
++                (type_qualifier)
++                (abstract_reference_declarator)))
++            (qualifier_list
++              (type_qualifier)))))))
++  (declaration
++    (primitive_type)
++    (function_declarator
++      (parenthesized_declarator
++        (qualified_identifier
++          (namespace_identifier)
++          (pointer_type_declarator
++            (type_identifier))))
++      (parameter_list
++        (parameter_declaration
++          (primitive_type))))))

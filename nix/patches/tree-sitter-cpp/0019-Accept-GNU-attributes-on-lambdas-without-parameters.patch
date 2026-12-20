@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:13 +0000
+Subject: [PATCH 19/27] Accept GNU attributes on lambdas without parameters
+
+
+diff --git a/grammar.js b/grammar.js
+index 9109c91..d7eeaac 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -118,6 +118,8 @@ module.exports = grammar(C, {
+     // Directive lines inside braced lists versus the same directives as items elsewhere.
+     [$.comma_expression, $._initializer_element],
+     [$._block_item, $._preproc_line],
++    // GNU attributes after a lambda's parameters or in place of them.
++    [$.lambda_declarator],
+     // A reference or pointer variable with a parenthesized initializer versus a function declarator.
+     [$._declarator, $._reference_variable_declarator],
+     [$._declarator, $._pointer_variable_declarator],
+@@ -1360,7 +1362,7 @@ module.exports = grammar(C, {
+       ),
+
+       // forms supporting omitted parameter list
+-      repeat1($.attribute_declaration),
++      repeat1(choice($.attribute_declaration, $.attribute_specifier)),
+       seq(
+         repeat($.attribute_declaration),
+         $.trailing_return_type,
+diff --git a/test/corpus/vibe-lambda-attributes.txt b/test/corpus/vibe-lambda-attributes.txt
+index 8542f39..e3867ff 100644
+--- a/test/corpus/vibe-lambda-attributes.txt
++++ b/test/corpus/vibe-lambda-attributes.txt
+@@ -30,3 +30,36 @@ auto g = [&](int p) __attribute__((no_sanitize("address"))) { return p; };
+         (compound_statement
+           (return_statement
+             (identifier)))))))
++
++================================================================================
++GNU attributes on a lambda without parameters
++================================================================================
++
++auto r = [&] __attribute__((no_sanitize("address", "leak"))) { return 1; }();
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (declaration
++    (placeholder_type_specifier
++      (auto))
++    (init_declarator
++      (identifier)
++      (call_expression
++        (lambda_expression
++          (lambda_capture_specifier
++            (lambda_default_capture))
++          (lambda_declarator
++            (attribute_specifier
++              (argument_list
++                (call_expression
++                  (identifier)
++                  (argument_list
++                    (string_literal
++                      (string_content))
++                    (string_literal
++                      (string_content)))))))
++          (compound_statement
++            (return_statement
++              (number_literal))))
++        (argument_list)))))

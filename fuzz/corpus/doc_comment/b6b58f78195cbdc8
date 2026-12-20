@@ -1,0 +1,9 @@
+/**
+ * @brief The qualified scope in which a callable's signature is written.
+ *
+ * A friend declared inside a record is written in that record, so its member types resolve there first.
+ *
+ * @tparam Callable Function or MemberFunction
+ * @param callable The callable
+ * @return The owning record or namespace, such as `::api::Reader`
+ */

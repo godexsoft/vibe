@@ -1,0 +1,115 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<div
+  class="entity-section entity-descriptor"
+  id="union-{% if un.isAnonymous %}anonymous{% else %}{{ un.name }}{% endif %}"
+>
+  <div class="entity-header">
+    {% if un.isAnonymous %}{% set unionName = "Anonymous union" %}{% else %}{%
+    set unionName = un.name %}{% endif %}
+    <div class="entity-name">
+      {% if exists("sourcePages") %}{{ sourceLink(un.locations, sourcePages,
+      displayName(unionName, displayRootNamespace)) }}{% else %}{{ unionName
+      }}{% endif %} {% if exists("sourcePages") and length(un.locations) > 0
+      %}{{ sourceIcon(first(un.locations), sourcePages) }}{% endif %}
+    </div>
+  </div>
+  <div class="entity-content">
+    {% set record = un %}{% include "record_requirements.html" %} {% if
+    un.enclosingRecord != "" %}
+    <p>
+      {{ un.access }} member of
+      <code
+        >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+        linkedType(un.enclosingRecord, un.name, typeDeclarations, sourcePages,
+        [], displayRootNamespace) }}{% else %}{{ un.enclosingRecord }}{% endif
+        %}</code
+      >
+    </p>
+    {% endif %} {% if un.hasDocumentation %} {% set unionBrief =
+    renderDocumentation(un.documentation, "brief", documentationSourcePages) %}
+    {% set unionDescription = renderDocumentation(un.documentation,
+    "description", documentationSourcePages, reportImageUrls) %} {% if
+    unionBrief != "" or unionDescription != "" %}
+    <div class="doc-brief">
+      {% if unionBrief != "" %}
+      <p>
+        <strong>
+          {{ unionBrief }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(un.documentation.briefLocation, {}), sourcePages)
+          }}{% endif %}
+        </strong>
+      </p>
+      {% endif %} {% if unionDescription != "" %}
+      <p>
+        {{ unionDescription }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(un.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% endif %} {% set recordDocumentation = un.documentation %}{% include
+    "record_tags.html" %} {% endif %} {% if un.hasDocumentation %}{% set
+    exampleDocumentation = un.documentation %}{% include "examples.html" %}{%
+    endif %} {% if existsIn(memberIndicesByOwner, un.name) %} {% for memberIndex
+    in at(memberIndicesByOwner, un.name) %} {% set member = at(memberFunctions,
+    memberIndex) %} {% if existsIn(member, "siteAnchor") %}{% set memberAnchor =
+    member.siteAnchor %}{% else %}{% set memberAnchor = memberIndex %}{% endif
+    %}
+    <div id="member-{{ memberAnchor }}" data-access="{{ member.access }}">
+      <p>
+        <code
+          ><a href="#member-{{ memberAnchor }}"
+            >{{ escapeHtml(displayName(member.name, displayRootNamespace)) }}</a
+          >({% for param in member.parameters %}{{
+          escapeHtml(displayName(param.type, displayRootNamespace)) }}{% if not
+          loop.is_last %}, {% endif %}{% endfor %}){% if
+          member.exceptionSpecification != "" %} {{
+          escapeHtml(member.exceptionSpecification) }}{% endif %}</code
+        >
+        {% if exists("sourcePages") and length(member.locations) > 0 %}{{
+        sourceIcon(first(member.locations), sourcePages) }}{% endif %}
+      </p>
+      {% if length(member.requiresClauses) > 0 %}
+      <div class="requirement-block">
+        <h5>Requires</h5>
+        {% for clause in member.requiresClauses %}
+        <pre>
+{% if exists("sourcePages") and exists("typeDeclarations") %}{{ linkedType(formatRequirementExpression(requirementExpression(clause)), member.className, typeDeclarations, sourcePages, member.templateParameters, displayRootNamespace) }}{% else %}{{ escapeHtml(displayName(formatRequirementExpression(requirementExpression(clause)), displayRootNamespace)) }}{% endif %}</pre>
+        {% endfor %}
+      </div>
+      {% endif %} {% if member.hasDocumentation %} {% set memberBrief =
+      renderDocumentation(member.documentation, "brief",
+      documentationSourcePages) %} {% if memberBrief != "" %}
+      <p>
+        {{ memberBrief }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(member.documentation.briefLocation, {}), sourcePages)
+        }}{% endif %}
+      </p>
+      {% endif %} {% if default(member.documentation.description, "") != "" or
+      length(member.documentation.seeAlso) > 0 or
+      default(member.documentation.images, false) or
+      default(member.documentation.includedCode, false) %}
+      <p>
+        {{ renderDocumentation(member.documentation, "description",
+        documentationSourcePages, reportImageUrls) }}{% if exists("sourcePages")
+        %}{{ sourceIcon(default(member.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </p>
+      {% endif %} {% for tag in member.documentation.tags %}{% if tag.kind ==
+      "callgraph" %}{% set callgraphKind = "member:" %}{% set callgraphOwner =
+      member.className %}{% set callgraphSeparator = ":" %}{% set callgraphIndex
+      = memberAnchor %}{% include "callgraph.html" %}{% endif %}{% endfor %} {%
+      endif %} {% set exceptionTags = [] %}{% if existsIn(member,
+      "siteExceptions") %}{% set exceptionTags = member.siteExceptions %}{%
+      endif %}{% set exceptionScope = member.className %}{% include
+      "exceptions.html" %} {% if member.hasDocumentation %}{% set
+      exampleDocumentation = member.documentation %}{% include "examples.html"
+      %}{% endif %}
+    </div>
+    {% endfor %} {% endif %} {% if exists("declarations") and
+    (length(declarations.aliases) > 0 or length(declarations.enums) > 0 or
+    length(declarations.fields) > 0) %} {% include "../declarations.html" %} {%
+    endif %}
+  </div>
+</div>

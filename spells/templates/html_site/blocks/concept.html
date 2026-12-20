@@ -1,0 +1,88 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<div
+  class="entity-section entity-descriptor"
+  id="concept-{{ definition.name }}"
+>
+  <div class="entity-header">
+    <div class="entity-name">
+      {% if exists("sourcePages") %} {{ sourceLink(definition.locations,
+      sourcePages, displayName(definition.name, displayRootNamespace)) }} {%
+      else %}{{ escapeHtml(displayName(definition.name, displayRootNamespace))
+      }}{% endif %} {% if exists("sourcePages") and length(definition.locations)
+      > 0 %}{{ sourceIcon(first(definition.locations), sourcePages) }}{% endif
+      %}
+    </div>
+    <div><span class="entity-type">concept</span></div>
+  </div>
+  <div class="entity-content">
+    {% if length(definition.templateParameters) > 0 %}
+    <h4>Template Parameters</h4>
+    <ul>
+      {% for param in definition.templateParameters %}
+      <li>
+        <code
+          >{{ escapeHtml(param.name) }}{% if param.isPack %}...{% endif %}</code
+        >
+        {% if definition.hasDocumentation %} {% for documented in
+        definition.documentation.templateParameters %} {% if documented.name ==
+        param.name %} {{ renderDocumentationFragment(documented,
+        documentationSourcePages) }} {% if exists("sourcePages") %}{{
+        sourceIcon(default(documented.location, {}), sourcePages) }}{% endif %}
+        {% endif %} {% endfor %} {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <h4>Constraint</h4>
+    <pre>
+{% if exists("sourcePages") and exists("typeDeclarations") %}{{ linkedType(definition.constraint, definition.name, typeDeclarations, sourcePages, definition.templateParameters, displayRootNamespace) }}{% else %}{{ escapeHtml(displayName(definition.constraint, displayRootNamespace)) }}{% endif %}</pre>
+    {% if definition.hasDocumentation %} {% set conceptBrief =
+    renderDocumentation(definition.documentation, "brief",
+    documentationSourcePages) %} {% set conceptDescription =
+    renderDocumentation(definition.documentation, "description",
+    documentationSourcePages, reportImageUrls) %} {% if conceptBrief != "" or
+    conceptDescription != "" %}
+    <div class="doc-brief">
+      {% if conceptBrief != "" %}
+      <p>
+        <strong
+          >{{ conceptBrief }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(definition.documentation.briefLocation, {}),
+          sourcePages) }}{% endif %}</strong
+        >
+      </p>
+      {% endif %} {% if conceptDescription != "" %}
+      <p>
+        {{ conceptDescription }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(definition.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% endif %} {% endif %} {% if definition.hasDocumentation %}{% set
+    exampleDocumentation = definition.documentation %}{% include "examples.html"
+    %}{% endif %} {% if exists("conceptUsers") %}
+    <h4>Used by</h4>
+    {% if length(conceptUsers) > 0 %}
+    <p class="muted">
+      API declarations in this site that reference this concept.
+    </p>
+    <ul class="member-list">
+      {% for user in conceptUsers %}
+      <li>
+        <span class="kind">{{ escapeHtml(user.kind) }}</span>
+        <a href="{{ user.url }}">{{ escapeHtml(user.name) }}</a>
+        {% if user.signature != "" %}<code
+          >{{ escapeHtml(user.signature) }}</code
+        >{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">
+      No API declarations in this site reference this concept.
+    </p>
+    {% endif %} {% endif %}
+  </div>
+</div>

@@ -1,0 +1,8 @@
+/**
+ * @brief Views a chain of nodes produced by repeatedly applying a step.
+ *
+ * @tparam Step A callable `Node -> std::optional<Node>`
+ * @param first The first node, or nothing for an empty chain
+ * @param step The callable producing each following node
+ * @return `first, step(first), ...`, ending when a step yields nothing
+ */

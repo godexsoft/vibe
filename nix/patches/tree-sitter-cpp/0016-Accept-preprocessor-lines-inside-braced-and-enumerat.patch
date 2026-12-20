@@ -1,0 +1,193 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:12 +0000
+Subject: [PATCH 16/27] Accept preprocessor lines inside braced and enumerator
+ lists
+
+
+diff --git a/grammar.js b/grammar.js
+index 4ab69d0..f191fcd 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -108,6 +108,9 @@ module.exports = grammar(C, {
+     // Attributes before `friend`, a using-declaration, or any other member declaration.
+     [$._declaration_modifiers, $.friend_declaration, $.using_declaration],
+     [$._declaration_modifiers, $.friend_declaration],
++    // Directive lines inside braced lists versus the same directives as items elsewhere.
++    [$.comma_expression, $._initializer_element],
++    [$._block_item, $._preproc_line],
+     // A reference or pointer variable with a parenthesized initializer versus a function declarator.
+     [$._declarator, $._reference_variable_declarator],
+     [$._declarator, $._pointer_variable_declarator],
+@@ -1050,6 +1053,53 @@ module.exports = grammar(C, {
+     // stays a separate node.
+     preproc_arg: _ => token(prec(-1, /\S([^/\n]|\/[^*]|\/\*([^*]|\*+[^*\/])*\*+\/[ \t]*(\\\r?\n|[^\/\s])|\\\r?\n)*/)),
+
++    // `#include`, `#define`, `#undef` and `#pragma` lines between the elements of braced lists and
++    // enumerator lists, where X-macro headers are included and their macros defined.
++    _preproc_line: $ => choice(
++      $.preproc_include,
++      $.preproc_def,
++      $.preproc_function_def,
++      $.preproc_call,
++    ),
++
++    _initializer_element: $ => choice(
++      $.initializer_pair,
++      $.expression,
++      $.initializer_list,
++    ),
++
++    initializer_list: $ => seq(
++      '{',
++      repeat($._preproc_line),
++      optional(seq(
++        $._initializer_element,
++        repeat($._preproc_line),
++        repeat(seq(',', repeat($._preproc_line), $._initializer_element, repeat($._preproc_line))),
++        optional(seq(',', repeat($._preproc_line))),
++      )),
++      '}',
++    ),
++
++    enumerator_list: $ => seq(
++      '{',
++      repeat(choice(
++        seq($.enumerator, ','),
++        alias($.preproc_if_in_enumerator_list, $.preproc_if),
++        alias($.preproc_ifdef_in_enumerator_list, $.preproc_ifdef),
++        seq($.preproc_call, ','),
++        $._preproc_line,
++      )),
++      optional(seq(
++        choice(
++          $.enumerator,
++          alias($.preproc_if_in_enumerator_list_no_comma, $.preproc_if),
++          alias($.preproc_ifdef_in_enumerator_list_no_comma, $.preproc_ifdef),
++        ),
++        repeat($._preproc_line),
++      )),
++      '}',
++    ),
++
+     condition_declaration: $ => seq(
+       $._declaration_specifiers,
+       field('declarator', $._declarator),
+diff --git a/test/corpus/vibe-list-directives.txt b/test/corpus/vibe-list-directives.txt
+new file mode 100644
+index 0000000..6accbf3
+--- /dev/null
++++ b/test/corpus/vibe-list-directives.txt
+@@ -0,0 +1,112 @@
++================================================================================
++Preprocessor lines inside braced and enumerator lists
++================================================================================
++
++enum E : int {
++#pragma push_macro("ENTRY")
++#define ENTRY(tag, value) tag = value,
++#include "entries.macro"
++#undef ENTRY
++  Last = 9
++};
++
++auto sites = std::vector<std::string>({
++  "a"
++#if !_MSC_VER
++  ,
++  "b"
++#endif
++});
++
++static auto const parsers = std::to_array<P>({
++#define P(tag, name) {jss::name, parse##name, tag},
++#include "parsers.macro"
++#undef P
++  {.name = index},
++});
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (enum_specifier
++    (type_identifier)
++    (primitive_type)
++    (enumerator_list
++      (preproc_call
++        (preproc_directive)
++        (preproc_arg))
++      (preproc_function_def
++        (identifier)
++        (preproc_params
++          (identifier)
++          (identifier))
++        (preproc_arg))
++      (preproc_include
++        (string_literal
++          (string_content)))
++      (preproc_call
++        (preproc_directive)
++        (preproc_arg))
++      (enumerator
++        (identifier)
++        (number_literal))))
++  (declaration
++    (placeholder_type_specifier
++      (auto))
++    (init_declarator
++      (identifier)
++      (call_expression
++        (qualified_identifier
++          (namespace_identifier)
++          (template_function
++            (identifier)
++            (template_argument_list
++              (type_descriptor
++                (qualified_identifier
++                  (namespace_identifier)
++                  (type_identifier))))))
++        (argument_list
++          (initializer_list
++            (string_literal
++              (string_content))
++            (preproc_call
++              (preproc_directive)
++              (preproc_arg))
++            (string_literal
++              (string_content))
++            (preproc_call
++              (preproc_directive)))))))
++  (declaration
++    (storage_class_specifier)
++    (placeholder_type_specifier
++      (auto))
++    (type_qualifier)
++    (init_declarator
++      (identifier)
++      (call_expression
++        (qualified_identifier
++          (namespace_identifier)
++          (template_function
++            (identifier)
++            (template_argument_list
++              (type_descriptor
++                (type_identifier)))))
++        (argument_list
++          (initializer_list
++            (preproc_function_def
++              (identifier)
++              (preproc_params
++                (identifier)
++                (identifier))
++              (preproc_arg))
++            (preproc_include
++              (string_literal
++                (string_content)))
++            (preproc_call
++              (preproc_directive)
++              (preproc_arg))
++            (initializer_list
++              (initializer_pair
++                (field_designator
++                  (field_identifier))
++                (identifier)))))))))

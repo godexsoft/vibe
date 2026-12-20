@@ -1,0 +1,4 @@
+InheritParentConfig: true
+
+# ASSERT_* aborts the test on failure, but this checker does not model that flow.
+Checks: "-bugprone-unchecked-optional-access"

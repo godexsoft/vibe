@@ -1,0 +1,9 @@
+/**
+ * @brief Renders a template with the given data
+ *
+ * @param state The current Lua state
+ * @param templateString Template string to render
+ * @param dataTable Data to use for template rendering
+ * @return LuaResult containing the rendered template or error
+ * @ingroup vibe_lua
+ */

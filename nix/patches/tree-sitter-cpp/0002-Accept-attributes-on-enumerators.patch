@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:06 +0000
+Subject: [PATCH 02/27] Accept attributes on enumerators
+
+
+diff --git a/grammar.js b/grammar.js
+index cc0eb1a..1529b92 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -976,6 +976,12 @@ module.exports = grammar(C, {
+       ')',
+     ),
+
++    enumerator: $ => seq(
++      field('name', $.identifier),
++      repeat($.attribute_declaration),
++      optional(seq('=', field('value', $.expression))),
++    ),
++
+     condition_declaration: $ => seq(
+       $._declaration_specifiers,
+       field('declarator', $._declarator),
+diff --git a/test/corpus/vibe-enumerator-attributes.txt b/test/corpus/vibe-enumerator-attributes.txt
+new file mode 100644
+index 0000000..0226b1e
+--- /dev/null
++++ b/test/corpus/vibe-enumerator-attributes.txt
+@@ -0,0 +1,34 @@
++================================================================================
++Enumerator attributes
++================================================================================
++
++enum E { A [[deprecated("reason")]] = 1, B [[maybe_unused]] = 2, C [[deprecated]], D };
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (enum_specifier
++    (type_identifier)
++    (enumerator_list
++      (enumerator
++        (identifier)
++        (attribute_declaration
++          (attribute
++            (identifier)
++            (argument_list
++              (string_literal
++                (string_content)))))
++        (number_literal))
++      (enumerator
++        (identifier)
++        (attribute_declaration
++          (attribute
++            (identifier)))
++        (number_literal))
++      (enumerator
++        (identifier)
++        (attribute_declaration
++          (attribute
++            (identifier))))
++      (enumerator
++        (identifier)))))

@@ -1,0 +1,11 @@
+/**
+ * @brief Starts a pipeline over the named captures of each match, as `node | optionalCaptures(query, names...)`.
+ *
+ * Each element is a tuple of `std::optional<Node>`, or a single `std::optional<Node>` for one name.
+ * Use this for captures under `?` or `*`.
+ *
+ * @tparam Names Types convertible to std::string_view
+ * @param query The query, which must outlive the pipeline
+ * @param names The capture names to extract
+ * @return An adaptor applied to a Node with `|`
+ */

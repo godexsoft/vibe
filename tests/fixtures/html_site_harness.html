@@ -1,0 +1,27 @@
+{% if exists("sourcePages") %}{% set documentationSourcePages = sourcePages %}{%
+else %}{% set documentationSourcePages = {} %}{% endif %} {% set reportImageUrls
+= default(documentationImageUrls, {}) %} {% if exists("memberFunctions") %}{%
+set memberIndicesByOwner = groupIndices(memberFunctions, "className") %}{% else
+%}{% set memberIndicesByOwner = {} %}{% endif %} {% for mainFirst in [true,
+false] %}{% for page in pages %}{% if page.isMainPage == mainFirst %}
+<article id="page-{{ escapeHtml(page.id) }}">
+  {% if page.title != "" and not default(page.titleFromHeading, false) %}
+  <h3>{{ renderDocText(page.title) }}</h3>
+  {% endif %} {% if default(page.parentPage, false) %}<a
+    href="#page-{{ escapeHtml(page.parentPage) }}"
+    >Parent page</a
+  >{% endif %} {% if default(page.isMarkdown, false) %} {{
+  renderMarkdownPage(page, documentationSourcePages, default(markdownPagePaths,
+  {}), reportImageUrls) }} {% else %} {{ renderAuthoredPage(page,
+  documentationSourcePages, reportImageUrls) }} {% endif %}
+</article>
+{% endif %}{% endfor %}{% endfor %} {% for diagnostic in
+documentationDiagnostics %}{{ escapeHtml(diagnostic.message) }}{% if
+exists("sourcePages") %}{{ sourceIcon(diagnostic.location, sourcePages) }}{%
+endif %}{% endfor %} {% for class in classes %}{% include
+"../../spells/templates/html_site/blocks/class.html" %}{% endfor %} {% for
+struct in structs %}{% include
+"../../spells/templates/html_site/blocks/struct.html" %}{% endfor %} {% for un
+in unions %}{% include "../../spells/templates/html_site/blocks/union.html" %}{%
+endfor %} {% for function in functions %}{% include
+"../../spells/templates/html_site/blocks/function.html" %}{% endfor %}

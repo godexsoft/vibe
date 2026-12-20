@@ -1,0 +1,19 @@
+/**
+ * @brief Recursively finds files whose paths match any of the patterns.
+ *
+ * @param dirs The directories to search
+ * @param patterns Regular expressions matched against file paths
+ * @return The absolute paths of the matching files, sorted and without duplicates, or why the search could not run,
+ * such as an invalid pattern
+ *
+ * @code{.cpp}
+ * // vibe: compile
+ * std::vector<vibe::DirectoryPath> dirs{
+ *     vibe::DirectoryPath{std::filesystem::path{"src"}}
+ * };
+ * std::vector<vibe::util::PatternString> patterns{
+ *     vibe::util::PatternString{R"(.*\.cpp$)"}
+ * };
+ * [[maybe_unused]] auto files = vibe::util::findAbsoluteSourceFiles(dirs, patterns).value();
+ * @endcode
+ */

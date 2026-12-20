@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:11 +0000
+Subject: [PATCH 15/27] Keep macro bodies whole across block comments
+
+
+diff --git a/grammar.js b/grammar.js
+index 53e4e0c..4ab69d0 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1044,6 +1044,12 @@ module.exports = grammar(C, {
+       field('declarator', optional($._abstract_declarator)),
+     ))),
+
++    // The body of a macro definition, which may continue past a block comment:
++    // `#define X A(1) /* note */ \` followed by more lines.
++    // A block comment joins the body only when more of the body follows it, so a trailing comment
++    // stays a separate node.
++    preproc_arg: _ => token(prec(-1, /\S([^/\n]|\/[^*]|\/\*([^*]|\*+[^*\/])*\*+\/[ \t]*(\\\r?\n|[^\/\s])|\\\r?\n)*/)),
++
+     condition_declaration: $ => seq(
+       $._declaration_specifiers,
+       field('declarator', $._declarator),
+diff --git a/test/corpus/vibe-macro-bodies.txt b/test/corpus/vibe-macro-bodies.txt
+new file mode 100644
+index 0000000..9d34a6a
+--- /dev/null
++++ b/test/corpus/vibe-macro-bodies.txt
+@@ -0,0 +1,25 @@
++================================================================================
++Block comments inside macro bodies
++================================================================================
++
++#define FLAGS(X) \
++  X(a, 1) /* first */ \
++  X(b, 2)
++#define SEVEN 7 /* trailing */
++int y;
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (preproc_function_def
++    (identifier)
++    (preproc_params
++      (identifier))
++    (preproc_arg))
++  (preproc_def
++    (identifier)
++    (preproc_arg)
++    (comment))
++  (declaration
++    (primitive_type)
++    (identifier)))

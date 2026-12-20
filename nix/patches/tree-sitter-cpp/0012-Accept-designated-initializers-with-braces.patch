@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:10 +0000
+Subject: [PATCH 12/27] Accept designated initializers with braces
+
+
+diff --git a/grammar.js b/grammar.js
+index cd7aca5..2c372a8 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1019,6 +1019,15 @@ module.exports = grammar(C, {
+       optional(seq('=', field('value', $.expression))),
+     ),
+
++    // C++20 designated initializers may use braces instead of `=`: `{.a{1, 2}, .b = 3}`.
++    initializer_pair: ($, original) => choice(
++      original,
++      seq(
++        field('designator', $.field_designator),
++        field('value', $.initializer_list),
++      ),
++    ),
++
+     condition_declaration: $ => seq(
+       $._declaration_specifiers,
+       field('declarator', $._declarator),
+diff --git a/test/corpus/vibe-designated-initializers.txt b/test/corpus/vibe-designated-initializers.txt
+new file mode 100644
+index 0000000..ed9efcf
+--- /dev/null
++++ b/test/corpus/vibe-designated-initializers.txt
+@@ -0,0 +1,50 @@
++================================================================================
++Designated initializers with braces
++================================================================================
++
++S s{.a{1, 2}, .b = 3};
++
++auto t = T{.send{usd, 100}, .good{usd, Amount(35), -14}};
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (declaration
++    (type_identifier)
++    (init_declarator
++      (identifier)
++      (initializer_list
++        (initializer_pair
++          (field_designator
++            (field_identifier))
++          (initializer_list
++            (number_literal)
++            (number_literal)))
++        (initializer_pair
++          (field_designator
++            (field_identifier))
++          (number_literal)))))
++  (declaration
++    (placeholder_type_specifier
++      (auto))
++    (init_declarator
++      (identifier)
++      (compound_literal_expression
++        (type_identifier)
++        (initializer_list
++          (initializer_pair
++            (field_designator
++              (field_identifier))
++            (initializer_list
++              (identifier)
++              (number_literal)))
++          (initializer_pair
++            (field_designator
++              (field_identifier))
++            (initializer_list
++              (identifier)
++              (call_expression
++                (identifier)
++                (argument_list
++                  (number_literal)))
++              (number_literal))))))))

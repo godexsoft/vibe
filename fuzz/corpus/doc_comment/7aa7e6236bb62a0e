@@ -1,0 +1,7 @@
+/**
+ * @brief The identity key recorded for a callable, or its source-spelled key when none was recorded.
+ *
+ * @tparam Callable Function or MemberFunction
+ * @param callable The callable
+ * @return The identity key
+ */

@@ -1,0 +1,289 @@
+#pragma once
+
+#include "analysis/flow.hpp"
+#include "analysis/model_index.hpp"
+#include "analysis/node_key.hpp"
+#include "analysis/resolver.hpp"
+#include "core/types.hpp"
+#include "util/treesitter.hpp"
+#include "util/treesitter_node.hpp"
+
+#include <strong_type/type.hpp>
+
+#include <atomic>
+#include <expected>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace vibe::analysis {
+
+/**
+ * @brief Unqualified names of calls that never return, such as `Throw` or `abort`.
+ */
+using ExitCalls = strong::type<std::vector<std::string>, struct exit_calls_t>;
+
+/**
+ * @brief Names of assertions that end the path when their condition is the literal `false` or `0`, such as `assert`.
+ */
+using AssertCalls = strong::type<std::vector<std::string>, struct assert_calls_t>;
+
+/**
+ * @brief A scanned project: its merged model, the syntax trees spells ask about, and lazily built indexes.
+ *
+ * Nothing is typed or flow-analysed until a spell asks; answers are cached for the project's lifetime.
+ * Several threads may query a project at once when each holds `File::mutex` around queries on that file.
+ * Changing the type rules or flow policy while a `Concurrent` guard is alive is an error.
+ * @ingroup vibe_analysis
+ */
+class Project {
+public:
+    /**
+     * @brief How a project is loaded.
+     */
+    struct Options {
+        /**
+         * @brief Resolve documentation references; spells that only need declarations turn it off.
+         */
+        bool resolveDocumentation{true};
+
+        /**
+         * @brief Share a member group's documentation with its undocumented members.
+         */
+        bool distributeGroupDocs{};
+
+        /**
+         * @brief Base directory for stable Markdown page IDs; defaults to the working directory.
+         */
+        std::filesystem::path markdownRoot;
+
+        /**
+         * @brief Chooses the files whose trees are kept from the scan; other trees are parsed on request.
+         */
+        std::function<bool(std::filesystem::path const&)> keepTree;
+    };
+
+    /**
+     * @brief A source file the project has parsed, with its per-file caches.
+     */
+    struct File {
+        /**
+         * @brief The normalized path.
+         */
+        std::filesystem::path path;
+
+        /**
+         * @brief The file's text.
+         */
+        std::string source;
+
+        /**
+         * @brief The syntax tree of `source`.
+         */
+        std::shared_ptr<ts::Tree> tree;
+
+        /**
+         * @brief Type and declaration answers for this file, created on first use.
+         */
+        std::unique_ptr<Resolver> resolver;
+
+        /**
+         * @brief Flows by function or lambda node.
+         */
+        NodeMap<std::unique_ptr<Flow>> flows;
+
+        /**
+         * @brief Held around queries that use `resolver` or `flows`; recursive, since a flow's classifier may ask
+         * for types in the same file.
+         */
+        std::recursive_mutex mutex;
+    };
+
+    /**
+     * @brief Marks queries running on several threads; type rules and flow policy must not change meanwhile.
+     */
+    class Concurrent {
+    public:
+        /**
+         * @brief Starts concurrent use.
+         *
+         * @param project The project
+         */
+        explicit Concurrent(Project& project);
+
+        Concurrent(Concurrent const&) = delete;
+        Concurrent(Concurrent&&) = delete;
+        Concurrent&
+        operator=(Concurrent const&) = delete;
+        Concurrent&
+        operator=(Concurrent&&) = delete;
+
+        /**
+         * @brief Ends concurrent use; the type rules and flow policy may change again once no guard is alive.
+         */
+        ~Concurrent();
+
+    private:
+        Project& project_;
+    };
+
+    /**
+     * @brief Scans files in parallel and merges their declarations.
+     *
+     * @param files The files to scan
+     * @param options What to resolve and which trees to keep
+     * @return The project, or the first failure
+     */
+    static std::expected<std::shared_ptr<Project>, std::string>
+    load(std::vector<SourceFile> const& files, Options const& options);
+
+    /**
+     * @brief The merged model.
+     *
+     * @return The context
+     */
+    [[nodiscard]] Context const&
+    context() const;
+
+    /**
+     * @brief The files the project was loaded from, as given.
+     *
+     * @return The paths
+     */
+    [[nodiscard]] std::vector<std::filesystem::path> const&
+    inputs() const;
+
+    /**
+     * @brief A file's tree and caches, parsing the file the first time it is asked for.
+     *
+     * @param path The file, absolute or relative to the working directory
+     * @return The file, or why it could not be read or parsed
+     */
+    std::expected<File*, std::string>
+    file(std::filesystem::path const& path);
+
+    /**
+     * @brief The file a tree belongs to.
+     *
+     * @param tree A tree from `file()`
+     * @return The file, or nothing for trees the project does not own
+     */
+    File*
+    fileOf(ts::Tree const* tree);
+
+    /**
+     * @brief The lookup tables, built on first use.
+     *
+     * @return The index
+     */
+    ModelIndex const&
+    index();
+
+    /**
+     * @brief The resolver of a file.
+     *
+     * @param file A file of this project
+     * @return The resolver
+     */
+    Resolver&
+    resolver(File& file);
+
+    /**
+     * @brief The flow of a function or lambda, built on first use.
+     *
+     * @param file The file that holds it
+     * @param function The function definition or lambda expression
+     * @return The flow
+     */
+    Flow const&
+    flow(File& file, ts::Node const& function);
+
+    /**
+     * @brief Adds or replaces a type rule; later lookups use it. Adding an identical rule changes nothing.
+     *
+     * @param rule The rule
+     */
+    void
+    addTypeRule(TypeRule rule);
+
+    /**
+     * @brief Sets the unqualified names of calls that never return, in addition to `[[noreturn]]` ones.
+     *
+     * @param names The callee names, such as `Throw` or `abort`
+     */
+    void
+    setExitCalls(ExitCalls const& names);
+
+    /**
+     * @brief Sets the names of assertions that end the path when their condition is the literal `false` or `0`.
+     *
+     * `assert(false)` and `ASSERT(false, "unreachable")` mark code that never continues, while the same
+     * assertions with any other condition return normally.
+     *
+     * @param names The callee names, such as `assert` or `ASSERT`
+     */
+    void
+    setAssertCalls(AssertCalls const& names);
+
+    /**
+     * @brief Replaces the call policy used to build flows, clearing flows built under the previous policy.
+     *
+     * Use this when independent checks share a project but need different exit and assertion rules.
+     * No flow handle obtained before a call that changes the policy may be used afterward; replacing the policy
+     * with the same one keeps existing flows.
+     *
+     * @param exits Calls that never return
+     * @param assertions Assertions that end a path for a literal false condition
+     */
+    void
+    replaceFlowPolicy(ExitCalls const& exits, AssertCalls const& assertions);
+
+private:
+    Project() = default;
+
+    void
+    beforePolicyChange() const;
+
+    void
+    clearFlows();
+
+    Context context_;
+    std::vector<std::filesystem::path> inputs_;
+    mutable std::shared_mutex filesMutex_;
+    std::unordered_map<std::string, std::unique_ptr<File>> files_;
+    std::unordered_map<ts::Tree const*, File*> byTree_;
+    std::once_flag indexOnce_;
+    std::unique_ptr<ModelIndex> index_;
+    std::once_flag lookupOnce_;
+    std::unique_ptr<scope_lookup::ScopeLookup> scopeLookup_;
+    std::unique_ptr<type_identity::TypeNormalizer> normalizer_;
+    std::unordered_map<std::string, TypeRule> rules_ = defaultTypeRules();
+    std::atomic<int> concurrent_{0};
+
+    static constexpr auto kAbort = "abort";
+    static constexpr auto kTerminate = "terminate";
+    static constexpr auto kExit = "exit";
+    static constexpr auto kUnderscoreExit = "_Exit";
+    static constexpr auto kQuickExit = "quick_exit";
+    static constexpr auto kUnreachable = "unreachable";
+
+    std::unordered_set<std::string> exitCalls_{kAbort, kTerminate, kExit, kUnderscoreExit, kQuickExit, kUnreachable};
+    std::unordered_set<std::string> assertCalls_;
+};
+
+/**
+ * @brief The key a project files a path under: absolute and lexically normal.
+ *
+ * @param path The path
+ * @return The key
+ */
+std::string
+fileKey(std::filesystem::path const& path);
+
+}  // namespace vibe::analysis

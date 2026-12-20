@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 06:01:56 +0000
+Subject: [PATCH 24/27] Accept include lines as expression operands
+
+
+diff --git a/grammar.js b/grammar.js
+index 7fed0e5..e31e98e 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -132,6 +132,12 @@ module.exports = grammar(C, {
+     [$.lambda_declarator],
+     // `constexpr friend` as a friend declaration or as specifiers with `friend` among them.
+     [$.type_qualifier, $.friend_declaration],
++    // An `#include` line as an item or as the operand of an expression.
++    [$._top_level_item, $.expression],
++    [$._top_level_item, $._top_level_expression_statement],
++    [$._block_item, $.expression],
++    [$.expression, $._preproc_line],
++    [$._block_item, $.expression, $._preproc_line],
+     // `operator()(x)` as a call or a declaration; `typename T::x` as a cast or a type.
+     [$._declarator, $.call_expression],
+     [$.type_specifier, $._dependent_qualified_type],
+@@ -1205,6 +1211,8 @@ module.exports = grammar(C, {
+
+     _expression_not_binary: ($, original) => choice(
+       original,
++      // An `#include` whose text is the operand, as in `(0 +\n#include "count.macro"\n)`.
++      prec.dynamic(-2, $.preproc_include),
+       $.co_await_expression,
+       $.requires_expression,
+       $.requires_clause,
+diff --git a/test/corpus/vibe-include-operands.txt b/test/corpus/vibe-include-operands.txt
+new file mode 100644
+index 0000000..163cceb
+--- /dev/null
++++ b/test/corpus/vibe-include-operands.txt
+@@ -0,0 +1,30 @@
++================================================================================
++Include lines as expression operands
++================================================================================
++
++#include <vector>
++
++static constexpr std::size_t kNumFeatures =
++    (0 +
++#include "features.macro"
++    );
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (preproc_include
++    (system_lib_string))
++  (declaration
++    (storage_class_specifier)
++    (type_qualifier)
++    (qualified_identifier
++      (namespace_identifier)
++      (type_identifier))
++    (init_declarator
++      (identifier)
++      (parenthesized_expression
++        (binary_expression
++          (number_literal)
++          (preproc_include
++            (string_literal
++              (string_content))))))))

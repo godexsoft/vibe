@@ -1,0 +1,9 @@
+/**
+ * @brief Processes source files according to configuration
+ *
+ * @param state The current Lua state
+ * @param filesTable A Lua table containing files to process
+ * @param distributeGroupDocs Share the first documented member's text with undocumented group members
+ * @return LuaResult containing the processing results or error
+ * @ingroup vibe_lua
+ */

@@ -1,0 +1,52 @@
+{% if length(compileTimeConstructs) > 0 %}
+<section class="compile-time-constructs">
+  <h3>Compile-time relationships</h3>
+  <ul>
+    {% for construct in compileTimeConstructs %}
+    <li>
+      {% if construct.kind == "reflection" %} Reflects
+      <code
+        >{% if existsIn(construct, "siteTargetUrl") %}<a
+          href="{{ construct.siteTargetUrl }}"
+          >{{ escapeHtml(construct.operand) }}</a
+        >{% else %}{{ escapeHtml(construct.operand) }}{% endif %}</code
+      >. {% else if construct.kind == "splice" %} {% if construct.form == "type"
+      %}Forms a type from the reflection of {% else %}Splices {% endif %}<code
+        >{% if existsIn(construct, "siteTargetUrl") %}<a
+          href="{{ construct.siteTargetUrl }}"
+          >{{ escapeHtml(default(construct.siteReflectedOperand,
+          construct.operand)) }}</a
+        >{% else %}{{ escapeHtml(default(construct.siteReflectedOperand,
+        construct.operand)) }}{% endif %}</code
+      >{% if construct.form != "type" %} into an expression{% endif %}. {% else
+      %} {% if construct.collection == "nonstatic_data_members_of" %}For each
+      non-static data member of {% else if construct.collection ==
+      "enumerators_of" %}For each enumerator of {% else if construct.collection
+      == "bases_of" %}For each base of {% else if construct.collection ==
+      "members_of" %}For each member of {% else %}For each element of {% endif
+      %}<code
+        >{% if existsIn(construct, "siteTargetUrl") %}<a
+          href="{{ construct.siteTargetUrl }}"
+          >{{ escapeHtml(construct.collectionTarget) }}</a
+        >{% else if construct.collectionTarget != "" %}{{
+        escapeHtml(construct.collectionTarget) }}{% else %}{{
+        escapeHtml(construct.operand) }}{% endif %}</code
+      >{% if construct.binding != "" %}, binds
+      <code>{{ escapeHtml(construct.binding) }}</code>{% endif %}. {% if
+      length(construct.bodyCalls) > 0 %}<span class="muted"
+        >Body calls {% for call in construct.bodyCalls %}<code
+          >{{ escapeHtml(call) }}</code
+        >{% if not loop.is_last %}, {% endif %}{% endfor %}.</span
+      >{% endif %} {% if length(construct.siteSplices) > 0 %}<span class="muted"
+        >{% for splice in construct.siteSplices %}{% if splice.receiver != ""
+        %}Selects a field of
+        <code>{{ escapeHtml(splice.receiver) }}</code> through
+        <code>[:{{ escapeHtml(splice.operand) }}:]</code>{% else %}Splices
+        <code>{{ escapeHtml(splice.operand) }}</code>{% endif %}{% if not
+        loop.is_last %}; {% else %}.{% endif %}{% endfor %}</span
+      >{% endif %} {% endif %} {{ sourceIcon(construct.location, sourcePages) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

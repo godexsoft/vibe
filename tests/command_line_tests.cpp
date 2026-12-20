@@ -1,0 +1,140 @@
+#include "app/app_error.hpp"
+#include "app/application.hpp"
+#include "app/command_line.hpp"
+#include "lua/lua_script_runner.hpp"
+
+#include <gtest/gtest.h>
+
+#include <expected>
+#include <filesystem>
+#include <initializer_list>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace vibe::testing {
+namespace {
+
+TEST(ApplicationTest, DistinguishesSpellFailureFromExecutionError)
+{
+    EXPECT_EQ(app::exitCode(lua::ScriptOutcome::Passed), 0);
+    EXPECT_EQ(app::exitCode(lua::ScriptOutcome::Failed), 1);
+    EXPECT_EQ(app::exitCode(std::unexpected(app::AppError{"spell misfired"})), 2);
+}
+
+using app::CastCommand;
+using app::SpellArguments;
+using app::SpellsCommand;
+using app::VersionCommand;
+
+/**
+ * @brief Parses `vibe` followed by the given words.
+ */
+std::expected<app::CommandLine, app::AppError>
+parse(std::initializer_list<char const*> words)
+{
+    std::vector<std::string> storage{"vibe"};
+    storage.insert(storage.end(), words.begin(), words.end());
+    std::vector<char*> argv;
+    argv.reserve(storage.size());
+    for (auto& word : storage)
+        argv.push_back(word.data());
+
+    return app::parseCommandLine(std::span(argv));
+}
+
+TEST(CommandLineTest, CastsANamedSpellWithItsArguments)
+{
+    auto const parsed = parse({"cast", "lint-doc", "paths=src", "all=true"});
+
+    ASSERT_TRUE(parsed) << parsed.error();
+    auto const& cast = std::get<CastCommand>(parsed->command);
+    EXPECT_EQ(cast.root, ".");
+    EXPECT_EQ(std::get<std::string>(cast.spell), "lint-doc");
+    EXPECT_EQ(cast.arguments, (SpellArguments{{"paths", "src"}, {"all", "true"}}));
+    EXPECT_FALSE(parsed->verbose);
+    EXPECT_FALSE(parsed->logFile.has_value());
+}
+
+TEST(CommandLineTest, CastsASpellFileAndReadsTheSharedOptions)
+{
+    auto const parsed = parse({"-v", "cast", "--spell", "tools/check.lua", "--log-file", "run.log", "key=value"});
+
+    ASSERT_TRUE(parsed) << parsed.error();
+    auto const& cast = std::get<CastCommand>(parsed->command);
+    EXPECT_EQ(std::get<std::filesystem::path>(cast.spell), "tools/check.lua");
+    EXPECT_EQ(cast.arguments, (SpellArguments{{"key", "value"}}));
+    EXPECT_TRUE(parsed->verbose);
+    EXPECT_EQ(parsed->logFile, "run.log");
+}
+
+TEST(CommandLineTest, TakesASpellRootBeforeTheCommand)
+{
+    auto const root = std::filesystem::temp_directory_path().string();
+    auto const parsed = parse({root.c_str(), "spells"});
+
+    ASSERT_TRUE(parsed) << parsed.error();
+    EXPECT_EQ(std::get<SpellsCommand>(parsed->command).root, root);
+}
+
+TEST(CommandLineTest, ReadsTheThreadCountInEverySpelling)
+{
+    for (auto const& words : {
+             std::initializer_list<char const*>{"-j8", "cast", "lint-doc"},
+             std::initializer_list<char const*>{"-j", "8", "cast", "lint-doc"},
+             std::initializer_list<char const*>{"--parallel", "8", "cast", "lint-doc"},
+             std::initializer_list<char const*>{"cast", "-j8", "lint-doc"},
+         }) {
+        auto const parsed = parse(words);
+        ASSERT_TRUE(parsed) << parsed.error();
+        EXPECT_EQ(parsed->threads, 8u);
+        EXPECT_EQ(std::get<std::string>(std::get<CastCommand>(parsed->command).spell), "lint-doc");
+    }
+
+    auto const parsed = parse({"cast", "lint-doc"});
+    ASSERT_TRUE(parsed) << parsed.error();
+    EXPECT_FALSE(parsed->threads.has_value());
+}
+
+TEST(CommandLineTest, DoesNotMistakeTheThreadCountForASpellRoot)
+{
+    auto const parsed = parse({"-j", "4", "spells"});
+
+    ASSERT_TRUE(parsed) << parsed.error();
+    EXPECT_EQ(std::get<SpellsCommand>(parsed->command).root, ".");
+    EXPECT_EQ(parsed->threads, 4u);
+}
+
+TEST(CommandLineTest, ReadsTheVersionOption)
+{
+    auto const parsed = parse({"--version"});
+
+    ASSERT_TRUE(parsed) << parsed.error();
+    EXPECT_TRUE(std::holds_alternative<VersionCommand>(parsed->command));
+}
+
+TEST(CommandLineTest, RejectsMalformedCommandLines)
+{
+    auto const expectError = [](std::initializer_list<char const*> words, std::string const& expected) {
+        auto const parsed = parse(words);
+        ASSERT_FALSE(parsed);
+        EXPECT_NE(parsed.error().value_of().find(expected), std::string::npos) << parsed.error();
+    };
+
+    expectError({}, "Choose a spell");
+    expectError({"cast"}, "Choose a spell");
+    expectError({"cast", "bad name"}, "Invalid spell name 'bad name'");
+    expectError({"cast", "lint-doc", "paths"}, "Invalid spell argument 'paths'");
+    expectError({"cast", "lint-doc", "=value"}, "Invalid spell argument '=value'");
+    expectError({"cast", "lint-doc", "bad.key=value"}, "Invalid spell argument 'bad.key=value'");
+    expectError({"cast", "lint-doc", "a=1", "a=2"}, "Duplicate spell argument 'a'");
+    expectError({".", "cast", "--spell", "x.lua"}, "Pass a spell root or --spell, not both.");
+    expectError({"no-such-root", "spells"}, "Spell root 'no-such-root' is not a directory.");
+    expectError({"no-such-command"}, "Unknown command 'no-such-command'");
+    expectError({"-j0", "cast", "lint-doc"}, "Invalid thread count '0'");
+    expectError({"--parallel", "two", "cast", "lint-doc"}, "Invalid thread count 'two'");
+}
+
+}  // namespace
+}  // namespace vibe::testing

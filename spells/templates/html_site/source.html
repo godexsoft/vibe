@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{ escapeHtml(title) }}</title
+  ><link rel="stylesheet" href="{{ rootPrefix }}site.css" />
+  <nav>
+    <a href="{{ rootPrefix }}index.html">Home</a
+    ><a href="{{ rootPrefix }}pages.html">Pages</a
+    ><a href="{{ rootPrefix }}classes.html">Classes</a
+    ><a href="{{ rootPrefix }}namespaces.html">Namespaces</a
+    ><a href="{{ rootPrefix }}concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(title) }}</h1>
+    <pre
+      class="source-code"
+      data-language="{{ language }}"
+    >{% for line in lines %}<span class="line" id="L{{ line.number }}"><a class="number" href="#L{{ line.number }}">{{ line.number }}</a> <span class="source-text">{{ escapeHtml(line.text) }}</span></span>
+{% endfor %}</pre>
+  </main>
+</html>

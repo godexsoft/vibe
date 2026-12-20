@@ -1,0 +1,8 @@
+/**
+ * @brief Matches nodes spelled as one of the given strings.
+ *
+ * @tparam Spellings Types convertible to std::string_view
+ * @param source The source the tree was parsed from, which must outlive the callable
+ * @param spellings The accepted spellings, such as `const`
+ * @return A predicate taking a Node
+ */

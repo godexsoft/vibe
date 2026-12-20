@@ -1,0 +1,7 @@
+/**
+ * @brief Reads a whole file.
+ *
+ * @param filePath The file to read
+ * @return The file contents, or why the file could not be read
+ * @ingroup vibe_util
+ */

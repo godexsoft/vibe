@@ -1,0 +1,13 @@
+/**
+ * @brief Builds the key shared by declarations with equivalent signatures.
+ *
+ * Unlike signatureKey(), types are compared after expanding aliases, qualifying scanned names,
+ * and renaming template parameters, so `f(Opt<int>)` and `f(std::optional<int>)` share a key when
+ * `Opt` is an alias template for `std::optional`.
+ *
+ * @tparam Callable Function or MemberFunction
+ * @param callable The callable to identify
+ * @param normalizer The aliases and types of the scanned sources
+ * @param includeOwner Whether a member function's key includes its owning record
+ * @return The identity key
+ */

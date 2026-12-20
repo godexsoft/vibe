@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 10:28:14 +0000
+Subject: [PATCH 27/27] Remove conflicts the patches made unnecessary
+
+
+diff --git a/grammar.js b/grammar.js
+index 6ae5a93..d994d39 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -79,7 +79,6 @@ module.exports = grammar(C, {
+     [$.sized_type_specifier],
+     [$.attributed_statement],
+     [$._declaration_modifiers, $.attributed_statement],
+-    [$._declaration_modifiers, $.using_declaration],
+     [$._declaration_modifiers, $.attributed_statement, $.using_declaration],
+     [$._top_level_item, $._top_level_statement],
+     [$._block_item, $.statement],
+@@ -92,7 +91,6 @@ module.exports = grammar(C, {
+     [$.template_function, $.template_type, $.qualified_identifier, $.qualified_type_identifier],
+     [$.template_type, $.qualified_type_identifier],
+     [$.qualified_type_identifier, $.qualified_identifier],
+-    [$.comma_expression, $.initializer_list],
+     [$.expression, $._declarator],
+     [$.expression, $.structured_binding_declarator],
+     [$.expression, $._declarator, $.type_specifier],

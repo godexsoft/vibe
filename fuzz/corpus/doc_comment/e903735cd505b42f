@@ -1,0 +1,8 @@
+/**
+ * @brief Views the nodes below a root in source order, skipping pruned subtrees.
+ *
+ * @tparam Prune A predicate taking a Node
+ * @param root The traversal root, which is not included
+ * @param prune Selects nodes that are visited but not descended into
+ * @return The descendants in preorder
+ */

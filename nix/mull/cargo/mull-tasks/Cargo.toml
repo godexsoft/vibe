@@ -1,0 +1,10 @@
+[package]
+name = "mull-tasks"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mull-core.workspace = true
+console.workspace = true
+rayon.workspace = true

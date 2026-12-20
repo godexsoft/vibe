@@ -1,0 +1,159 @@
+# <img src='./docs/logo.svg' width='40' valign="top" /> Vibe
+
+[![build](https://github.com/godexsoft/vibe/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/godexsoft/vibe/actions/workflows/build.yml?query=branch%3Amain)
+[![sanitizers](https://github.com/godexsoft/vibe/actions/workflows/sanitizers.yml/badge.svg?branch=main)](https://github.com/godexsoft/vibe/actions/workflows/sanitizers.yml?query=branch%3Amain)
+[![clang-tidy](https://github.com/godexsoft/vibe/actions/workflows/tidy.yml/badge.svg?branch=main)](https://github.com/godexsoft/vibe/actions/workflows/tidy.yml?query=branch%3Amain)
+[![codecov](https://codecov.io/gh/godexsoft/vibe/graph/badge.svg)](https://codecov.io/gh/godexsoft/vibe)
+
+> **If you liked it, then you shoulda put a lint on it.**
+
+The Beyoncé Rule says "if you liked it, then you shoulda put a CI test on it": what CI does not check, nobody
+is obliged to keep working. Vibe applies the same idea to your house rules: naming, layering, documentation,
+anything your team cares about. Each rule becomes a lint that runs in CI, and the lint can fix what it finds.
+
+Vibe parses C++ with Tree-sitter into a model of declarations, doc comments, and call graphs. Small Lua
+scripts called _spells_ read that model. Describe a rule to an LLM, let it write the spell, and run it with
+`vibe cast`: locally, in CI, or as a pre-commit hook. No clang plugin required.
+
+Vibe reads source on a best-effort basis; it is not a compiler. It does not fully preprocess or resolve C++,
+so treat its results accordingly. See [scope and limitations](docs/limitations.md).
+
+## Install
+
+```sh
+nix run github:godexsoft/vibe -- spells                                   # try it with Nix
+nix profile install github:godexsoft/vibe                                 # install with Nix
+docker run --rm -v "$PWD:/src:ro" godexsoft/vibe:dev cast lint paths=src  # or use Docker
+```
+
+To build from source, see [Development](#development).
+
+## Quick start
+
+From the root of a C++ project:
+
+```sh
+vibe spells                                              # list the spells you can cast
+vibe cast lint paths=src                                 # run every lint check
+vibe cast check-doc paths=include                        # audit public API documentation
+vibe cast html-doc paths=include root=. output=api-docs  # generate an HTML reference site
+```
+
+Spells take `key=value` arguments. The [spells guide](docs/spells.md) covers each one.
+
+## Fixits
+
+Vibe has basic fixit support. A check can propose an edit along with each finding:
+
+```sh
+vibe cast lint fix=preview   # show the proposed edits
+vibe cast lint fix=apply     # apply them, then lint again
+vibe cast diff-review        # review findings on your diff; press f to pick fixes and apply them
+```
+
+Every edit is checked before anything is written. If a file changed since lint read it, or two fixes overlap,
+nothing is written. In `diff-review` you can apply overlapping fixes one at a
+time. Edits replace the smallest source range and preserve line endings; Vibe does not reformat code.
+
+The bundled `pragma-once` check adds `#pragma once` and converts simple include guards. Vibe's own checks in
+[`.spells/`](.spells) fix code layout, doc comment style, and implicit `std::optional` and `std::expected`
+tests. To add a fix to your own check, return a `fix` with the finding or call `vibe.addFixit`; see the
+[Lua API](docs/lua_api.md).
+
+## Write your own spell
+
+This spell requires functions that return `bool` to read like questions:
+
+```lua
+-- Usage: vibe cast bool-names paths=src
+local files = vibe.findFiles({ vibe.args.paths or 'src' }, { '.*\\.(h|hpp|cpp)$' }):value()
+local context = vibe.processSources(files, true):value()
+
+local function readsLikeQuestion(name)
+    for _, prefix in ipairs({ 'is', 'has', 'can', 'should', 'contains', 'matches' }) do
+        if name == prefix or name:match('^' .. prefix .. '[%u_]') then return true end
+    end
+    return name:match('^operator') ~= nil
+end
+
+local findings = 0
+for _, fn in ipairs(context.functions or {}) do
+    local name = fn.name:match('([^:]+)$')
+    if fn.returnType == 'bool' and not readsLikeQuestion(name) then
+        local at = (fn.locations or {})[1] or fn.location
+        vibe.message('warn', ('%s:%d: name %s like a question'):format(at.file, at.start.line, name))
+        findings = findings + 1
+    end
+end
+return findings == 0
+```
+
+Save it as `.spells/bool-names.lua` and run `vibe cast bool-names`. A spell that returns `false` exits with
+status 1, so it can gate CI or a pre-commit hook as it is.
+
+To make it part of `vibe cast lint`, put it in `.spells/lib/lint_checks/` as a module with a `name` and a
+`run(env)` function. The [spells guide](docs/spells.md#shared-lint-runner) describes the interface.
+
+To vibecode a spell, give your agent the [Lua API](docs/lua_api.md), the [spells guide](docs/spells.md), and a
+similar bundled spell. Then describe the rule, for example "fail if anything under `core/` calls into the `ui`
+namespace".
+
+## Bundled spells
+
+| Spell                   | What it does                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `lint`                  | Runs every lint check over one shared project, with optional fixits             |
+| `diff-review`           | Reviews your diff with lint findings: stage hunks, view code in context, fix    |
+| `lint-doc`              | Reports broken documentation comments                                           |
+| `check-doc`             | Audits public API documentation coverage                                        |
+| `check-examples`        | Compiles the C++ examples in doc comments                                       |
+| `check-use-after-move`  | Reports uses of a variable after `std::move`                                    |
+| `check-optional-access` | Reports `std::optional` dereferences with no earlier check                      |
+| `architecture`          | Checks include dependencies for cycles and module boundaries                    |
+| `api-changes`           | Compares the public API against a saved baseline                                |
+| `change-impact`         | Lists the callers and derived records affected by a change                      |
+| `html-doc`              | Generates a multipage HTML reference site with search                           |
+| `xml-doc`               | Emits Doxygen-compatible XML for [Znai](docs/znai.md)                           |
+| `llm-doc`               | Writes compact, source-linked context for coding agents                         |
+| `project-map`           | Maps namespaces and records with Graphviz                                       |
+| `symbol-jump`           | Emits a symbol index for fzf                                                    |
+| `symbol-browser`        | Browses symbols in a terminal interface and opens the chosen one in your editor |
+| `project-browser`       | Explores namespaces, classes, functions, and concepts in a terminal interface   |
+
+## Running spells
+
+`vibe cast <name>` looks for `<name>.lua` in `spells/` and `.spells/`, then `~/.config/vibe/spells/`,
+`~/.vibe/spells/`, and the bundled spells. `vibe spells` shows which one wins. Run any Lua file with
+`vibe cast --spell path/to/spell.lua`.
+
+`vibe cast` exits with 0 on success and 1 on findings or failure. Before `cast`, `-j N` sets the size of the
+shared thread pool and `-v` adds debug logging; after the spell name, `--log-file PATH` keeps a log. To use Vibe as a
+pre-commit hook, see the [setup guide](docs/spells.md#pre-commit-hooks).
+
+## Development
+
+Vibe builds with CMake inside a [Nix](https://nixos.org/) shell that provides the compilers and every
+dependency. Run `nix develop path:.`, or `direnv allow` once with [direnv](https://direnv.net/). The `path:.#clang`,
+`path:.#gcc`, `path:.#asan`, `path:.#ubsan`, and `path:.#tsan` shells select a toolchain or sanitizer.
+
+```sh
+cmake -B build -GNinja
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Run `pre-commit run --all-files` before committing. The hooks use the Vibe container; set `VIBE_USE_LOCAL=1`
+to use `build/vibe` instead.
+
+## Documentation
+
+- [Spells guide](docs/spells.md) and [Lua API](docs/lua_api.md)
+- [Source architecture](src/README.md)
+- [Templates](docs/template_format.md), [LLM context](docs/llm_context.md), and [Znai](docs/znai.md)
+- [C++ syntax support](docs/cpp_syntax_support.md) and [scope and limitations](docs/limitations.md)
+- [Roadmap](ROADMAP.md)
+
+## License
+
+Vibe is available under the [MIT License](LICENSE.md). [Third-party notices](THIRD_PARTY_NOTICES.md) list the
+dependencies and their licenses.

@@ -1,0 +1,9 @@
+/**
+ * @brief Finds files matching specific patterns in the given directories
+ *
+ * @param state The current Lua state
+ * @param dirsTable A Lua table containing directories to search in
+ * @param patternsTable A Lua table containing patterns to match files against
+ * @return LuaResult containing matched files or error
+ * @ingroup vibe_lua
+ */

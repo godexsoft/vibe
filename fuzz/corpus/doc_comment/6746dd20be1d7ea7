@@ -1,0 +1,6 @@
+/**
+     * @brief Copies the node's spelling out of the source.
+     *
+     * @param source The source the tree was parsed from
+     * @return The spelled text, or an empty string if the node lies outside @p source
+     */

@@ -1,0 +1,52 @@
+<div class="entity-badges">
+  <span class="entity-type">{{ recordKind }}</span>
+  {% if record.isAbstract %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="Has unimplemented pure virtual functions and cannot be instantiated directly"
+    aria-label="Abstract: has unimplemented pure virtual functions and cannot be instantiated directly"
+    >Abstract</span
+  >
+  {% endif %} {% if record.templateKind == "primary" %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="The main template definition, rather than a specialization"
+    aria-label="Primary template: the main template definition, rather than a specialization"
+    >Primary template</span
+  >
+  {% else if record.templateKind == "partial-specialization" %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="A template definition specialized for some template arguments"
+    aria-label="Partial specialization: a template definition specialized for some template arguments"
+    >Partial specialization</span
+  >
+  {% else if record.templateKind == "explicit-specialization" %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="A template definition specialized for a specific set of arguments"
+    aria-label="Explicit specialization: a template definition specialized for a specific set of arguments"
+    >Explicit specialization</span
+  >
+  {% else if record.templateKind == "explicit-instantiation-declaration" %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="An extern template declaration: the template is instantiated in another translation unit"
+    aria-label="Extern template: the template is instantiated in another translation unit"
+    >Extern template</span
+  >
+  {% else if record.templateKind == "explicit-instantiation" %}
+  <span
+    class="entity-type entity-trait"
+    role="note"
+    title="An explicit request to instantiate a template with specific arguments"
+    aria-label="Explicit instantiation: an explicit request to instantiate a template with specific arguments"
+    >Explicit instantiation</span
+  >
+  {% endif %}
+</div>

@@ -1,0 +1,156 @@
+name: Clang-tidy check
+
+on:
+  push:
+    branches: [main]
+    paths: &tidy_paths
+      - ".clang-tidy"
+      - ".github/tidy.sh"
+      - ".github/workflows/tidy.yml"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/**"
+      - "src/**"
+      - "tests/**"
+  pull_request:
+    branches: [main]
+    paths: *tidy_paths
+  workflow_dispatch:
+
+concurrency:
+  # A newer push supersedes a running check of the same branch.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_DIR: build
+  # Debug so that asserts take part in the analysis, as they do in tests.
+  BUILD_TYPE: Debug
+  OUTPUT_FILE: clang-tidy-output/full_output.txt
+  REPORT_FILE: clang-tidy-output/report.md
+  DIFF_FILE: clang-tidy-output/fixes.diff
+
+defaults:
+  run:
+    # An explicit bash shell runs with pipefail, so `| tee` keeps clang-tidy's exit status.
+    shell: bash
+
+jobs:
+  clang_tidy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31.2.0
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+            experimental-features = nix-command flakes
+
+      - name: Setup Cachix
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: cachix/cachix-action@v18
+        with:
+          name: vibedox
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: Configure CMake (Nix devshell)
+        run: |
+          nix develop path:.#clang --command \
+            cmake -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
+
+      # One pass reports the findings and applies their fixes, so both come from the same analysis.
+      - name: Run clang-tidy
+        id: run_clang_tidy
+        continue-on-error: true
+        run: |
+          mkdir -p clang-tidy-output
+          nix develop path:.#clang --command bash .github/tidy.sh --fix 2>&1 | tee "${OUTPUT_FILE}"
+
+      - name: Print errors
+        if: steps.run_clang_tidy.outcome != 'success'
+        run: |
+          grep -E 'error:|warning:' "${OUTPUT_FILE}" | tee "${REPORT_FILE}" || true
+
+      - name: Check for fixes
+        id: files_changed
+        continue-on-error: true
+        run: git diff --exit-code --stat
+
+      - name: Save the fixes
+        if: steps.files_changed.outcome != 'success'
+        run: git diff | tee "${DIFF_FILE}"
+
+      - name: Upload clang-tidy output
+        if: steps.run_clang_tidy.outcome != 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: clang-tidy-output
+          path: clang-tidy-output/
+          retention-days: 30
+
+      - name: Create an issue
+        if: steps.run_clang_tidy.outcome != 'success' && github.event_name != 'pull_request'
+        id: create_issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            let report = "";
+            try {
+              report = fs.readFileSync(process.env.REPORT_FILE, 'utf8');
+              const maxLength = 60000; // Safe limit for GitHub issue bodies
+              if (report.length > maxLength) {
+                report = report.substring(0, maxLength) + "\n\n... Output truncated; see the workflow artifacts.";
+              }
+            } catch (error) {
+              report = "Could not read the clang-tidy report; see the workflow artifacts.";
+            }
+
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Clang-tidy found code issues 🐛',
+              body: `### Clang-tidy issues\n\`\`\`\n${report}\n\`\`\`\n\n[Open run details](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`
+            });
+
+            core.setOutput('issue_number', issue.data.number);
+            return issue.data.number;
+          result-encoding: string
+
+      # The fixes are proposed for review, not trusted: a fix to a shared header is computed for one
+      # translation unit and the PR's own build checks it against the rest.
+      - name: Create PR with fixes
+        if: steps.files_changed.outcome != 'success' && github.event_name != 'pull_request'
+        uses: peter-evans/create-pull-request@v8
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          commit-message: "[CI] clang-tidy auto fixes"
+          committer: GitHub Actions <github-actions@github.com>
+          author: ${{ github.actor }} <${{ github.actor }}@users.noreply.github.com>
+          branch: "clang_tidy/autofix"
+          branch-suffix: timestamp
+          delete-branch: true
+          add-paths: |
+            src/**
+            tests/**
+          title: "style: clang-tidy auto fixes"
+          body: "Fixes #${{ steps.create_issue.outputs.issue_number }}. Please review the clang-tidy fixes before merging."
+          reviewers: ${{ github.actor }}
+
+      - name: Fail the job if issues were found
+        if: steps.run_clang_tidy.outcome != 'success'
+        run: |
+          echo "clang-tidy found issues"
+          exit 1

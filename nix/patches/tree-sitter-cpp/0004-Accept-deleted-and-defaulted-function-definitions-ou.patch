@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:07 +0000
+Subject: [PATCH 04/27] Accept deleted and defaulted function definitions
+ outside classes
+
+
+diff --git a/grammar.js b/grammar.js
+index 380aed1..b1f5e13 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -277,7 +277,11 @@ module.exports = grammar(C, {
+       members: original.members.map(
+         (e) => e.name !== 'body' ?
+           e :
+-          field('body', choice(e.content, $.try_statement))),
++          choice(
++            field('body', choice(e.content, $.try_statement)),
++            $.default_method_clause,
++            $.delete_method_clause,
++          )),
+     }),
+
+     declaration: $ => seq(
+diff --git a/test/corpus/declarations.txt b/test/corpus/declarations.txt
+index 273afad..93da162 100644
+--- a/test/corpus/declarations.txt
++++ b/test/corpus/declarations.txt
+@@ -2140,22 +2140,21 @@ struct A {
+               (abstract_reference_declarator))))
+         (default_method_clause))
+       (friend_declaration
+-        (declaration
++        (function_definition
+           (placeholder_type_specifier
+             (auto))
+-          (init_declarator
+-            (function_declarator
+-              (operator_name)
+-              (parameter_list
+-                (parameter_declaration
+-                  (type_identifier)
+-                  (type_qualifier)
+-                  (abstract_reference_declarator))
+-                (parameter_declaration
+-                  (type_identifier)
+-                  (type_qualifier)
+-                  (abstract_reference_declarator))))
+-            (identifier)))))))
++          (function_declarator
++            (operator_name)
++            (parameter_list
++              (parameter_declaration
++                (type_identifier)
++                (type_qualifier)
++                (abstract_reference_declarator))
++              (parameter_declaration
++                (type_identifier)
++                (type_qualifier)
++                (abstract_reference_declarator))))
++          (default_method_clause))))))
+
+ ================================================================================
+ Pointers in qualified identifiers and field expressions
+diff --git a/test/corpus/vibe-deleted-functions.txt b/test/corpus/vibe-deleted-functions.txt
+new file mode 100644
+index 0000000..bbaee40
+--- /dev/null
++++ b/test/corpus/vibe-deleted-functions.txt
+@@ -0,0 +1,34 @@
++================================================================================
++Deleted functions outside classes
++================================================================================
++
++void f() = delete;
++
++template <class T>
++T
++toAmount(S const& amount) = delete;
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (delete_method_clause))
++  (template_declaration
++    (template_parameter_list
++      (type_parameter_declaration
++        (type_identifier)))
++    (function_definition
++      (type_identifier)
++      (function_declarator
++        (identifier)
++        (parameter_list
++          (parameter_declaration
++            (type_identifier)
++            (type_qualifier)
++            (reference_declarator
++              (identifier)))))
++      (delete_method_clause))))

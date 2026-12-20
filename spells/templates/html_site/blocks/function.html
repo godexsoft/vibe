@@ -1,0 +1,211 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %} {% if existsIn(function, "siteIndex") %}{% set functionAnchor =
+function.siteIndex %}{% else %}{% set functionAnchor = function.name %}{% endif
+%}
+<div class="entity-section" id="function-{{ functionAnchor }}">
+  <div class="entity-header">
+    <div class="function-signature has-actions">
+      <div class="function-signature-text">
+        {% for attribute in function.attributes %}{{ escapeHtml(attribute) }} {%
+        endfor %} {{ escapeHtml(function.explicitSpecifier) }} {% if
+        function.isConstexpr %}constexpr{% endif %} {% if function.isConsteval
+        %}consteval{% endif %} {% if function.isCoroutine %}<span
+          class="modifier"
+          >coroutine</span
+        >{% endif %} {% if function.isDeductionGuide %}<span class="keyword"
+          >deduction guide</span
+        >{% else %}
+        <span class="return-type"
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+          linkedType(function.returnType, function.name, typeDeclarations,
+          sourcePages, function.templateParameters, displayRootNamespace,
+          "function", functionAnchor) }}{% else %}{{
+          escapeHtml(function.returnType) }}{% endif %}</span
+        >{% endif %}
+        <a href="#function-{{ functionAnchor }}"
+          >{{ escapeHtml(displayName(function.name, displayRootNamespace)) }}</a
+        >
+        ( {% if function.parameters and length(function.parameters) > 0 %} {%
+        for param in function.parameters %}
+        <span class="type-name"
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+          linkedType(param.type, function.name, typeDeclarations, sourcePages,
+          function.templateParameters, displayRootNamespace, "function",
+          functionAnchor) }}{% else %}{{ escapeHtml(displayName(param.type,
+          displayRootNamespace)) }}{% endif %}</span
+        >
+        {% if param.name != "" %}<span class="param-name">{{ param.name }}</span
+        >{% endif %}{% if loop.index < length(function.parameters)-1 %}, {%
+        endif %} {% endfor %} {% endif %}{% if function.isVariadic %}{% if
+        length(function.parameters) > 0 %}, {% endif %}...{% endif %} ) {% if
+        function.isDeductionGuide %} →
+        <code
+          >{{ escapeHtml(displayName(function.returnType, displayRootNamespace))
+          }}</code
+        >{% endif %} {{ escapeHtml(function.exceptionSpecification) }} {% if
+        function.isDefaulted %}= default{% endif %}{% if function.isDeleted %}=
+        delete{% endif %}
+      </div>
+      <div class="function-actions">
+        {% if exists("sourcePages") and length(function.locations) > 0 %}{{
+        sourceIcon(first(function.locations), sourcePages) }}{% endif %}
+        <a
+          class="call-path-icon"
+          data-function-path-link
+          data-function-id="function:{{ functionAnchor }}"
+          href="function-paths.html"
+          aria-label="Call paths"
+          title="Call paths"
+          ><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 12h6m0 0 5-6m-5 6 5 6" />
+            <circle cx="4" cy="12" r="2" />
+            <circle cx="19" cy="5" r="2" />
+            <circle cx="19" cy="19" r="2" /></svg
+        ></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="entity-content">
+    {% set specialized = function %}{% include "specialization_of.html" %} {% if
+    function.hasDocumentation %} {% set functionBrief =
+    renderDocumentation(function.documentation, "brief",
+    documentationSourcePages) %} {% set functionDescription =
+    renderDocumentation(function.documentation, "description",
+    documentationSourcePages, reportImageUrls) %} {% if functionBrief != "" or
+    functionDescription != "" %}
+    <div class="doc-brief">
+      {% if functionBrief != "" %}
+      <p>
+        <strong
+          >{{ functionBrief }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(function.documentation.briefLocation, {}),
+          sourcePages) }}{% endif %}</strong
+        >
+      </p>
+      {% endif %} {% if functionDescription != "" %}
+      <p>
+        {{ functionDescription }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(function.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% endif %} {% for tag in function.documentation.tags %}{% if tag.kind ==
+    "callgraph" %}{% set callgraphKind = "function:" %}{% set callgraphOwner =
+    "" %}{% set callgraphSeparator = "" %}{% set callgraphIndex = functionAnchor
+    %}{% include "callgraph.html" %}{% endif %}{% endfor %} {% endif %} {% if
+    length(function.requiresClauses) > 0 %}
+    <div class="requirement-block">
+      <h4>Requires</h4>
+      {% for clause in function.requiresClauses %}
+      <pre>
+{% if exists("sourcePages") and exists("typeDeclarations") %}{{ linkedType(formatRequirementExpression(requirementExpression(clause)), function.name, typeDeclarations, sourcePages, function.templateParameters, displayRootNamespace, "function", functionAnchor) }}{% else %}{{ escapeHtml(displayName(formatRequirementExpression(requirementExpression(clause)), displayRootNamespace)) }}{% endif %}</pre>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Template Parameters -->
+    {% if function.templateParameters and length(function.templateParameters) >
+    0 %}
+    <div class="template-params">
+      <h4>Template Parameters</h4>
+      <table>
+        <tr>
+          <th>Name</th>
+          <th>Kind</th>
+          <th>Default Value</th>
+          <th>Description</th>
+        </tr>
+        {% for tparam in function.templateParameters %}
+        <tr id="function-{{ functionAnchor }}-tparam-{{ loop.index }}">
+          <td>
+            <code
+              >{% if tparam.name != "" %}{{ tparam.name }}{% else %}unnamed{%
+              endif %}{% if tparam.isPack %}...{% endif %}</code
+            >
+          </td>
+          <td>
+            {% if tparam.qualifier %}{{ tparam.qualifier }} {% endif %}{% if
+            tparam.type != "" %} {% if exists("sourcePages") and
+            exists("typeDeclarations") %} {{ linkedType(tparam.type,
+            function.name, typeDeclarations, sourcePages,
+            function.templateParameters, displayRootNamespace, "function",
+            functionAnchor) }} {% else %}{{ escapeHtml(tparam.type) }}{% endif
+            %} {% else %}{{ tparam.kind }}{% endif %}
+          </td>
+          <td>
+            {% if tparam.defaultValue %}{{ tparam.defaultValue }}{% else %}-{%
+            endif %}
+          </td>
+          <td>
+            {% if function.hasDocumentation %} {% for docTParam in
+            function.documentation.templateParameters %} {% if docTParam.name ==
+            tparam.name %} {{ renderDocumentationFragment(docTParam,
+            documentationSourcePages) }}{% if exists("sourcePages") %}{{
+            sourceIcon(default(docTParam.location, {}), sourcePages) }}{% endif
+            %} {% endif %} {% endfor %} {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %} {% if function.parameters and length(function.parameters) > 0 %}
+    <h4>Parameters</h4>
+    <table>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+      {% for param in function.parameters %}
+      <tr>
+        <td>
+          <code
+            >{% if exists("sourcePages") and exists("typeDeclarations") %}{{
+            linkedType(param.type, function.name, typeDeclarations, sourcePages,
+            function.templateParameters, displayRootNamespace, "function",
+            functionAnchor) }}{% else %}{{ escapeHtml(param.type) }}{% endif
+            %}</code
+          >
+        </td>
+        <td>
+          {% if param.name == "" %}<em>unnamed</em>{% else %}<code
+            >{{ param.name }}</code
+          >{% endif %}
+        </td>
+        <td>
+          {% if function.hasDocumentation %} {% for docParam in
+          function.documentation.parameters %} {% if docParam.name == param.name
+          %} {% if docParam.direction != "" %}<code
+            >[{{ docParam.direction }}]</code
+          >
+          {% endif %}{{ renderDocumentationFragment(docParam,
+          documentationSourcePages) }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(docParam.location, {}), sourcePages) }}{% endif %}
+          {% endif %} {% endfor %} {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %} {% if function.hasDocumentation %} {% for tag in
+    function.documentation.tags %}{% if tag.kind != "callgraph" and tag.kind !=
+    "throws" %}
+    <dl class="documentation-tags">
+      <dt>{% include "tag_heading.html" %}</dt>
+      <dd>
+        {{ renderDocumentationFragment(tag, documentationSourcePages) }}{% if
+        exists("sourcePages") %}{{ sourceIcon(default(tag.location, {}),
+        sourcePages) }}{% endif %}
+      </dd>
+    </dl>
+    {% endif %}{% endfor %} {% endif %} {% set exceptionTags = [] %}{% if
+    existsIn(function, "siteExceptions") %}{% set exceptionTags =
+    function.siteExceptions %}{% endif %}{% set exceptionScope = function.name
+    %}{% include "exceptions.html" %} {% if function.hasDocumentation %}{% set
+    exampleDocumentation = function.documentation %}{% include "examples.html"
+    %}{% endif %} {% if existsIn(function, "siteCompileTimeConstructs") %}{% set
+    compileTimeConstructs = function.siteCompileTimeConstructs %}{% include
+    "compile_time_constructs.html" %}{% endif %}
+  </div>
+</div>

@@ -1,0 +1,6 @@
+/**
+ * @brief How many workers `parallelForWorkers` uses for @p count tasks: at most one per pool thread.
+ *
+ * @param count The number of tasks
+ * @return The number of workers, so worker indices lie in `[0, result)`
+ */

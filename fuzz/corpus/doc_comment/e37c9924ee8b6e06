@@ -1,0 +1,7 @@
+/**
+ * @brief Builds a Lua value from plain data.
+ *
+ * @param lua The state that receives the value
+ * @param value The value
+ * @return The value in @p lua
+ */

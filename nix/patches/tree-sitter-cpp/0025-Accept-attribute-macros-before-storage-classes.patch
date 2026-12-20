@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 10:26:01 +0000
+Subject: [PATCH 25/27] Accept attribute macros before storage classes
+
+
+diff --git a/grammar.js b/grammar.js
+index e31e98e..78dded9 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -138,6 +138,10 @@ module.exports = grammar(C, {
+     [$._block_item, $.expression],
+     [$.expression, $._preproc_line],
+     [$._block_item, $.expression, $._preproc_line],
++    // An attribute followed by a macro and a storage class, or by an ordinary declaration.
++    [$._declaration_modifiers, $.attributed_statement, $._macro_storage_class, $.using_declaration],
++    [$._declaration_modifiers, $._macro_storage_class],
++    [$._declaration_modifiers, $.attributed_statement, $._macro_storage_class],
+     // `operator()(x)` as a call or a declaration; `typename T::x` as a cast or a type.
+     [$._declarator, $.call_expression],
+     [$.type_specifier, $._dependent_qualified_type],
+@@ -358,8 +362,25 @@ module.exports = grammar(C, {
+       // `friend` after other specifiers, `[[nodiscard]] constexpr auto friend operator==(…)`. A
+       // declaration that starts with `friend` stays a friend_declaration.
+       'friend',
++      // A macro that expands to attributes, directly before a storage class:
++      // `[[noreturn]] NO_SANITIZE inline void f()`.
+     ),
+
++    // A macro that expands to attributes, between an attribute and a storage class:
++    // `[[noreturn]] NO_SANITIZE inline void f()`. Without the attribute, `Vault static make()` is a
++    // type followed by a storage class.
++    _macro_storage_class: $ => seq(
++      $.attribute_declaration,
++      alias($.identifier, $.macro_modifier),
++      $.storage_class_specifier,
++    ),
++
++    _declaration_specifiers: $ => prec.right(seq(
++      repeat(choice($._declaration_modifiers, $._macro_storage_class)),
++      field('type', $.type_specifier),
++      repeat($._declaration_modifiers),
++    )),
++
+     explicit_function_specifier: $ => choice(
+       'explicit',
+       prec(PREC.CALL, seq(
+diff --git a/test/corpus/vibe-macro-modifiers.txt b/test/corpus/vibe-macro-modifiers.txt
+new file mode 100644
+index 0000000..44b7b2f
+--- /dev/null
++++ b/test/corpus/vibe-macro-modifiers.txt
+@@ -0,0 +1,42 @@
++================================================================================
++Macros between attributes and storage classes
++================================================================================
++
++[[noreturn]] PROJECT_NO_SANITIZE_ADDRESS inline void
++rethrow()
++{
++  throw;
++}
++
++struct Vault {
++  Vault static make(Item const&);
++};
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (attribute_declaration
++      (attribute
++        (identifier)))
++    (macro_modifier)
++    (storage_class_specifier)
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (throw_statement)))
++  (struct_specifier
++    (type_identifier)
++    (field_declaration_list
++      (field_declaration
++        (type_identifier)
++        (storage_class_specifier)
++        (function_declarator
++          (field_identifier)
++          (parameter_list
++            (parameter_declaration
++              (type_identifier)
++              (type_qualifier)
++              (abstract_reference_declarator))))))))

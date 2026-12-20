@@ -1,0 +1,43 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{{ escapeHtml(title) }}</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a>
+    <a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a>
+    <a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(title) }}</h1>
+    <div class="listing-actions">
+      <a class="index-link" href="{{ listingUrl }}"
+        >View the hierarchy and descriptions →</a
+      >
+    </div>
+    <div class="alphabet-nav" aria-label="Alphabetical navigation">
+      {% for group in groups %}<a href="#letter-{{ group.anchor }}"
+        >{{ group.letter }}</a
+      >{% endfor %}
+    </div>
+    {% for group in groups %}
+    <section class="alphabet-group" id="letter-{{ group.anchor }}">
+      <h2>{{ group.letter }}</h2>
+      <ul class="alphabet-entries">
+        {% for entry in group.entries %}
+        <li>
+          <a href="{{ entry.url }}">{{ escapeHtml(entry.label) }}</a
+          ><span class="alphabet-scope"
+            >{{ escapeHtml(displayName(entry.name, displayRootNamespace))
+            }}</span
+          ><span class="kind">{{ escapeHtml(entry.kind) }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </main>
+</html>

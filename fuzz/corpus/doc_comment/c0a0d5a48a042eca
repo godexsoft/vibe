@@ -1,0 +1,11 @@
+/**
+ * @brief Extracts a Context from one C++ source file.
+ *
+ * @code{.cpp}
+ * // vibe: compile
+ * vibe::Scanner scanner{vibe::SourceText{"int answer() { return 42; }"}};
+ * [[maybe_unused]] auto context = scanner.scan().value();
+ * @endcode
+ *
+ * @ingroup vibe_cpp_api
+ */

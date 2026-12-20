@@ -1,0 +1,1 @@
+/** @tparam T type @pre x > 0 @post result @see Other @sa Thing @deprecated use new */

@@ -1,0 +1,10 @@
+{% if existsIn(specialized, "siteSpecializationOf") %}
+<p class="specialization-of">
+  {{ specialized.siteSpecializationOf.label }} {% if
+  existsIn(specialized.siteSpecializationOf, "url") %}<a
+    href="{{ specialized.siteSpecializationOf.url }}"
+    >{{ escapeHtml(specialized.siteSpecializationOf.name) }}</a
+  >{% else %}<code>{{ escapeHtml(specialized.siteSpecializationOf.name) }}</code
+  >{% endif %}
+</p>
+{% endif %}

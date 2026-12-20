@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Namespace map</title>
+  <link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>Namespace map</h1>
+    <p>
+      Explore namespace membership, nested types, inheritance, and resolved type
+      aliases. Select a namespace node to open its map.
+    </p>
+    <div class="relationship-controls">
+      <label for="namespace-search">Namespace</label>
+      <div class="graph-search">
+        <input
+          id="namespace-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search namespaces"
+        />
+      </div>
+      <label
+        ><input id="namespace-nested" type="checkbox" /> Include nested
+        namespaces</label
+      >
+      <label
+        ><input id="namespace-functions" type="checkbox" checked />
+        Functions</label
+      >
+      <label
+        ><input id="namespace-variables" type="checkbox" checked />
+        Variables</label
+      >
+      <label for="namespace-entity-search">Entity</label>
+      <div class="graph-search">
+        <input
+          id="namespace-entity-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search entities in this namespace"
+        />
+      </div>
+    </div>
+    <div class="relationship-legend" aria-label="Namespace map legend">
+      <span
+        ><i class="relationship-swatch namespace" aria-hidden="true"></i>
+        Namespace</span
+      >
+      <span
+        ><i class="relationship-swatch class" aria-hidden="true"></i>
+        Class</span
+      >
+      <span
+        ><i class="relationship-swatch struct" aria-hidden="true"></i>
+        Struct</span
+      >
+      <span
+        ><i class="relationship-swatch union" aria-hidden="true"></i>
+        Union</span
+      >
+      <span
+        ><i class="relationship-swatch concept" aria-hidden="true"></i>
+        Concept</span
+      >
+      <span
+        ><i class="relationship-swatch enum" aria-hidden="true"></i> Enum</span
+      >
+      <span
+        ><i class="relationship-swatch alias" aria-hidden="true"></i>
+        Alias</span
+      >
+      <span
+        ><i class="relationship-swatch function" aria-hidden="true"></i>
+        Function</span
+      >
+      <span
+        ><i class="relationship-swatch variable" aria-hidden="true"></i>
+        Variable</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="membership" aria-hidden="true"></i> Contains</span
+      >
+      <span class="relationship-legend-edge"
+        ><i class="inheritance" aria-hidden="true"></i> Inherits</span
+      >
+    </div>
+    <p id="namespace-selection"></p>
+    <p id="namespace-summary" role="status"></p>
+    <div id="namespace-group-controls" class="namespace-group-controls" hidden>
+      <button id="namespace-group-back" type="button">
+        ← All entity types
+      </button>
+      <button id="namespace-group-previous" type="button">Previous</button>
+      <span id="namespace-group-page"></span>
+      <button id="namespace-group-next" type="button">Next</button>
+    </div>
+    <div id="namespace-graph" aria-label="Interactive namespace graph"></div>
+    <p class="muted">
+      Select a counted group to expand its entities, or search for an entity to
+      inspect its connections. Select an entity for its documentation link.
+      Scroll to zoom; drag to pan.
+    </p>
+  </main>
+  <script src="search-index.js" defer></script>
+  <script src="kind-icons.js" defer></script>
+  <script src="site.js" defer></script>
+  <script src="cytoscape.min.js" defer></script>
+  <script src="namespace-map-data.js" defer></script>
+  <script src="graph-search.js" defer></script>
+  <script src="namespace-map.js" defer></script>
+</html>

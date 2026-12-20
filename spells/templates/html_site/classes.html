@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Classes</title
+  ><link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>Classes</h1>
+    <div class="listing-actions">
+      <a class="index-link" href="{{ indexUrl }}"
+        >Browse the A–Z class index →</a
+      >
+      <a class="index-link" href="relationships.html"
+        >Explore inheritance diagram →</a
+      >
+      <a class="index-link" href="usage.html">Explore class relationships →</a>
+    </div>
+    <p>
+      Here are the classes, structs, unions and interfaces with brief
+      descriptions:
+    </p>
+    <table class="hierarchy-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-depth="{{ row.depth }}">
+          <td style="padding-left:{{ row.indent }}px">
+            {% if row.hasChildren %}<button
+              class="tree-toggle"
+              type="button"
+              aria-expanded="true"
+              aria-label="Collapse {{ escapeHtml(row.displayName) }}"
+            >
+              <span aria-hidden="true">▾</span></button
+            >{% else %}<span class="tree-spacer" aria-hidden="true"></span>{%
+            endif %} <span class="kind">{{ row.kind }}</span
+            ><a href="{{ row.url }}">{{ escapeHtml(row.displayName) }}</a>
+          </td>
+          <td>
+            {% if row.hasDocumentation %}{{
+            renderDocumentation(row.documentation, "brief", sourcePages,
+            documentationImageUrls) }}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</html>

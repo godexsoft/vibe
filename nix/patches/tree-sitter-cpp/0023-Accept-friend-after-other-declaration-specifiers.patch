@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 06:01:23 +0000
+Subject: [PATCH 23/27] Accept friend after other declaration specifiers
+
+
+diff --git a/grammar.js b/grammar.js
+index 1885d8d..7fed0e5 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -130,6 +130,8 @@ module.exports = grammar(C, {
+     [$._block_item, $._preproc_line],
+     // GNU attributes after a lambda's parameters or in place of them.
+     [$.lambda_declarator],
++    // `constexpr friend` as a friend declaration or as specifiers with `friend` among them.
++    [$.type_qualifier, $.friend_declaration],
+     // `operator()(x)` as a call or a declaration; `typename T::x` as a cast or a type.
+     [$._declarator, $.call_expression],
+     [$.type_specifier, $._dependent_qualified_type],
+@@ -347,6 +349,9 @@ module.exports = grammar(C, {
+     _declaration_modifiers: ($, original) => choice(
+       original,
+       'virtual',
++      // `friend` after other specifiers, `[[nodiscard]] constexpr auto friend operator==(…)`. A
++      // declaration that starts with `friend` stays a friend_declaration.
++      'friend',
+     ),
+
+     explicit_function_specifier: $ => choice(
+@@ -725,7 +730,7 @@ module.exports = grammar(C, {
+     delete_method_clause: _ => seq('=', 'delete', ';'),
+     pure_virtual_clause: _ => seq('=', /0/, ';'),
+
+-    friend_declaration: $ => seq(
++    friend_declaration: $ => prec.dynamic(1, seq(
+       repeat($.attribute_declaration),
+       optional(choice('constexpr', 'consteval')),
+       'friend',
+@@ -741,7 +746,7 @@ module.exports = grammar(C, {
+           $._class_name, ';',
+         ),
+       ),
+-    ),
++    )),
+
+     access_specifier: _ => choice(
+       'public',
+diff --git a/test/corpus/vibe-late-friend.txt b/test/corpus/vibe-late-friend.txt
+new file mode 100644
+index 0000000..74b8350
+--- /dev/null
++++ b/test/corpus/vibe-late-friend.txt
+@@ -0,0 +1,64 @@
++================================================================================
++Friend after other specifiers
++================================================================================
++
++struct JsonOptions {
++  [[nodiscard]] constexpr auto friend operator==(JsonOptions lh, JsonOptions rh) noexcept -> bool = default;
++  [[nodiscard]] constexpr JsonOptions friend operator|(JsonOptions lh, JsonOptions rh) noexcept { return lh; }
++  friend void f(JsonOptions);
++};
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (struct_specifier
++    (type_identifier)
++    (field_declaration_list
++      (function_definition
++        (attribute_declaration
++          (attribute
++            (identifier)))
++        (type_qualifier)
++        (placeholder_type_specifier
++          (auto))
++        (function_declarator
++          (operator_name)
++          (parameter_list
++            (parameter_declaration
++              (type_identifier)
++              (identifier))
++            (parameter_declaration
++              (type_identifier)
++              (identifier)))
++          (noexcept)
++          (trailing_return_type
++            (type_descriptor
++              (primitive_type))))
++        (default_method_clause))
++      (function_definition
++        (attribute_declaration
++          (attribute
++            (identifier)))
++        (type_qualifier)
++        (type_identifier)
++        (function_declarator
++          (operator_name)
++          (parameter_list
++            (parameter_declaration
++              (type_identifier)
++              (identifier))
++            (parameter_declaration
++              (type_identifier)
++              (identifier)))
++          (noexcept))
++        (compound_statement
++          (return_statement
++            (identifier))))
++      (friend_declaration
++        (declaration
++          (primitive_type)
++          (function_declarator
++            (identifier)
++            (parameter_list
++              (parameter_declaration
++                (type_identifier)))))))))

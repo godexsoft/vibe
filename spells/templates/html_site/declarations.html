@@ -1,0 +1,187 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %} {% if length(declarations.aliases) > 0 %} {% if kind == "namespaces" %}
+<h2 class="declaration-heading" data-access-heading>Type aliases</h2>
+{% else %}
+<h4 class="declaration-heading" data-access-heading>Type aliases</h4>
+{% endif %}
+<table class="declaration-map alias-map" data-access-table>
+  <thead>
+    <tr>
+      <th scope="col">Alias</th>
+      <th scope="col">Type</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for alias in declarations.aliases %}
+    <tr
+      id="alias-{{ escapeHtml(alias.name) }}"
+      data-access="{{ alias.access }}"
+    >
+      <th scope="row">
+        <code>{{ escapeHtml(alias.siteShortName) }}</code>
+        {% if alias.access != "" %}<span class="modifier access-pill"
+          >{{ escapeHtml(alias.access) }}</span
+        >{% endif %} {% if exists("sourcePages") and length(alias.locations) > 0
+        %}{{ sourceIcon(first(alias.locations), sourcePages) }}{% endif %} {% if
+        alias.hasDocumentation %}
+        <div class="alias-description">
+          {{ renderDocumentation(alias.documentation, "brief",
+          documentationSourcePages, reportImageUrls) }} {{
+          renderDocumentation(alias.documentation, "description",
+          documentationSourcePages, reportImageUrls) }}
+        </div>
+        {% endif %}
+      </th>
+      <td>
+        <code class="alias-target"
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{% if
+          kind == "class" or kind == "struct" %}{{ linkedType(alias.targetType,
+          item.name, typeDeclarations, sourcePages, item.templateParameters,
+          displayRootNamespace, kind, item.name) }}{% else %}{{
+          linkedType(alias.targetType, item.name, typeDeclarations, sourcePages,
+          [], displayRootNamespace) }}{% endif %}{% else %}{{
+          escapeHtml(displayName(alias.targetType, displayRootNamespace)) }}{%
+          endif %}</code
+        >
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %} {% if length(declarations.enums) > 0 %} {% if kind == "namespaces"
+%}
+<h2 class="declaration-heading" data-access-heading>Enumerations</h2>
+{% else %}
+<h4 class="declaration-heading" data-access-heading>Enumerations</h4>
+{% endif %} {% for enum in declarations.enums %}
+<article id="enum-{{ escapeHtml(enum.name) }}" data-access="{{ enum.access }}">
+  {% if kind == "namespaces" %}
+  <h3>{{ escapeHtml(displayName(enum.name, displayRootNamespace)) }}</h3>
+  {% else %}
+  <h5>{{ escapeHtml(enum.siteShortName) }}</h5>
+  {% endif %}
+  <p>
+    <code
+      >{% if enum.isScoped %}enum class{% else %}enum{% endif %} {{
+      escapeHtml(enum.siteShortName) }}{% if enum.underlyingType != "" %} : {{
+      escapeHtml(enum.underlyingType) }}{% endif %}</code
+    >
+  </p>
+  {% if enum.hasDocumentation %}
+  <p>
+    {{ renderDocumentation(enum.documentation, "brief",
+    documentationSourcePages, reportImageUrls) }}
+  </p>
+  <p>
+    {{ renderDocumentation(enum.documentation, "description",
+    documentationSourcePages, reportImageUrls) }}
+  </p>
+  {% endif %} {% if length(enum.enumerators) > 0 %}
+  <ul>
+    {% for entry in enum.enumerators %}
+    <li>
+      <code
+        >{{ escapeHtml(entry.name) }}{% if entry.initializer != "" %} = {{
+        escapeHtml(entry.initializer) }}{% endif %}</code
+      >{% if entry.hasDocumentation %} {{
+      renderDocumentation(entry.documentation, "brief",
+      documentationSourcePages, reportImageUrls) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endfor %} {% endif %} {% if length(declarations.fields) > 0 %} {% if kind ==
+"namespaces" %}
+<h2 class="declaration-heading" data-access-heading>Variables and fields</h2>
+{% else %}
+<h4 class="declaration-heading" data-access-heading>
+  {% if kind == "union" %}Union members{% else %}Variables and fields{% endif %}
+</h4>
+{% endif %}
+<table class="declaration-map variable-map" data-access-table>
+  <thead>
+    <tr>
+      <th scope="col">Name</th>
+      <th scope="col">Type</th>
+      {% if declarations.hasValues %}
+      <th scope="col">Value</th>
+      {% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for field in declarations.fields %} {% if field.hasDocumentation %} {%
+    set fieldBrief = renderDocumentation(field.documentation, "brief",
+    documentationSourcePages, reportImageUrls) %} {% set fieldDescription =
+    renderDocumentation(field.documentation, "description",
+    documentationSourcePages, reportImageUrls) %} {% endif %}
+    <tr
+      {%
+      if
+      field.hasDocumentation
+      and
+      (fieldBrief
+      !=""
+      or
+      fieldDescription
+      !=""
+      or
+      length(field.documentation.tags)
+    >
+      0) %}class="has-declaration-documentation"{% endif %} id="variable-{{
+      escapeHtml(field.name) }}" data-access="{{ field.access }}" >
+      <th scope="row">
+        <code>{{ escapeHtml(field.siteShortName) }}</code>
+        {% if field.access != "" %}<span class="modifier access-pill"
+          >{{ escapeHtml(field.access) }}</span
+        >{% endif %} {% if exists("sourcePages") and length(field.locations) > 0
+        %}{{ sourceIcon(first(field.locations), sourcePages) }}{% endif %}
+      </th>
+      <td>
+        <code class="declaration-target"
+          >{% if exists("sourcePages") and exists("typeDeclarations") %}{% if
+          kind == "class" or kind == "struct" %}{{ linkedType(field.type,
+          item.name, typeDeclarations, sourcePages, item.templateParameters,
+          displayRootNamespace, kind, item.name) }}{% else %}{{
+          linkedType(field.type, item.name, typeDeclarations, sourcePages, [],
+          displayRootNamespace) }}{% endif %}{% else %}{{
+          escapeHtml(displayName(field.type, displayRootNamespace)) }}{% endif
+          %}</code
+        >
+      </td>
+      {% if declarations.hasValues %}
+      <td>
+        {% if field.siteHasValue %}<code class="constant-value"
+          >{{ escapeHtml(field.initializer) }}</code
+        >{% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% if field.hasDocumentation and (fieldBrief != "" or fieldDescription != ""
+    or length(field.documentation.tags) > 0) %}
+    <tr class="declaration-documentation-row" data-access="{{ field.access }}">
+      <td colspan="{% if declarations.hasValues %}3{% else %}2{% endif %}">
+        <div class="declaration-description">
+          {% if fieldBrief != "" %}
+          <p>{{ fieldBrief }}</p>
+          {% endif %} {% if fieldDescription != "" %}
+          <p>{{ fieldDescription }}</p>
+          {% endif %} {% if length(field.documentation.tags) > 0 %}
+          <dl class="documentation-tags">
+            {% for tag in field.documentation.tags %}
+            <dt>{% include "blocks/tag_heading.html" %}</dt>
+            <dd>
+              {{ renderDocumentationFragment(tag, documentationSourcePages) }}{%
+              if exists("sourcePages") %}{{ sourceIcon(default(tag.location,
+              {}), sourcePages) }}{% endif %}
+            </dd>
+            {% endfor %}
+          </dl>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endif %} {% endfor %}
+  </tbody>
+</table>
+{% endif %}

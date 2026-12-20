@@ -1,0 +1,133 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{ escapeHtml(displayName(item.name, displayRootNamespace)) }}</title
+  ><link rel="stylesheet" href="entity.css" /><link
+    rel="stylesheet"
+    href="site.css"
+  />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(displayName(item.name, displayRootNamespace)) }}</h1>
+    {% if length(topicLinks) > 0 %}
+    <p class="topic-affiliations">
+      Topics: {% for topic in topicLinks %}<a href="{{ topic.url }}"
+        >{{ escapeHtml(topic.name) }}</a
+      >{% if not loop.is_last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    <div class="entity-section" id="{{ kind }}-{{ escapeHtml(item.name) }}">
+      <div class="entity-header">
+        <div class="entity-name">
+          {{ escapeHtml(displayName(item.name, displayRootNamespace)) }}
+        </div>
+        <span class="entity-type">{{ kind }}</span>
+      </div>
+      <div class="entity-content">
+        {% if kind == "alias" %}
+        <p>
+          <code
+            >{{ escapeHtml(displayName(item.name, displayRootNamespace)) }} = {{
+            escapeHtml(displayName(item.targetType, displayRootNamespace))
+            }}</code
+          >
+        </p>
+        {% endif %} {% if kind == "function" %}
+        <p>
+          <code
+            >{{ escapeHtml(displayName(item.returnType, displayRootNamespace))
+            }} {{ escapeHtml(displayName(item.name, displayRootNamespace)) }}({%
+            for param in item.parameters %}{{ escapeHtml(param.type) }} {{
+            escapeHtml(param.name) }}{% if not loop.is_last %}, {% endif %}{%
+            endfor %}){% if item.exceptionSpecification != "" %} {{
+            escapeHtml(item.exceptionSpecification) }}{% endif %}</code
+          >
+        </p>
+        {% set specialized = item %}{% include "blocks/specialization_of.html"
+        %} {% endif %} {% if kind == "variable" %}
+        <p>
+          <code
+            >{{ escapeHtml(displayName(item.type, displayRootNamespace)) }} {{
+            escapeHtml(displayName(item.name, displayRootNamespace)) }}</code
+          >
+        </p>
+        {% endif %} {% if kind == "macro" %}
+        <p>
+          <code
+            >#define {{ escapeHtml(displayName(item.name, displayRootNamespace))
+            }}{% if item.isFunctionLike %}({% for param in item.parameters %}{{
+            escapeHtml(param) }}{% if not loop.is_last %}, {% endif %}{% endfor
+            %}){% endif %} {{ escapeHtml(item.replacement) }}</code
+          >
+        </p>
+        {% endif %} {% if kind == "module" %}
+        <p>
+          Module {% if item.isInterface %}interface{% else %}implementation{%
+          endif %}{% if item.partition != "" %}, partition
+          <code>{{ escapeHtml(item.partition) }}</code>{% endif %}
+        </p>
+        {% if length(item.imports) > 0 %}
+        <h2>Imports</h2>
+        <ul>
+          {% for dependency in item.imports %}
+          <li>
+            <code
+              >{{ escapeHtml(displayName(dependency.name, displayRootNamespace))
+              }}{% if dependency.partition != "" %}:{{
+              escapeHtml(dependency.partition) }}{% endif %}</code
+            >
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}{% endif %} {% if kind == "enum" and length(item.enumerators)
+        > 0 %}
+        <ul>
+          {% for entry in item.enumerators %}
+          <li><code>{{ escapeHtml(entry.name) }}</code></li>
+          {% endfor %}
+        </ul>
+        {% endif %} {% if item.hasDocumentation %} {% set symbolBrief =
+        renderDocumentation(item.documentation, "brief", sourcePages,
+        documentationImageUrls) %} {% set symbolDescription =
+        renderDocumentation(item.documentation, "description", sourcePages,
+        documentationImageUrls) %} {% if symbolBrief != "" %}
+        <p>{{ symbolBrief }}</p>
+        {% endif %} {% if symbolDescription != "" %}
+        <p>{{ symbolDescription }}</p>
+        {% endif %} {% if kind == "function" %}{% for tag in
+        item.documentation.tags %}{% if tag.kind == "callgraph" %}{% set
+        callgraphKind = "function:" %}{% set callgraphOwner = "" %}{% set
+        callgraphSeparator = "" %}{% set callgraphIndex = item.siteIndex %}{%
+        include "blocks/callgraph.html" %}{% endif %}{% endfor %} {% endif %} {%
+        if length(item.documentation.parameters) > 0 %}
+        <h2>Parameters</h2>
+        <dl>
+          {% for param in item.documentation.parameters %}
+          <dt><code>{{ escapeHtml(param.name) }}</code></dt>
+          <dd>{{ renderDocumentationFragment(param, sourcePages) }}</dd>
+          {% endfor %}
+        </dl>
+        {% endif %} {% for tag in item.documentation.tags %}{% if tag.kind !=
+        "callgraph" and tag.kind != "throws" %}
+        <h2>Notes</h2>
+        <dl>
+          <dt>{% include "blocks/tag_heading.html" %}</dt>
+          <dd>{{ renderDocumentationFragment(tag, sourcePages) }}</dd>
+        </dl>
+        {% endif %}{% endfor %} {% endif %} {% if kind == "function" %}{% set
+        exceptionTags = [] %}{% if existsIn(item, "siteExceptions") %}{% set
+        exceptionTags = item.siteExceptions %}{% endif %}{% set exceptionScope =
+        item.name %}{% include "blocks/exceptions.html" %}{% endif %} {% include
+        "blocks/compile_time_constructs.html" %}
+      </div>
+    </div>
+  </main>
+</html>

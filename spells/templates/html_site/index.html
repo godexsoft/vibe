@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>API Documentation</title
+  ><link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    {% if exists("readme") %}
+    <article class="markdown-page">
+      {{ renderMarkdownPage(readme, sourcePages, markdownPagePaths,
+      documentationImageUrls) }}
+    </article>
+    {% else %}
+    <h1>API Documentation</h1>
+    <p>Browse the generated reference by category.</p>
+    {% endif %}
+    <h2>Reference</h2>
+    <ul>
+      {% for category in categories %}
+      <li>
+        <a href="{{ category.url }}">{{ category.title }}</a> ({{ category.count
+        }})
+      </li>
+      {% endfor %}
+    </ul>
+  </main>
+</html>

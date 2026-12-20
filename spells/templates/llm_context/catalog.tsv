@@ -1,0 +1,3 @@
+kind	name	signature	source	shard	brief
+{% for entry in entries %}{{ entry.kind }}	{{ entry.name }}	{{ entry.signature }}	{{ entry.path }}:{{ entry.line }}	{{ entry.shard }}	{{ entry.brief }}
+{% endfor %}

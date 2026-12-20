@@ -1,0 +1,27 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{ escapeHtml(title) }}</title
+  ><link rel="stylesheet" href="site.css" />
+  <nav>
+    <a href="index.html">Home</a><a href="pages.html">Pages</a
+    ><a href="classes.html">Classes</a><a href="namespaces.html">Namespaces</a
+    ><a href="concepts.html">Concepts</a>
+  </nav>
+  <main>
+    <h1>{{ escapeHtml(title) }}</h1>
+    <ul>
+      {% for entry in entries %}
+      <li>
+        <a href="{{ entry.url }}"
+          >{{ escapeHtml(displayName(entry.name, displayRootNamespace)) }}</a
+        >
+      </li>
+      {% endfor %}
+    </ul>
+  </main>
+</html>

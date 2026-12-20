@@ -1,0 +1,47 @@
+{% if not exists("displayRootNamespace") %}{% set displayRootNamespace = "" %}{%
+endif %}
+<div
+  class="entity-section entity-descriptor"
+  id="namespace-{{ namespace.name }}"
+>
+  <div class="entity-header">
+    <div class="entity-name">
+      {% if exists("sourcePages") %}{{ sourceLink(namespace.locations,
+      sourcePages, displayName(namespace.name, displayRootNamespace)) }}{% else
+      %}{{ escapeHtml(displayName(namespace.name, displayRootNamespace)) }}{%
+      endif %} {% if exists("sourcePages") and length(namespace.locations) > 0
+      %}{{ sourceIcon(first(namespace.locations), sourcePages) }}{% endif %}
+    </div>
+    <div><span class="entity-type">namespace</span></div>
+  </div>
+
+  <div class="entity-content">
+    {% set namespaceBrief = "" %} {% set namespaceDescription = "" %} {% if
+    namespace.hasDocumentation %} {% set namespaceBrief =
+    renderDocumentation(namespace.documentation, "brief",
+    documentationSourcePages) %} {% set namespaceDescription =
+    renderDocumentation(namespace.documentation, "description",
+    documentationSourcePages, reportImageUrls) %} {% endif %}
+    <div class="doc-brief">
+      {% if namespaceBrief != "" %}
+      <p>
+        <strong
+          >{{ namespaceBrief }}{% if exists("sourcePages") %}{{
+          sourceIcon(default(namespace.documentation.briefLocation, {}),
+          sourcePages) }}{% endif %}</strong
+        >
+      </p>
+      {% endif %} {% if namespaceDescription != "" %}
+      <p>
+        {{ namespaceDescription }}{% if exists("sourcePages") %}{{
+        sourceIcon(default(namespace.documentation.descriptionLocation, {}),
+        sourcePages) }}{% endif %}
+      </p>
+      {% endif %} {% if namespaceBrief == "" and namespaceDescription == "" %}
+      <p><em class="muted">Not documented</em></p>
+      {% endif %}
+    </div>
+    {% if namespace.hasDocumentation %}{% set exampleDocumentation =
+    namespace.documentation %}{% include "examples.html" %}{% endif %}
+  </div>
+</div>

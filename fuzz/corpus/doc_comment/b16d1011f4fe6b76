@@ -1,0 +1,7 @@
+/**
+ * @brief Returns a step for `fn::and_then` that rejects a query lacking any of the named captures.
+ *
+ * @tparam Names Types convertible to std::string_view
+ * @param names The capture names the query must define
+ * @return A callable taking a Query by rvalue and returning it, or a MissingCapture error
+ */

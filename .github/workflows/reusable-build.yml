@@ -1,0 +1,41 @@
+name: Reusable build
+
+on:
+  workflow_call:
+    inputs:
+      compiler:
+        description: Nix development shell and build directory suffix
+        type: string
+        required: true
+      run_tests:
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31.2.0
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@v18
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: vibedox
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Configure
+        run: nix develop path:.#${{ inputs.compiler }} --command cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: nix develop path:.#${{ inputs.compiler }} --command cmake --build build --config Release --parallel
+      - name: Test
+        if: inputs.run_tests
+        run: nix develop path:.#${{ inputs.compiler }} --command ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vibe-executables-${{ inputs.compiler }}-${{ github.sha }}
+          path: build/vibe
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+/**
+ * @brief Builds a key that identifies a callable by the spelling of its signature.
+ *
+ * Overloads that differ in parameters, qualifiers, template shape, or constraints get different keys.
+ *
+ * @tparam Callable Function or MemberFunction
+ * @tparam Spelling SourceSpelling or CanonicalSpelling
+ * @param callable The callable to identify
+ * @param includeOwner Whether a member function's key includes its owning record
+ * @param spelling How to spell types and expressions, as written by default
+ * @return The identity key
+ */

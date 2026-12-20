@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vibe <vibe@localhost>
+Date: Fri, 4 Dec 2026 05:59:08 +0000
+Subject: [PATCH 08/27] Accept '= {...}' in condition declarations
+
+
+diff --git a/grammar.js b/grammar.js
+index ca991f4..b27b3f1 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -1004,7 +1004,7 @@ module.exports = grammar(C, {
+       choice(
+         seq(
+           '=',
+-          field('value', $.expression),
++          field('value', choice($.expression, $.initializer_list)),
+         ),
+         field('value', $.initializer_list),
+       ),
+diff --git a/test/corpus/vibe-condition-declarations.txt b/test/corpus/vibe-condition-declarations.txt
+new file mode 100644
+index 0000000..a63d969
+--- /dev/null
++++ b/test/corpus/vibe-condition-declarations.txt
+@@ -0,0 +1,40 @@
++================================================================================
++Condition declarations with braced initializers
++================================================================================
++
++void f() {
++  if (int const x = {g()}) {}
++  while (auto y = {h()}) {}
++}
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list))
++    (compound_statement
++      (if_statement
++        (condition_clause
++          (declaration
++            (primitive_type)
++            (type_qualifier)
++            (identifier)
++            (initializer_list
++              (call_expression
++                (identifier)
++                (argument_list)))))
++        (compound_statement))
++      (while_statement
++        (condition_clause
++          (declaration
++            (placeholder_type_specifier
++              (auto))
++            (identifier)
++            (initializer_list
++              (call_expression
++                (identifier)
++                (argument_list)))))
++        (compound_statement)))))
