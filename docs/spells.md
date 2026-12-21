@@ -45,9 +45,10 @@ docker run --rm -v "$PWD:/src:ro" -v "$PWD/vibe-html:/out" \
 ```
 
 The image includes Vibe and its spells, but no C++ compiler or compilation
-database. Run `check-examples` in the CI build environment. The tested ARM and
-x86 images are published as `godexsoft/vibe:dev`. Docker selects the
-matching architecture when you pull it.
+database. Run `check-examples` in the CI build environment. CI publishes tested
+ARM and x86 images: every push to `main` updates `godexsoft/vibe:dev`, and a
+release tag `vX.Y.Z` publishes `godexsoft/vibe:X.Y.Z` and `latest`. Docker
+selects the matching architecture when you pull it.
 
 ## Pre-commit hooks
 
