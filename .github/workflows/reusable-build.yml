@@ -3,6 +3,10 @@ name: Reusable build
 on:
   workflow_call:
     inputs:
+      os:
+        description: GitHub-hosted runner to build on
+        type: string
+        default: ubuntu-latest
       compiler:
         description: Nix development shell and build directory suffix
         type: string
@@ -13,7 +17,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: ${{ inputs.compiler }} on ${{ inputs.os }}
+    runs-on: ${{ inputs.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31.2.0
@@ -36,6 +41,6 @@ jobs:
         run: nix develop path:.#${{ inputs.compiler }} --command ctest --test-dir build -C Release --output-on-failure
       - uses: actions/upload-artifact@v7
         with:
-          name: vibe-executables-${{ inputs.compiler }}-${{ github.sha }}
+          name: vibe-executables-${{ inputs.os }}-${{ inputs.compiler }}-${{ github.sha }}
           path: build/vibe
           if-no-files-found: error

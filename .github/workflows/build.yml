@@ -14,10 +14,17 @@ jobs:
   build-and-test:
     strategy:
       matrix:
-        compiler: [gcc, clang]
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+          - os: ubuntu-latest
+            compiler: clang
+          - os: macos-latest
+            compiler: clang # Also from nix
       fail-fast: false
     uses: ./.github/workflows/reusable-build.yml
     with:
+      os: ${{ matrix.os }}
       compiler: ${{ matrix.compiler }}
       run_tests: true
     secrets: inherit
