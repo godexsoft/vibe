@@ -2,22 +2,26 @@ name: Fuzzing
 
 on:
   schedule:
-    - cron: "0 3 * * 1"
+    # Nightly. The grown corpus lives in the Actions cache, which deletes entries unused for 7 days.
+    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       seconds:
         description: "Fuzzing time per target, in seconds"
-        default: "300"
+        default: "900"
 
 concurrency:
-  group: fuzz-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   fuzz:
     name: Fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +31,8 @@ jobs:
           - target: scan
             dict: cpp.dict
     env:
-      SECONDS_PER_TARGET: ${{ inputs.seconds || '300' }}
+      SECONDS_PER_TARGET: ${{ inputs.seconds || '900' }}
+      CORPUS: build-fuzz/corpus/${{ matrix.target }}
 
     steps:
       - name: Checkout repository
@@ -64,7 +69,7 @@ jobs:
       - name: Restore corpus
         uses: actions/cache/restore@v6
         with:
-          path: build-fuzz/corpus/${{ matrix.target }}
+          path: ${{ env.CORPUS }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
           restore-keys: fuzz-corpus-${{ matrix.target }}-
 
@@ -72,20 +77,37 @@ jobs:
       - name: Fuzz
         shell: bash
         run: |
-          mkdir -p build-fuzz/corpus/${{ matrix.target }} build-fuzz/artifacts
+          mkdir -p "$CORPUS" build-fuzz/artifacts
           nix develop path:.#clang --command \
             ./build-fuzz/vibe_fuzz_${{ matrix.target }} \
-              build-fuzz/corpus/${{ matrix.target }} fuzz/corpus/${{ matrix.target }} \
+              "$CORPUS" fuzz/corpus/${{ matrix.target }} \
               -dict=fuzz/dict/${{ matrix.dict }} \
               -max_total_time="$SECONDS_PER_TARGET" \
               -artifact_prefix=build-fuzz/artifacts/ \
               -print_final_stats=1 2>&1 | tee build-fuzz/fuzz.log
 
+      # Keep only the inputs that add coverage, so the cached corpus does not grow without bound. A crash
+      # found above is in build-fuzz/artifacts, not the corpus, so this still runs after one.
+      - name: Minimize corpus
+        if: ${{ !cancelled() && hashFiles(format('{0}/*', env.CORPUS)) != '' }}
+        shell: bash
+        run: |
+          before=$(find "$CORPUS" -type f | wc -l)
+          rm -rf build-fuzz/corpus-merged
+          mkdir -p build-fuzz/corpus-merged
+          nix develop path:.#clang --command \
+            ./build-fuzz/vibe_fuzz_${{ matrix.target }} -merge=1 \
+              build-fuzz/corpus-merged "$CORPUS" > build-fuzz/merge.log 2>&1 \
+            || { tail -40 build-fuzz/merge.log; exit 1; }
+          rm -rf "$CORPUS"
+          mv build-fuzz/corpus-merged "$CORPUS"
+          echo "Corpus minimized from ${before} to $(find "$CORPUS" -type f | wc -l) inputs"
+
       - name: Save corpus
         if: ${{ !cancelled() }}
         uses: actions/cache/save@v6
         with:
-          path: build-fuzz/corpus/${{ matrix.target }}
+          path: ${{ env.CORPUS }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
 
       - name: Summarize
@@ -96,7 +118,7 @@ jobs:
             echo
             grep -aE '^#[0-9]+[[:space:]]+DONE' build-fuzz/fuzz.log | tail -1 | sed 's/^/- /'
             grep -aE '^SUMMARY:' build-fuzz/fuzz.log | sed 's/^/- /'
-            echo "- Corpus: $(find build-fuzz/corpus/${{ matrix.target }} -type f | wc -l) inputs"
+            echo "- Corpus: $(find "$CORPUS" -type f | wc -l) inputs"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload crash inputs
@@ -105,3 +127,63 @@ jobs:
         with:
           name: fuzz-crash-${{ matrix.target }}
           path: build-fuzz/artifacts/
+
+  # A crash found by the nightly run opens an issue, or comments on the one still open. A failure without
+  # crash inputs (a build error, say) only fails the run.
+  report-crash:
+    needs: fuzz
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open or update the crash issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const artifacts = (await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              owner, repo, run_id: context.runId,
+            })).filter((artifact) => artifact.name.startsWith('fuzz-crash-'));
+            if (artifacts.length === 0) {
+              core.info('No crash inputs were uploaded; not opening an issue.');
+              return;
+            }
+
+            const crashes = artifacts.map((artifact) => {
+              const target = artifact.name.replace('fuzz-crash-', '');
+              return [
+                `### \`${target}\``,
+                '',
+                `[Crash inputs](${runUrl}/artifacts/${artifact.id}). Reproduce and minimize with the clang shell:`,
+                '',
+                '```sh',
+                `gh run download ${context.runId} -R ${owner}/${repo} -n ${artifact.name} -D crash-${target}`,
+                `cmake --build build-fuzz --target vibe_fuzz_${target}`,
+                `./build-fuzz/vibe_fuzz_${target} crash-${target}/<input>`,
+                `./build-fuzz/vibe_fuzz_${target} -minimize_crash=1 -runs=10000 crash-${target}/<input>`,
+                '```',
+              ].join('\n');
+            }).join('\n\n');
+            const body = [
+              `The [nightly fuzzing run](${runUrl}) found a crash.`,
+              '',
+              crashes,
+              '',
+              'Fix the bug and commit the minimized input under `fuzz/regressions/<target>/`; see `fuzz/README.md`.',
+            ].join('\n');
+
+            const title = 'Fuzzing found a crash 🐛';
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', creator: 'github-actions[bot]',
+            });
+            const existing = open.find((issue) => issue.title === title && !issue.pull_request);
+            if (existing) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
+              core.info(`Commented on #${existing.number}`);
+            } else {
+              const issue = await github.rest.issues.create({ owner, repo, title, body });
+              core.info(`Opened #${issue.data.number}`);
+            }

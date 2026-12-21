@@ -28,9 +28,12 @@ an uncaught exception counts as a crash.
 
 ## CI
 
-`.github/workflows/fuzz.yml` fuzzes each target for five minutes every Monday, or for a chosen time when started by
-hand. It runs on Linux, where ASan also checks for leaks. The grown corpus carries over between runs in the Actions
-cache, not in the repository, and crash inputs are uploaded as `fuzz-crash-<target>` artifacts.
+`.github/workflows/fuzz.yml` fuzzes each target for 15 minutes every night at 03:00 UTC, or for a chosen time when
+started by hand. It is not part of PR checks. It runs on Linux, where ASan also checks for leaks. The grown corpus
+carries over between runs in the Actions cache, not in the repository; each run minimizes it with `-merge=1` before
+saving, and running nightly keeps it from expiring, since the cache deletes entries unused for 7 days. Crash inputs are
+uploaded as `fuzz-crash-<target>` artifacts, and a crash in a nightly run opens an issue, or comments on the one
+still open, with the commands to reproduce it.
 
 ## Regressions
 
