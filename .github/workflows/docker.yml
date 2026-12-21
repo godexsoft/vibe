@@ -2,12 +2,19 @@ name: Docker image
 
 # A push to main publishes godexsoft/vibe:dev; a vX.Y.Z tag publishes X.Y.Z and latest. Each architecture is built
 # natively from the flake's image output and pushed by digest, without a tag of its own; the published tags are
-# multi-arch indexes of those digests. Started by hand on another branch, it builds and tests the images without
-# pushing them.
+# multi-arch indexes of those digests. On a pull request that changes what goes into the image, or when started by
+# hand on another branch, it builds and tests the images without pushing them.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+      - nix/**
+      - .github/workflows/docker.yml
   workflow_dispatch:
 
 concurrency:
