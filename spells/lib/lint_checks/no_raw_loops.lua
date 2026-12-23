@@ -2,19 +2,6 @@
 -- Stateful parsing, graph/worklist traversal, and coupled cursor advancement keep their loops.
 local M = { name = "no-raw-loops", tree = true }
 
-local function suppressed(lines, line)
-    local same = lines[line] or ""
-    local previous = lines[line - 1] or ""
-    local function covers(names) return names == "" or names:find("no-raw-loops", 1, true) ~= nil end
-    local names = same:match("//%s*NOLINT%(([^)]*)%)")
-    if names and covers(names) then return true end
-    if same:match("//%s*NOLINT%s*$") then return true end
-    names = previous:match("//%s*NOLINTNEXTLINE%(([^)]*)%)")
-    if names and covers(names) then return true end
-    if previous:match("//%s*NOLINTNEXTLINE%s*$") then return true end
-    return false
-end
-
 local function candidate(node, source)
     local kind = node:type()
     if kind == "while_statement" then
@@ -74,16 +61,12 @@ function M.run(env)
     local findings = {}
     for _, file in ipairs(env.targets) do
         local source = env.project:source(file)
-        local lines = {}
-        for line in (source .. "\n"):gmatch("(.-)\n") do
-            lines[#lines + 1] = line
-        end
         local root = env.project:tree(file):rootNode()
         for _, match in ipairs(root:query("[(for_statement) (while_statement)] @loop"):value()) do
             local node = match.loop
             local point = node:startPoint()
             local line = point.row + 1
-            if candidate(node, source) and not suppressed(lines, line) then
+            if candidate(node, source) then
                 findings[#findings + 1] = {
                     file = file,
                     line = line,

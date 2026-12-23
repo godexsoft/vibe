@@ -5,6 +5,7 @@
 -- reports on its own and returns true or false. A finding's fix is a vibe.addFixit spec that the runner registers,
 -- so fix=preview and fix=apply cover every check.
 local M = {}
+local nolint = dofile((... or vibe.spellDir) .. "/lib/nolint.lua")
 
 -- Every module under a lint_checks directory is a check: the bundled ones beside this runner, then the project's
 -- under <root>/.spells/lib/lint_checks/. A module exports name, run(env), and optional
@@ -171,21 +172,25 @@ local function sortedUnique(files)
     return result
 end
 
-local function emit(check, findings)
+local function emit(check, findings, suppressed)
     table.sort(findings, function(a, b)
         if a.file ~= b.file then return a.file < b.file end
         if a.line ~= b.line then return a.line < b.line end
         if (a.column or 0) ~= (b.column or 0) then return (a.column or 0) < (b.column or 0) end
         return (a.rule or "") < (b.rule or "")
     end)
+    local count = 0
     for _, finding in ipairs(findings) do
-        local location = ("%s:%d"):format(finding.file, finding.line)
-        if finding.column then location = location .. ":" .. finding.column end
-        vibe.message("warn", ("%s: %s: %s"):format(location, finding.rule, finding.message))
-        if finding.fix and vibe.addFixit then vibe.addFixit(finding.fix) end
+        if not suppressed(finding.file, finding.line, check.name) then
+            local location = ("%s:%d"):format(finding.file, finding.line)
+            if finding.column then location = location .. ":" .. finding.column end
+            vibe.message("warn", ("%s: %s: %s"):format(location, finding.rule, finding.message))
+            if finding.fix and vibe.addFixit then vibe.addFixit(finding.fix) end
+            count = count + 1
+        end
     end
-    vibe.message("info", ("%s: %d finding(s)"):format(check.name, #findings))
-    return #findings > 0
+    vibe.message("info", ("%s: %d finding(s)"):format(check.name, count))
+    return count > 0
 end
 
 -- Run the selected checks. options.checks overrides the `checks` argument; options.paths replaces the default
@@ -267,6 +272,14 @@ function M.run(options)
         trees = needs.tree and sortedUnique(treeFiles) or false,
     }):value()
 
+    local suppressionRules, suppressionIssues = {}, {}
+    local function suppressed(file, line, check)
+        if not suppressionRules[file] then
+            suppressionRules[file], suppressionIssues[file] = nolint.parse(project:source(file))
+        end
+        return nolint.suppressed(suppressionRules[file], line, check)
+    end
+
     local found = false
     for _, check in ipairs(enabled) do
         local checkArgs = {}
@@ -290,18 +303,53 @@ function M.run(options)
             vibe.message("info", ("%s: every file is ignored"):format(check.name))
         else
             local plugin = dofile(check.path)
-            local result = plugin.run({
+            local originalMessage = vibe.message
+            local originalAddFixit = vibe.addFixit
+            local warnings = 0
+            vibe.message = function(level, message)
+                if level == "warn" then
+                    local file, line = message:match("^(.-):(%d+):")
+                    if file and suppressed(file, tonumber(line), check.name) then return end
+                    warnings = warnings + 1
+                end
+                return originalMessage(level, message)
+            end
+            if originalAddFixit then
+                vibe.addFixit = function(fix)
+                    for _, edit in ipairs(fix.edits or {}) do
+                        if edit.file and edit.startByte then
+                            local prefix = project:source(edit.file):sub(1, edit.startByte)
+                            local _, lines = prefix:gsub("\n", "")
+                            if suppressed(edit.file, lines + 1, check.name) then return end
+                        end
+                    end
+                    return originalAddFixit(fix)
+                end
+            end
+            local ok, result = pcall(plugin.run, {
                 args = checkArgs,
                 targets = targets,
                 targetSet = targetSet,
                 project = project,
                 baseDir = check.baseDir,
             })
+            vibe.message = originalMessage
+            vibe.addFixit = originalAddFixit
+            if not ok then error(result) end
             if result == false then
-                found = true
+                found = warnings > 0 or found
             elseif type(result) == "table" then
-                found = emit(check, result) or found
+                found = emit(check, result, suppressed) or found
             end
+        end
+    end
+    for _, file in ipairs(used) do
+        if not suppressionRules[file] then
+            suppressionRules[file], suppressionIssues[file] = nolint.parse(project:source(file))
+        end
+        for _, issue in ipairs(suppressionIssues[file]) do
+            vibe.message("warn", ("%s:%d: nolint: %s"):format(file, issue.line, issue.message))
+            found = true
         end
     end
     vibe.message("info", ("Ran %d check(s) on %d files"):format(#enabled, #used))
