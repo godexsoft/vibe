@@ -1,6 +1,68 @@
 -- Check the lint runner's check selection, ignore rules, and that flow checks sharing one project do not inherit each
 -- other's exit calls.
 local runner = assert(loadfile("spells/lib/lint_runner.lua"))("spells")
+local nolint = dofile("spells/lib/nolint.lua")
+
+local rules = nolint.parse(table.concat({
+    "int a; // NOLINT because this line is intentional",
+    "// NOLINTNEXTLINE(no-raw-loops, doc) reason",
+    "int b;",
+    "// NOLINTBEGIN(no-raw-loops)",
+    "int c;",
+    "// NOLINTEND(no-raw-loops)",
+    "int d;",
+    'auto text = "// NOLINT";',
+    "/* // NOLINT */ int e;",
+    "// NOLINT(bogus) some other check",
+    'auto raw = R"tag(// NOLINT',
+    'still raw)tag"; int f;',
+    "// NOLINT() all checks",
+}, "\n"))
+local function suppressed(line, check) return nolint.suppressed(rules, line, check) end
+assert(suppressed(1, "doc") and suppressed(1, "no-raw-loops"))
+assert(suppressed(3, "doc") and suppressed(3, "no-raw-loops") and not suppressed(2, "doc"))
+assert(suppressed(5, "no-raw-loops") and not suppressed(5, "doc"))
+assert(not suppressed(7, "no-raw-loops") and not suppressed(8, "doc") and not suppressed(9, "doc"))
+assert(not suppressed(10, "no-raw-loops"))
+assert(not suppressed(11, "doc") and not suppressed(12, "doc") and suppressed(13, "doc"))
+
+local unclosed, unclosedIssues = nolint.parse("// NOLINTBEGIN(no-raw-loops)\nint value;\n")
+assert(not nolint.suppressed(unclosed, 2, "no-raw-loops"), "unclosed region must not hide findings")
+assert(#unclosedIssues == 1 and unclosedIssues[1].line == 1 and unclosedIssues[1].message:find("NOLINTBEGIN"))
+local extraEnd, extraEndIssues = nolint.parse("// NOLINTEND(no-raw-loops)\n")
+assert(not nolint.suppressed(extraEnd, 1, "no-raw-loops"))
+assert(#extraEndIssues == 1 and extraEndIssues[1].message:find("NOLINTEND"))
+local nested, nestedIssues = nolint.parse(table.concat({
+    "// NOLINTBEGIN(doc, no-raw-loops)",
+    "// NOLINTBEGIN(code-layout)",
+    "int first;",
+    "// NOLINTEND(code-layout)",
+    "int second;",
+    "// NOLINTEND(no-raw-loops, doc)",
+    "int third;",
+}, "\n"))
+assert(#nestedIssues == 0)
+assert(nolint.suppressed(nested, 3, "doc") and nolint.suppressed(nested, 3, "code-layout"))
+assert(nolint.suppressed(nested, 5, "doc") and not nolint.suppressed(nested, 5, "code-layout"))
+assert(not nolint.suppressed(nested, 7, "doc"))
+
+-- Regions may overlap: closing the older group leaves the newer group active.
+local overlapping, overlappingIssues = nolint.parse(table.concat({
+    "// NOLINTBEGIN(doc, code-layout)",
+    "int beforeOverlap;",
+    "// NOLINTBEGIN(doc, no-raw-loops)",
+    "int overlap;",
+    "// NOLINTEND(code-layout, doc)",
+    "int afterFirstEnd;",
+    "// NOLINTEND(no-raw-loops, doc)",
+    "int afterBoth;",
+}, "\n"))
+assert(#overlappingIssues == 0)
+assert(nolint.suppressed(overlapping, 2, "code-layout") and not nolint.suppressed(overlapping, 2, "no-raw-loops"))
+assert(nolint.suppressed(overlapping, 4, "doc") and nolint.suppressed(overlapping, 4, "code-layout"))
+assert(nolint.suppressed(overlapping, 4, "no-raw-loops"))
+assert(nolint.suppressed(overlapping, 6, "doc") and nolint.suppressed(overlapping, 6, "no-raw-loops"))
+assert(not nolint.suppressed(overlapping, 6, "code-layout") and not nolint.suppressed(overlapping, 8, "doc"))
 
 local function names(selection)
     local result = {}
@@ -70,7 +132,10 @@ local loopFile = "tests/fixtures/lint_runner/raw_loops.cpp"
 local loopProject = vibe.project({ loopFile }, { trees = { loopFile } }):value()
 local loopCheck = dofile("spells/lib/lint_checks/no_raw_loops.lua")
 local loopFindings = loopCheck.run({ project = loopProject, targets = { loopFile } })
-assert(#loopFindings == 4 and loopFindings[1].line == 7, "indexed, trim, and one-based loops are reported")
+assert(#loopFindings == 6 and loopFindings[1].line == 7, "checks return findings before NOLINT filtering")
+assert(runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint" }), "NOLINTNEXTLINE hides the finding")
+assert(runner.run({ checks = "optional-access", paths = "tests/fixtures/nolint" }), "direct warnings honor NOLINT")
+assert(not runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint_unmatched" }))
 
 local guardFile = "tests/fixtures/lint_runner/guard.hpp"
 local guardProject = vibe.project({ guardFile }):value()

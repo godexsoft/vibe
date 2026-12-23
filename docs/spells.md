@@ -410,9 +410,17 @@ guards. `no-raw-loops` reports counted collection loops and suffix-trimming
 `while` loops as candidates for ranges or algorithms. It also checks whitespace
 trimming at string ends, one based collection loops, and counted Tree sitter
 C API scans. It keeps stateful parser, worklist, tree traversal, mutable iterator,
-and coupled cursor loops. Use `// NOLINT(no-raw-loops)`
-on a loop or `// NOLINTNEXTLINE(no-raw-loops)` immediately above it for a
-case that must remain explicit.
+and coupled cursor loops.
+
+All `lint` checks accept `// NOLINT` on the finding's line and
+`// NOLINTNEXTLINE` immediately above it. Use `// NOLINTBEGIN` and
+`// NOLINTEND` around a region. Add a comma-separated list of Vibe check names
+in parentheses to limit a directive, for example
+`// NOLINTNEXTLINE(no-raw-loops, code-layout) reason for the exception`.
+Without a list, the directive covers every check. Text after a directive is
+allowed as an explanation. Region endpoints use the same check list.
+An unmatched `NOLINTBEGIN` or `NOLINTEND` is a lint finding; an unclosed
+region does not suppress the rest of the file.
 
 The remaining raw loops were reviewed by iteration purpose. Parser and text
 scans retain quote, nesting, escape, or cursor state (`analysis/detail/type_parser.cpp`,
