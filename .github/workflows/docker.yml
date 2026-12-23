@@ -107,7 +107,7 @@ jobs:
       - name: Push ${{ matrix.arch }} image by digest
         if: env.PUBLISH == 'true'
         run: |
-          crane() { nix shell --inputs-from path:. nixpkgs#crane --command crane "$@"; }
+          crane() { nix shell --inputs-from . nixpkgs#crane --command crane "$@"; }
           digest=$(crane digest --tarball image.tar)
           crane push image.tar "${IMAGE}@${digest}"
           mkdir -p digests
@@ -149,7 +149,7 @@ jobs:
 
       - name: Tag the multi-arch image
         run: |
-          crane() { nix shell --inputs-from path:. nixpkgs#crane --command crane "$@"; }
+          crane() { nix shell --inputs-from . nixpkgs#crane --command crane "$@"; }
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             tag="${GITHUB_REF_NAME#v}"
           else

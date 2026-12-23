@@ -45,7 +45,7 @@ jobs:
           COMPILER: ${{ matrix.compiler }}
           SANITIZER: ${{ matrix.sanitizer }}
         run: |
-          nix develop "path:.#${SANITIZER}-${COMPILER}" --command \
+          nix develop ".#${SANITIZER}-${COMPILER}" --command \
             cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Debug \
               "-DENABLE_${SANITIZER^^}=On"
 
@@ -54,7 +54,7 @@ jobs:
           COMPILER: ${{ matrix.compiler }}
           SANITIZER: ${{ matrix.sanitizer }}
         run: |
-          nix develop "path:.#${SANITIZER}-${COMPILER}" --command \
+          nix develop ".#${SANITIZER}-${COMPILER}" --command \
             cmake --build build --config Debug --parallel
 
       - name: Test
@@ -62,5 +62,5 @@ jobs:
           COMPILER: ${{ matrix.compiler }}
           SANITIZER: ${{ matrix.sanitizer }}
         run: |
-          nix develop "path:.#${SANITIZER}-${COMPILER}" --command \
+          nix develop ".#${SANITIZER}-${COMPILER}" --command \
             ctest --test-dir build -C Debug --output-on-failure --timeout 300

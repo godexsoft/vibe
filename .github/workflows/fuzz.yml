@@ -54,7 +54,7 @@ jobs:
 
       - name: Configure CMake with libFuzzer
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake -B build-fuzz \
                   -GNinja \
                   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -62,7 +62,7 @@ jobs:
 
       - name: Build fuzz target
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake --build build-fuzz --target vibe_fuzz_${{ matrix.target }}
 
       # The grown corpus carries over between runs through the cache, not the repository.
@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$CORPUS" build-fuzz/artifacts
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             ./build-fuzz/vibe_fuzz_${{ matrix.target }} \
               "$CORPUS" fuzz/corpus/${{ matrix.target }} \
               -dict=fuzz/dict/${{ matrix.dict }} \
@@ -95,7 +95,7 @@ jobs:
           before=$(find "$CORPUS" -type f | wc -l)
           rm -rf build-fuzz/corpus-merged
           mkdir -p build-fuzz/corpus-merged
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             ./build-fuzz/vibe_fuzz_${{ matrix.target }} -merge=1 \
               build-fuzz/corpus-merged "$CORPUS" > build-fuzz/merge.log 2>&1 \
             || { tail -40 build-fuzz/merge.log; exit 1; }

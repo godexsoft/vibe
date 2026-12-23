@@ -37,7 +37,7 @@ jobs:
 
       - name: Configure CMake for Coverage (Clang)
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake -B build \
                   -GNinja \
                   -DCMAKE_BUILD_TYPE=Debug \
@@ -45,12 +45,12 @@ jobs:
 
       - name: Build with Coverage (Clang)
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake --build build --config Debug -j
 
       - name: Run Tests and Generate Coverage Report (llvm-cov)
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake --build build --target coverage
 
       - name: Upload Coverage Report to Codecov

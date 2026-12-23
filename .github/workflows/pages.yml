@@ -47,10 +47,10 @@ jobs:
         run: |
           chmod +x build/vibe
           mkdir -p output/site
-          nix develop path:.#clang --command ./build/vibe cast html-doc \
+          nix develop .#clang --command ./build/vibe cast html-doc \
             paths=src root=. root_namespace=::vibe readme=README.md \
             exclude_markdown=samples:fuzz/corpus output=output/site/vibe
-          nix develop path:.#clang --command ./build/vibe cast html-doc \
+          nix develop .#clang --command ./build/vibe cast html-doc \
             paths=samples/testproject root=samples/testproject root_namespace=::sample \
             readme=samples/testproject/README.md output=output/site/showroom
           cp docs/site-index.html output/site/index.html
@@ -61,7 +61,7 @@ jobs:
           python3 tools/check_html_site.py output/site/vibe
           python3 tools/check_html_site.py output/site/showroom
           repeat_site=$(mktemp -d)
-          nix develop path:.#clang --command ./build/vibe cast html-doc \
+          nix develop .#clang --command ./build/vibe cast html-doc \
             paths=src root=. root_namespace=::vibe readme=README.md \
             exclude_markdown=samples:fuzz/corpus output="$repeat_site"
           diff -qr output/site/vibe "$repeat_site"

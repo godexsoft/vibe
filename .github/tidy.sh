@@ -4,7 +4,7 @@
 # With --fix, the same pass also applies the fixes and formats them; review the diff before keeping it,
 # since a fix is computed per translation unit and may not suit every user of a shared header.
 # Configure first in the clang shell, with Debug so that asserts take part in the analysis:
-#   nix develop path:.#clang --command cmake -B build -DCMAKE_BUILD_TYPE=Debug
+#   nix develop .#clang --command cmake -B build -DCMAKE_BUILD_TYPE=Debug
 # Usage: .github/tidy.sh [--fix] [path-regex...]
 set -o pipefail
 

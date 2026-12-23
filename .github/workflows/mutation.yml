@@ -36,7 +36,7 @@ jobs:
 
       - name: Configure CMake with Mull
         run: |
-          nix develop path:.#mutation --command \
+          nix develop .#mutation --command \
             cmake -B build \
                   -GNinja \
                   -DCMAKE_BUILD_TYPE=Debug \
@@ -44,12 +44,12 @@ jobs:
 
       - name: Build with Mutants
         run: |
-          nix develop path:.#mutation --command \
+          nix develop .#mutation --command \
             cmake --build build --config Debug -j
 
       - name: Run Mutants (Mull)
         run: |
-          nix develop path:.#mutation --command \
+          nix develop .#mutation --command \
             cmake --build build --target mutation
 
       - name: Summarize Mutation Score
