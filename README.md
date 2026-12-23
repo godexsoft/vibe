@@ -133,8 +133,8 @@ pre-commit hook, see the [setup guide](docs/spells.md#pre-commit-hooks).
 ## Development
 
 Vibe builds with CMake inside a [Nix](https://nixos.org/) shell that provides the compilers and every
-dependency. Run `nix develop path:.`, or `direnv allow` once with [direnv](https://direnv.net/). The `path:.#clang`,
-`path:.#gcc`, `path:.#asan`, `path:.#ubsan`, and `path:.#tsan` shells select a toolchain or sanitizer.
+dependency. Run `nix develop .`, or `direnv allow` once with [direnv](https://direnv.net/). The `.#clang`,
+`.#gcc`, `.#asan`, `.#ubsan`, and `.#tsan` shells select a toolchain or sanitizer.
 
 ```sh
 cmake -B build -GNinja

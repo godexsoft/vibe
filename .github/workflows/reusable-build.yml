@@ -33,12 +33,12 @@ jobs:
           name: vibedox
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - name: Configure
-        run: nix develop path:.#${{ inputs.compiler }} --command cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
+        run: nix develop .#${{ inputs.compiler }} --command cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: nix develop path:.#${{ inputs.compiler }} --command cmake --build build --config Release --parallel
+        run: nix develop .#${{ inputs.compiler }} --command cmake --build build --config Release --parallel
       - name: Test
         if: inputs.run_tests
-        run: nix develop path:.#${{ inputs.compiler }} --command ctest --test-dir build -C Release --output-on-failure
+        run: nix develop .#${{ inputs.compiler }} --command ctest --test-dir build -C Release --output-on-failure
       - uses: actions/upload-artifact@v7
         with:
           name: vibe-executables-${{ inputs.os }}-${{ inputs.compiler }}-${{ github.sha }}

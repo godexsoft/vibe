@@ -65,7 +65,7 @@ jobs:
 
       - name: Configure CMake (Nix devshell)
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
 
       # One pass reports the findings and applies their fixes, so both come from the same analysis.
@@ -74,7 +74,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p clang-tidy-output
-          nix develop path:.#clang --command bash .github/tidy.sh --fix 2>&1 | tee "${OUTPUT_FILE}"
+          nix develop .#clang --command bash .github/tidy.sh --fix 2>&1 | tee "${OUTPUT_FILE}"
 
       - name: Print errors
         if: steps.run_clang_tidy.outcome != 'success'

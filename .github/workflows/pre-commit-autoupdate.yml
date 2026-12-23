@@ -38,12 +38,12 @@ jobs:
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
       - run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             pre-commit autoupdate
       - env:
           SKIP: vibe-lint,vibe-architecture
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             pre-commit run --all-files
 
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4

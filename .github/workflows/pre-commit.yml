@@ -38,11 +38,11 @@ jobs:
           VIBE_USE_LOCAL: "1"
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             cmake --build build --target vibe --parallel
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             pre-commit run --all-files
-          nix develop path:.#clang --command \
+          nix develop .#clang --command \
             pre-commit run vibe-check-examples --all-files --hook-stage manual
