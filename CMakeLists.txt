@@ -10,7 +10,8 @@ if(Git_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
 endif()
 if(NOT DEFINED VIBE_BUILD_VERSION)
   if(Git_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
-    if(VIBE_GIT_TAG MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)$")
+    if(VIBE_GIT_TAG MATCHES
+       "^v([0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?)$")
       set(VIBE_BUILD_VERSION "${CMAKE_MATCH_1}")
     else()
       execute_process(
@@ -35,7 +36,7 @@ if(NOT DEFINED VIBE_BUILD_VERSION)
     set(VIBE_BUILD_VERSION "dev-unknown")
   endif()
 endif()
-if(VIBE_BUILD_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+if(VIBE_BUILD_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?$"
    AND Git_FOUND
    AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git"
    AND NOT VIBE_GIT_TAG STREQUAL "v${VIBE_BUILD_VERSION}")
@@ -44,7 +45,8 @@ if(VIBE_BUILD_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$"
       "Release version ${VIBE_BUILD_VERSION} requires a clean matching Git tag")
 endif()
 set(VIBE_PROJECT_VERSION "0.0.0")
-if(VIBE_BUILD_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)$")
+if(VIBE_BUILD_VERSION MATCHES
+   "^([0-9]+\\.[0-9]+\\.[0-9]+)(-b[0-9]+|-rc[0-9]+)?$")
   set(VIBE_PROJECT_VERSION "${CMAKE_MATCH_1}")
 endif()
 project(
