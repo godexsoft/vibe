@@ -255,6 +255,10 @@ target_link_libraries(vibe_tests PRIVATE vibe_options vibe_lib GTest::gtest
 
 enable_testing()
 add_test(NAME vibe_tests COMMAND vibe_tests)
+add_test(NAME spells_listing COMMAND $<TARGET_FILE:vibe> spells)
+set_tests_properties(
+  spells_listing PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                            PASS_REGULAR_EXPRESSION "lint +spells/lint\\.lua")
 add_test(NAME context_projection_cases
          COMMAND $<TARGET_FILE:vibe> cast --spell
                  tests/context_projection_cases.lua)

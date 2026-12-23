@@ -16,9 +16,6 @@ namespace ts::detail {
  * @brief Released cursors kept per thread so short-lived views reuse their stack allocations.
  */
 class CursorPool {
-    static constexpr auto kCapacity = 32uz;
-    std::vector<TSTreeCursor> cursors_;
-
 public:
     CursorPool() = default;
     CursorPool(CursorPool const&) = delete;
@@ -73,24 +70,16 @@ public:
             ts_tree_cursor_delete(&cursor);
         }
     }
+
+private:
+    static constexpr auto kCapacity = 32uz;
+    std::vector<TSTreeCursor> cursors_;
 };
 
 /**
  * @brief An owning, copyable tree cursor rooted at the node it was created from.
  */
 class TreeCursor {
-    TSTreeCursor cursor_;
-    bool owned_ = true;
-
-    void
-    release()
-    {
-        if (owned_)
-            CursorPool::local().release(cursor_);
-
-        owned_ = false;
-    }
-
 public:
     explicit TreeCursor(Node const& node)
         : cursor_(CursorPool::local().acquire(node))
@@ -186,6 +175,20 @@ public:
     {
         return ts_tree_cursor_goto_next_sibling(&cursor_);
     }
+
+private:
+    void
+    release()
+    {
+        if (owned_)
+            CursorPool::local().release(cursor_);
+
+        owned_ = false;
+    }
+
+private:
+    TSTreeCursor cursor_;
+    bool owned_ = true;
 };
 
 }  // namespace ts::detail

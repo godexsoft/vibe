@@ -36,12 +36,6 @@ enum class ScriptOutcome {
  * @ingroup vibe_lua
  */
 class LuaScriptRunner {
-    ScriptPath scriptPath_;
-    std::filesystem::path root_;
-    std::vector<std::pair<std::string, std::string>> arguments_;
-    sol::state lua_;
-    bool luaLibsOpened_ = false;
-
 public:
     /**
      * @brief Creates a runner for a script.
@@ -63,6 +57,13 @@ public:
      */
     [[nodiscard]] std::expected<ScriptOutcome, std::string>
     execute();
+
+private:
+    ScriptPath scriptPath_;
+    std::filesystem::path root_;
+    std::vector<std::pair<std::string, std::string>> arguments_;
+    sol::state lua_;
+    bool luaLibsOpened_ = false;
 };
 
 }  // namespace vibe::lua

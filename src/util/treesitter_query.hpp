@@ -158,13 +158,6 @@ errorKind(TSQueryError error)
  * @ingroup vibe_treesitter
  */
 class Query {
-    std::unique_ptr<TSQuery, decltype(&ts_query_delete)> query_;
-
-    explicit Query(TSQuery* query)
-        : query_(query, ts_query_delete)
-    {
-    }
-
 public:
     Query(Query&&) noexcept = default;
     Query&
@@ -244,6 +237,15 @@ public:
 
         return std::nullopt;
     }
+
+private:
+    explicit Query(TSQuery* query)
+        : query_(query, ts_query_delete)
+    {
+    }
+
+private:
+    std::unique_ptr<TSQuery, decltype(&ts_query_delete)> query_;
 };
 
 /**
@@ -311,9 +313,6 @@ struct QueryCapture {
  * @brief One match of a query, with the nodes it captured.
  */
 class QueryMatch {
-    std::vector<QueryCapture> captures_;
-    uint32_t patternIndex_{};
-
 public:
     /**
      * @brief Creates a match with no captures.
@@ -372,6 +371,10 @@ public:
 
         return std::nullopt;
     }
+
+private:
+    std::vector<QueryCapture> captures_;
+    uint32_t patternIndex_{};
 };
 
 /**
@@ -394,8 +397,6 @@ struct QueryOptions {
  * @ingroup vibe_treesitter
  */
 class QueryCursor {
-    std::unique_ptr<TSQueryCursor, decltype(&ts_query_cursor_delete)> cursor_;
-
 public:
     /**
      * @brief Creates a cursor that is not yet executing a query.
@@ -442,6 +443,9 @@ public:
 
         return std::nullopt;
     }
+
+private:
+    std::unique_ptr<TSQueryCursor, decltype(&ts_query_cursor_delete)> cursor_;
 };
 
 }  // namespace ts

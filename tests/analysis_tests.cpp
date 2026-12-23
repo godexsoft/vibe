@@ -16,6 +16,7 @@
 #include "lua/detail/conversions.hpp"
 #include "lua/detail/native_context_lua.hpp"
 #include "lua/detail/plain_value.hpp"
+#include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
 #include "render/serialization.hpp"
 #include "util/treesitter.hpp"
@@ -508,13 +509,7 @@ TEST(DiscoveryTest, FollowsIncludesAndFallsBackForMissingQuotedInclude)
 TEST(DiscoveryTest, ReadsIncludeFlagsFromCompileDatabase)
 {
     auto const root = std::filesystem::temp_directory_path() / "vibe_discovery_compile_flags_test";
-    struct Cleanup {
-        std::filesystem::path root;
-        ~Cleanup()
-        {
-            std::filesystem::remove_all(root);
-        }
-    } const cleanup{root};
+    OnScopeExit const cleanup{[root] { std::filesystem::remove_all(root); }};
     std::filesystem::remove_all(root);
     for (auto const& directory : {"src", "one", "two", "three"})
         std::filesystem::create_directories(root / directory);
@@ -547,13 +542,7 @@ TEST(DiscoveryTest, ReadsIncludeFlagsFromCompileDatabase)
 TEST(CompilationDatabaseTest, ParsesCommandQuotesAndPreservesOriginalBranchLines)
 {
     auto const root = std::filesystem::temp_directory_path() / "vibe_compile_branches_test";
-    struct Cleanup {
-        std::filesystem::path root;
-        ~Cleanup()
-        {
-            std::filesystem::remove_all(root);
-        }
-    } const cleanup{root};
+    OnScopeExit const cleanup{[root] { std::filesystem::remove_all(root); }};
     std::filesystem::remove_all(root);
     std::filesystem::create_directories(root);
     {
@@ -585,6 +574,54 @@ TEST(CompilationDatabaseTest, ParsesCommandQuotesAndPreservesOriginalBranchLines
     auto const alternateStates = analysis::branchStates(root / "sample.cpp", alternate);
     EXPECT_EQ(alternateStates[1], analysis::BranchState::Inactive);
     EXPECT_EQ(alternateStates[3], analysis::BranchState::Active);
+}
+
+TEST(BranchStatesTest, AppliesSplitCompilerFlagsAndElifBranches)
+{
+    using State = analysis::BranchState;
+    auto const file = std::filesystem::temp_directory_path() / "vibe_branch_flags_test.cpp";
+    OnScopeExit const cleanup{[file] { std::filesystem::remove(file); }};
+    {
+        std::ofstream stream(file);
+        stream << "#if FEATURE /* disabled */\nint first;\n"
+                  "#elif OTHER // enabled\nint second;\n"
+                  "#else\nint third;\n#endif\n"
+                  "#ifdef REMOVED\nint fourth;\n#endif\n"
+                  "#ifndef REMOVED\nint fifth;\n#endif\n";
+    }
+
+    analysis::CompileCommand const command{
+        .file = file,
+        .directory = file.parent_path(),
+        .arguments = {"clang++", "-D", "FEATURE=0", "-DOTHER", "-U", "REMOVED"},
+    };
+    auto const states = analysis::branchStates(file, command);
+    ASSERT_EQ(states.size(), 13);
+    EXPECT_EQ(states[1], State::Inactive);
+    EXPECT_EQ(states[3], State::Active);
+    EXPECT_EQ(states[5], State::Inactive);
+    EXPECT_EQ(states[8], State::Inactive);
+    EXPECT_EQ(states[11], State::Active);
+}
+
+TEST(BranchStatesTest, TracksSourceDefinesAndForgetsUnknownBranchChanges)
+{
+    using State = analysis::BranchState;
+    auto const file = std::filesystem::temp_directory_path() / "vibe_branch_defines_test.cpp";
+    OnScopeExit const cleanup{[file] { std::filesystem::remove(file); }};
+    {
+        std::ofstream stream(file);
+        stream << "#define FLAG 1\n#ifdef FLAG\nint defined;\n#endif\n"
+                  "#undef FLAG\n#ifndef FLAG\nint undefined;\n#endif\n"
+                  "#define MAYBE 1\n#if UNKNOWN\n#undef MAYBE\n#endif\n"
+                  "#ifdef MAYBE\nint uncertain;\n#endif\n";
+    }
+
+    auto const states = analysis::branchStates(file, {});
+    ASSERT_EQ(states.size(), 15);
+    EXPECT_EQ(states[2], State::Active);
+    EXPECT_EQ(states[6], State::Active);
+    EXPECT_EQ(states[13], State::Unknown);
 }
 
 TEST(BranchExpressionTest, EvaluatesKnownAndUnknownConditions)
