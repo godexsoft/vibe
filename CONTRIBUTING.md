@@ -26,3 +26,14 @@ When changing the doc comment extractor or the scanners, run the fuzz targets fo
 Explain the behavior changed, why it matters, and how you checked it. Include any user-facing documentation changes. Keep project-specific conventions in `.spells/`; bundled spells should work on a C++ project without editing their source.
 
 Lua local variables and functions use camelBack names. Keep existing spell arguments and serialized field names stable unless the change explicitly updates their interface.
+
+## Releases
+
+Push a `vX.Y.Z` tag to build and publish the multi-architecture Docker image as
+`godexsoft/vibe:X.Y.Z` and `latest`, create a GitHub Release with notes from
+conventional commits, and deploy the documentation site. Pushes to `main`
+update the `dev` Docker image.
+
+Beta (`vX.Y.Z-bN`) and release candidate (`vX.Y.Z-rcN`) tags create draft
+GitHub Releases with release notes. They do not publish Docker images or update
+the documentation site.

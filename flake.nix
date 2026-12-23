@@ -302,10 +302,10 @@
           else null;
         packageVersion =
           if releaseVersion != "" then
-            if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" releaseVersion != null then
+            if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?" releaseVersion != null then
               releaseVersion
             else
-              throw "VIBE_RELEASE_VERSION must be X.Y.Z"
+              throw "VIBE_RELEASE_VERSION must be X.Y.Z, X.Y.Z-bN, or X.Y.Z-rcN"
           else if sourceRevision != null then
             "dev-${sourceRevision}"
           else
