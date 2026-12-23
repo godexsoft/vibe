@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      stable: ${{ steps.version.outputs.stable }}
+    steps:
+      - name: Require a release version
+        id: version
+        run: |
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(b|rc)[0-9]+)?$ ]]; then
+            echo "::error::Release tags must look like vX.Y.Z, vX.Y.Z-bN, or vX.Y.Z-rcN."
+            exit 1
+          fi
+          if [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'stable=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'stable=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  docker:
+    name: Build and publish Docker image
+    needs: validate
+    if: needs.validate.outputs.stable == 'true'
+    uses: ./.github/workflows/docker.yml
+    with:
+      publish: true
+    secrets: inherit
+
+  github-release:
+    name: Create GitHub Release
+    needs: [validate, docker]
+    if: ${{ always() && needs.validate.result == 'success' && (needs.docker.result == 'success' || needs.docker.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@v31.2.0
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+            experimental-features = nix-command flakes
+
+      - name: Generate release notes
+        env:
+          STABLE: ${{ needs.validate.outputs.stable }}
+        run: |
+          if [[ "${STABLE}" == true ]]; then
+            # Include commits from beta and RC cycles in the final release notes.
+            stable_tags='^v[0-9]+\.[0-9]+\.[0-9]+$'
+            if git describe --tags --abbrev=0 --match 'v[0-9]*' \
+              --exclude '*-b*' --exclude '*-rc*' HEAD^ > /dev/null 2>&1; then
+              nix shell --inputs-from . nixpkgs#git-cliff --command \
+                git-cliff --config cliff.toml --current --tag-pattern "${stable_tags}" \
+                  --output "${RUNNER_TEMP}/release-notes.md"
+            else
+              nix shell --inputs-from . nixpkgs#git-cliff --command \
+                git-cliff --config cliff.toml --tag-pattern "${stable_tags}" \
+                  --output "${RUNNER_TEMP}/release-notes.md"
+            fi
+            printf '\n## Docker image\n\n%s\n' \
+              "\`docker pull godexsoft/vibe:${GITHUB_REF_NAME#v}\`" >> "${RUNNER_TEMP}/release-notes.md"
+          else
+            nix shell --inputs-from . nixpkgs#git-cliff --command \
+              git-cliff --config cliff.toml --current --output "${RUNNER_TEMP}/release-notes.md"
+          fi
+          test -s "${RUNNER_TEMP}/release-notes.md"
+          cat "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STABLE: ${{ needs.validate.outputs.stable }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} already exists."
+          else
+            options=()
+            if [[ "${STABLE}" != true ]]; then options+=(--draft); fi
+            gh release create "${GITHUB_REF_NAME}" \
+              --verify-tag \
+              "${options[@]}" \
+              --title "Vibe ${GITHUB_REF_NAME#v}" \
+              --notes-file "${RUNNER_TEMP}/release-notes.md"
+          fi
+
+  pages:
+    name: Publish release documentation
+    needs: [validate, github-release]
+    if: needs.validate.outputs.stable == 'true'
+    uses: ./.github/workflows/pages.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

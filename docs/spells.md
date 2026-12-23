@@ -49,6 +49,8 @@ database. Run `check-examples` in the CI build environment. CI publishes tested
 ARM and x86 images: every push to `main` updates `godexsoft/vibe:dev`, and a
 release tag `vX.Y.Z` publishes `godexsoft/vibe:X.Y.Z` and `latest`. Docker
 selects the matching architecture when you pull it.
+Beta (`vX.Y.Z-bN`) and release candidate (`vX.Y.Z-rcN`) tags create draft
+GitHub Releases; they do not publish Docker images or update the documentation site.
 
 ## Pre-commit hooks
 
