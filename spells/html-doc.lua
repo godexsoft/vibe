@@ -30,8 +30,10 @@ local function write(path, content)
         end
         -- Description links immediately after a fenced block belong on the block.
         if content:find("source-link source-icon", 1, true) then
-            content =
-                content:gsub('(</code>)(</pre>)(%s*)(<a class="source%-link source%-icon"[^>]*>[^<]*</a>)', "%1%4%2%3")
+            content = content:gsub(
+                "(</code>)(</pre>)(%s*)(<a class=\"source%-link source%-icon\"[^>]*>[^<]*</a>)",
+                "%1%4%2%3"
+            )
         end
     end
     if path:match("%.html$") and path:find("/", 1, true) and not path:match("^sources/") then
@@ -40,14 +42,14 @@ local function write(path, content)
 
         local function rewriteAttribute(attribute, url)
             if url:sub(1, 1) == "#" or url:sub(1, 1) == "/" or url:match("^[%a][%w+.-]*:") then
-                return attribute .. '="' .. url .. '"'
+                return attribute .. "=\"" .. url .. "\""
             end
             if path:match("^sources/") and url:sub(1, 3) == "../" then url = url:sub(4) end
-            return attribute .. '="' .. prefix .. url .. '"'
+            return attribute .. "=\"" .. prefix .. url .. "\""
         end
 
-        content = content:gsub('href="([^"]+)"', function(url) return rewriteAttribute("href", url) end)
-        content = content:gsub('src="([^"]+)"', function(url) return rewriteAttribute("src", url) end)
+        content = content:gsub("href=\"([^\"]+)\"", function(url) return rewriteAttribute("href", url) end)
+        content = content:gsub("src=\"([^\"]+)\"", function(url) return rewriteAttribute("src", url) end)
     end
     writtenPaths[path] = true
     pendingWrites[#pendingWrites + 1] = { path = output .. "/" .. path, content = content }
@@ -56,31 +58,31 @@ end
 -- Append the site scripts to a rendered page; pages with inline call graphs also get the graph scripts.
 local function addScripts(template, html, sourcePrefix)
     local prefix = template == "source" and (sourcePrefix or "../") or ""
-    local scripts = '<script src="'
+    local scripts = "<script src=\""
         .. prefix
-        .. 'search-index.js" defer></script>'
-        .. '<script src="'
+        .. "search-index.js\" defer></script>"
+        .. "<script src=\""
         .. prefix
-        .. 'kind-icons.js" defer></script>'
-        .. '<script src="'
+        .. "kind-icons.js\" defer></script>"
+        .. "<script src=\""
         .. prefix
-        .. 'site.js" defer></script>'
+        .. "site.js\" defer></script>"
     scripts = scripts
-        .. '<script src="'
+        .. "<script src=\""
         .. prefix
-        .. 'prism-cpp.min.js" defer></script>'
-        .. '<script src="'
+        .. "prism-cpp.min.js\" defer></script>"
+        .. "<script src=\""
         .. prefix
-        .. 'prism-extra-languages.min.js" defer></script>'
-        .. '<script src="'
+        .. "prism-extra-languages.min.js\" defer></script>"
+        .. "<script src=\""
         .. prefix
-        .. 'code-highlighting.js" defer></script>'
+        .. "code-highlighting.js\" defer></script>"
     if template ~= "source" and html:find("data-callgraph", 1, true) then
         scripts = scripts
-            .. '<script src="function-paths-data.js" defer></script>'
-            .. '<script src="cytoscape.min.js" defer></script>'
-            .. '<script src="callgraph-details.js" defer></script>'
-            .. '<script src="inline-callgraph.js" defer></script>'
+            .. "<script src=\"function-paths-data.js\" defer></script>"
+            .. "<script src=\"cytoscape.min.js\" defer></script>"
+            .. "<script src=\"callgraph-details.js\" defer></script>"
+            .. "<script src=\"inline-callgraph.js\" defer></script>"
     end
     return html:gsub("</html>", scripts .. "</html>")
 end
@@ -111,12 +113,12 @@ local function renderMarkdownAlerts(html)
                 if html:sub(after, after) == "\n" then after = after + 1 end
                 local emptyFirstParagraph = html:sub(after, after + 3) == "</p>"
                 if emptyFirstParagraph then after = after + 4 end
-                result[#result + 1] = '<aside class="markdown-alert markdown-alert-'
+                result[#result + 1] = "<aside class=\"markdown-alert markdown-alert-"
                     .. kind:lower()
-                    .. '" role="note" aria-label="'
+                    .. "\" role=\"note\" aria-label=\""
                     .. title
-                    .. '">'
-                    .. '<p class="markdown-alert-title">'
+                    .. "\">"
+                    .. "<p class=\"markdown-alert-title\">"
                     .. title
                     .. "</p>"
                     .. (emptyFirstParagraph and "" or "<p>")
@@ -1299,7 +1301,7 @@ end
 local function sourceData(file, contents, url)
     local lines, includes = {}, {}
     for line in (contents .. "\n"):gmatch("(.-)\n") do
-        local quote, target = line:match('^%s*#%s*include%s*([<"])([^>"]+)[>"]')
+        local quote, target = line:match("^%s*#%s*include%s*([<\"])([^>\"]+)[>\"]")
         if target then includes[#includes + 1] = { quote = quote, target = target } end
         lines[#lines + 1] = { number = #lines + 1, text = line:gsub("\r$", "") }
     end
@@ -1328,33 +1330,35 @@ local function writeSource(file, url, contents) write(url, render("source", sour
 -- and point source links at documentation. When origin (the Markdown file) is given, relative links to
 -- project files become source pages, created on demand until routes are frozen.
 local function rewriteLinks(html, origin)
-    if html:find('href="sources/', 1, true) then html = html:gsub('(href="sources/[^"#]+%.html#L%d+)%-L%d+', "%1") end
-    if html:find('href="#page-', 1, true) then
-        html = html:gsub('href="#page%-([^"]+)"', function(fragment)
+    if html:find("href=\"sources/", 1, true) then
+        html = html:gsub("(href=\"sources/[^\"#]+%.html#L%d+)%-L%d+", "%1")
+    end
+    if html:find("href=\"#page-", 1, true) then
+        html = html:gsub("href=\"#page%-([^\"]+)\"", function(fragment)
             local url = pageUrls[fragment]
-            if url then return 'href="' .. url .. '"' end
+            if url then return "href=\"" .. url .. "\"" end
             for id, target in sortedPairs(pageUrls) do
                 if fragment:sub(1, #id + 9) == id .. "-heading-" then
-                    return 'href="' .. target .. "#page-" .. fragment .. '"'
+                    return "href=\"" .. target .. "#page-" .. fragment .. "\""
                 end
             end
-            return 'href="#page-' .. fragment .. '"'
+            return "href=\"#page-" .. fragment .. "\""
         end)
     end
-    if html:find('href="#', 1, true) then
+    if html:find("href=\"#", 1, true) then
         html = html:gsub(
-            'href="#([^"]+)"',
-            function(fragment) return 'href="' .. (links:fragment_url(fragment) or ("#" .. fragment)) .. '"' end
+            "href=\"#([^\"]+)\"",
+            function(fragment) return "href=\"" .. (links:fragment_url(fragment) or ("#" .. fragment)) .. "\"" end
         )
     end
-    if html:find('<a class="source-link"', 1, true) then
-        html = html:gsub('<a class="source%-link" href="([^"]+)">([^<]*)</a>', function(href, label)
+    if html:find("<a class=\"source-link\"", 1, true) then
+        html = html:gsub("<a class=\"source%-link\" href=\"([^\"]+)\">([^<]*)</a>", function(href, label)
             local target = links:location_url(href)
-            return '<a class="source-link" href="' .. (target or href) .. '">' .. label .. "</a>"
+            return "<a class=\"source-link\" href=\"" .. (target or href) .. "\">" .. label .. "</a>"
         end)
     end
     if origin then
-        html = html:gsub('href="([^"]+)"', function(href)
+        html = html:gsub("href=\"([^\"]+)\"", function(href)
             if
                 href == "site.css"
                 or href == "entity.css"
@@ -1362,13 +1366,13 @@ local function rewriteLinks(html, origin)
                 or href:sub(1, 1) == "/"
                 or href:match("^[%a][%w+.-]*:")
             then
-                return 'href="' .. href .. '"'
+                return "href=\"" .. href .. "\""
             end
             local path, suffix = href:match("^([^?#]+)(.*)$")
-            if not path then return 'href="' .. href .. '"' end
-            if claimedRoutes[path] then return 'href="' .. href .. '"' end
+            if not path then return "href=\"" .. href .. "\"" end
+            if claimedRoutes[path] then return "href=\"" .. href .. "\"" end
             local target = normalizePath((origin:match("^(.*)/[^/]+$") or ".") .. "/" .. path)
-            if target:sub(1, #rootAbsolute + 1) ~= rootAbsolute .. "/" then return 'href="' .. href .. '"' end
+            if target:sub(1, #rootAbsolute + 1) ~= rootAbsolute .. "/" then return "href=\"" .. href .. "\"" end
             local url = sourcePages[target]
             if not url then
                 local contents = vibe.readFile(target)
@@ -1381,7 +1385,7 @@ local function rewriteLinks(html, origin)
                         url = sourcePages[target]
                     end
                 end
-                if contents:has_error() then return 'href="' .. href .. '"' end
+                if contents:has_error() then return "href=\"" .. href .. "\"" end
                 if not url then
                     assert(
                         not sourceRoutesFrozen,
@@ -1393,7 +1397,7 @@ local function rewriteLinks(html, origin)
                 end
             end
             suffix = suffix:gsub("^#L(%d+)%-L%d+$", "#L%1")
-            return 'href="' .. url .. suffix .. '"'
+            return "href=\"" .. url .. suffix .. "\""
         end)
     end
     return html
@@ -1574,7 +1578,7 @@ end
 
 for path, overview in sortedPairs(fileOverviews) do
     for _, include in ipairs(sourceIncludes[path] or empty) do
-        local resolved = resolveInclude(path, include.target, include.quote == '"')
+        local resolved = resolveInclude(path, include.target, include.quote == "\"")
         overview.includes[#overview.includes + 1] = {
             name = include.target,
             url = resolved and fileUrls[resolved] or "",
@@ -2211,15 +2215,15 @@ end
 
 -- Quote a value as a JavaScript string literal, safe inside a <script> file.
 local function jsString(value)
-    return '"'
+    return "\""
         .. value
             :gsub("\\", "\\\\")
-            :gsub('"', '\\"')
+            :gsub("\"", "\\\"")
             :gsub("\r", "\\r")
             :gsub("\n", "\\n")
             :gsub("\226\128\168", "\\u2028")
             :gsub("\226\128\169", "\\u2029")
-        .. '"'
+        .. "\""
 end
 
 -- The search index and graph data are written as JavaScript files the site scripts load.

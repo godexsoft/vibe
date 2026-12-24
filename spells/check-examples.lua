@@ -133,9 +133,9 @@ end
 -- Build a translation unit that includes the documented file and runs the example inside main(). #line points
 -- compiler errors back at the doc comment. Examples with their own main() are used as written.
 local function generatedSource(source, line, code)
-    local name = absolute(source):gsub("\\", "\\\\"):gsub('"', '\\"')
-    local prefix = '#define main vibe_original_main\n#include "' .. name .. '"\n#undef main\n'
-    local location = "#line " .. line .. ' "' .. name .. '"\n'
+    local name = absolute(source):gsub("\\", "\\\\"):gsub("\"", "\\\"")
+    local prefix = "#define main vibe_original_main\n#include \"" .. name .. "\"\n#undef main\n"
+    local location = "#line " .. line .. " \"" .. name .. "\"\n"
     if code:match("%f[%a]main%s*%b()%s*%{") then return prefix .. location .. code end
     local includes, body = {}, {}
     for row in (code .. "\n"):gmatch("(.-)\n") do

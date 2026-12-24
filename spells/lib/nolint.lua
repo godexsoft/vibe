@@ -41,7 +41,7 @@ local function lineComment(line, state)
         local two = line:sub(i, i + 1)
         local char = line:sub(i, i)
         if state.raw then
-            local close = line:find(")" .. state.raw .. '"', i, true)
+            local close = line:find(")" .. state.raw .. "\"", i, true)
             if close then
                 i = close + #state.raw + 2
                 state.raw = nil
@@ -69,11 +69,11 @@ local function lineComment(line, state)
             i = i + 2
         elseif two == "//" then
             return line:sub(i + 2)
-        elseif line:sub(i):match('^R"([^%s%(%)\\]*)%(') then
-            local delimiter = line:sub(i):match('^R"([^%s%(%)\\]*)%(')
+        elseif line:sub(i):match("^R\"([^%s%(%)\\]*)%(") then
+            local delimiter = line:sub(i):match("^R\"([^%s%(%)\\]*)%(")
             state.raw = delimiter
             i = i + #delimiter + 3
-        elseif char == '"' or char == "'" then
+        elseif char == "\"" or char == "'" then
             state.quote = char
             i = i + 1
         else

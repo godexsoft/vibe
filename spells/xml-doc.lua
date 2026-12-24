@@ -117,7 +117,7 @@ local function xml(value)
             :gsub("&", "&amp;")
             :gsub("<", "&lt;")
             :gsub(">", "&gt;")
-            :gsub('"', "&quot;")
+            :gsub("\"", "&quot;")
             :gsub("'", "&apos;")
     )
 end
@@ -146,7 +146,7 @@ local function doxSpell(text)
 
     while i <= n do
         local c = text:sub(i, i)
-        if c == '"' or c == "'" then
+        if c == "\"" or c == "'" then
             local j = i + 1
             while j <= n and text:sub(j, j) ~= c do
                 if text:sub(j, j) == "\\" then j = j + 1 end
@@ -250,13 +250,13 @@ end
 local function location(item)
     local range = item.locations and item.locations[1] or item.location
     if not range or not range.file then return "" end
-    return '<location file="'
+    return "<location file=\""
         .. xml(relative(range.file))
-        .. '" line="'
+        .. "\" line=\""
         .. xml(range.start and range.start.line or 1)
-        .. '" column="'
+        .. "\" column=\""
         .. xml(range.start and range.start.column or 1)
-        .. '"/>'
+        .. "\"/>"
 end
 
 -- Descriptions ------------------------------------------------------------------------------
@@ -282,7 +282,7 @@ end
 local function program(lines)
     local result = { "<programlisting>" }
     for _, line in ipairs(lines) do
-        result[#result + 1] = '<codeline><highlight class="normal">' .. xml(line) .. "</highlight></codeline>"
+        result[#result + 1] = "<codeline><highlight class=\"normal\">" .. xml(line) .. "</highlight></codeline>"
     end
     result[#result + 1] = "</programlisting>"
     return table.concat(result)
@@ -349,7 +349,7 @@ local function parameterList(kind, values, scope)
         if x and y and x ~= y then return x < y end
         return a.index < b.index
     end)
-    local result = { '<parameterlist kind="' .. kind .. '">' }
+    local result = { "<parameterlist kind=\"" .. kind .. "\">" }
     for _, sorted in ipairs(ordered) do
         local entry = sorted.entry
         result[#result + 1] = "<parameteritem><parameternamelist><parametername>"
@@ -422,12 +422,12 @@ local function descriptions(doc, scope)
             xrefCounts[entry.kind] = (xrefCounts[entry.kind] or 0) + 1
             add(
                 byte,
-                '<para><xrefsect id="'
+                "<para><xrefsect id=\""
                     .. entry.kind
                     .. "_1_"
                     .. entry.kind
                     .. string.format("%06d", xrefCounts[entry.kind])
-                    .. '"><xreftitle>'
+                    .. "\"><xreftitle>"
                     .. title
                     .. "</xreftitle><xrefdescription>"
                     .. para(entry.description, scope)
@@ -437,7 +437,7 @@ local function descriptions(doc, scope)
             add(
                 byte,
                 paraWrap(
-                    '<parameterlist kind="exception"><parameteritem><parameternamelist><parametername>'
+                    "<parameterlist kind=\"exception\"><parameteritem><parameternamelist><parametername>"
                         .. xml(entry.name)
                         .. "</parametername></parameternamelist><parameterdescription>"
                         .. para(entry.description, scope)
@@ -447,7 +447,7 @@ local function descriptions(doc, scope)
         elseif kind then
             add(
                 byte,
-                '<para><simplesect kind="' .. kind .. '">' .. para(entry.description, scope) .. "</simplesect></para>"
+                "<para><simplesect kind=\"" .. kind .. "\">" .. para(entry.description, scope) .. "</simplesect></para>"
             )
         end
     end
@@ -714,9 +714,15 @@ local function link(text, scopes, tparams)
     for start, run, finish in text:gmatch("()([%a_:][%w_:]*)()") do
         out[#out + 1] = xml(text:sub(position, start - 1))
         local before = text:sub(start - 1, start - 1)
-        local target = before ~= "." and before ~= '"' and resolve(run, scopes, tparams)
+        local target = before ~= "." and before ~= "\"" and resolve(run, scopes, tparams)
         if target then
-            out[#out + 1] = '<ref refid="' .. target.id .. '" kindref="' .. target.kind .. '">' .. xml(run) .. "</ref>"
+            out[#out + 1] = "<ref refid=\""
+                .. target.id
+                .. "\" kindref=\""
+                .. target.kind
+                .. "\">"
+                .. xml(run)
+                .. "</ref>"
         else
             out[#out + 1] = xml(run)
         end
@@ -743,7 +749,7 @@ linkCode = function(code, scope)
         local before = code:sub(start - 1, start - 1)
         local target = before ~= "." and before ~= ">" and resolve(run, scope.scopes, scope.tparams, describable)
         out[#out + 1] = target
-                and ('<ref refid="' .. target.id .. '" kindref="' .. target.kind .. '">' .. xml(run) .. "</ref>")
+                and ("<ref refid=\"" .. target.id .. "\" kindref=\"" .. target.kind .. "\">" .. xml(run) .. "</ref>")
             or xml(run)
         position = finish
     end
@@ -853,25 +859,25 @@ local function memberXml(member)
     local tparams = templateNames(item, owner.item)
     local access = (item.access and item.access ~= "") and item.access or "public"
     local attributes = {
-        'kind="' .. kind .. '"',
-        'id="' .. member.id .. '"',
-        'prot="' .. xml(access) .. '"',
-        'static="' .. yes(item.isStatic) .. '"',
+        "kind=\"" .. kind .. "\"",
+        "id=\"" .. member.id .. "\"",
+        "prot=\"" .. xml(access) .. "\"",
+        "static=\"" .. yes(item.isStatic) .. "\"",
     }
-    if item.isConstexpr then attributes[#attributes + 1] = 'constexpr="yes"' end
+    if item.isConstexpr then attributes[#attributes + 1] = "constexpr=\"yes\"" end
     local callable = kind == "function" or kind == "friend"
     local noexcept, expression
     if callable then
         noexcept, expression = noexceptOf(item.exceptionSpecification)
-        attributes[#attributes + 1] = 'const="' .. yes(item.isConst) .. '"'
-        attributes[#attributes + 1] = 'explicit="'
+        attributes[#attributes + 1] = "const=\"" .. yes(item.isConst) .. "\""
+        attributes[#attributes + 1] = "explicit=\""
             .. yes(item.explicitSpecifier and item.explicitSpecifier ~= "")
-            .. '"'
-        if noexcept then attributes[#attributes + 1] = 'noexcept="yes"' end
-        if expression then attributes[#attributes + 1] = 'noexceptexpression="' .. xml(expression) .. '"' end
-        attributes[#attributes + 1] = 'virt="'
+            .. "\""
+        if noexcept then attributes[#attributes + 1] = "noexcept=\"yes\"" end
+        if expression then attributes[#attributes + 1] = "noexceptexpression=\"" .. xml(expression) .. "\"" end
+        attributes[#attributes + 1] = "virt=\""
             .. (item.isPureVirtual and "pure-virtual" or item.isVirtual and "virtual" or "non-virtual")
-            .. '"'
+            .. "\""
     end
     local out = { "<memberdef " .. table.concat(attributes, " ") .. ">" }
     out[#out + 1] = templateParams(item, scopes, tparams)
@@ -946,14 +952,14 @@ local function sectionOf(compound, member)
 end
 
 -- Write one XML file per compound and the index that lists them all.
-local xmlHeader = '<?xml version="1.0" encoding="UTF-8"?>\n'
-local index = { xmlHeader, '<doxygenindex version="1.12.0" xml:lang="en-US">' }
+local xmlHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+local index = { xmlHeader, "<doxygenindex version=\"1.12.0\" xml:lang=\"en-US\">" }
 for _, compound in ipairs(compounds) do
     local scopes = scopesOf(compound)
     local body = {
         xmlHeader,
-        '<doxygen version="1.12.0" xml:lang="en-US">',
-        '<compounddef id="' .. compound.id .. '" kind="' .. compound.kind .. '" language="C++" prot="public">',
+        "<doxygen version=\"1.12.0\" xml:lang=\"en-US\">",
+        "<compounddef id=\"" .. compound.id .. "\" kind=\"" .. compound.kind .. "\" language=\"C++\" prot=\"public\">",
         tag("compoundname", compound.name),
         templateParams(compound.item, scopes, templateNames(compound.item)),
     }
@@ -968,25 +974,25 @@ for _, compound in ipairs(compounds) do
     end
     table.sort(keys)
     for _, key in ipairs(keys) do
-        body[#body + 1] = '<sectiondef kind="' .. xml(key) .. '">' .. table.concat(sections[key]) .. "</sectiondef>"
+        body[#body + 1] = "<sectiondef kind=\"" .. xml(key) .. "\">" .. table.concat(sections[key]) .. "</sectiondef>"
     end
     body[#body + 1] = descriptions(
         compound.item.documentation,
         { scopes = scopes, tparams = templateNames(compound.item) }
     ) .. location(compound.item) .. "</compounddef></doxygen>"
     check(vibe.writeFile(output .. "/" .. compound.id .. ".xml", table.concat(body)))
-    index[#index + 1] = '<compound refid="'
+    index[#index + 1] = "<compound refid=\""
         .. compound.id
-        .. '" kind="'
+        .. "\" kind=\""
         .. compound.kind
-        .. '">'
+        .. "\">"
         .. tag("name", compound.name)
     for _, member in ipairs(compound.members) do
-        index[#index + 1] = '<member refid="'
+        index[#index + 1] = "<member refid=\""
             .. member.id
-            .. '" kind="'
+            .. "\" kind=\""
             .. member.kind
-            .. '">'
+            .. "\">"
             .. tag("name", member.short)
             .. "</member>"
     end
