@@ -65,8 +65,6 @@ Terminal(F) -> Terminal<F>;
 template <std::ranges::input_range V>
     requires std::ranges::view<V> && detail::isOptional<std::remove_cvref_t<std::ranges::range_reference_t<V>>>
 class CompactView : public std::ranges::view_interface<CompactView<V>> {
-    V base_;
-
 public:
     /**
      * @brief The unwrapped element type.
@@ -77,23 +75,6 @@ public:
      * @brief Iterates the engaged values of the underlying view.
      */
     class Iterator {
-        std::ranges::iterator_t<V> current_;
-        std::ranges::sentinel_t<V> end_;
-        std::optional<Value> value_;
-
-        void
-        satisfy()
-        {
-            for (; current_ != end_; ++current_) {
-                if (auto item = *current_; item.has_value()) {
-                    value_.emplace(std::move(*item));
-                    return;
-                }
-            }
-
-            value_.reset();
-        }
-
     public:
         /**
          * @brief Each element is read once.
@@ -174,6 +155,25 @@ public:
         {
             return not iterator.value_.has_value();
         }
+
+    private:
+        void
+        satisfy()
+        {
+            for (; current_ != end_; ++current_) {
+                if (auto item = *current_; item.has_value()) {
+                    value_.emplace(std::move(*item));
+                    return;
+                }
+            }
+
+            value_.reset();
+        }
+
+    private:
+        std::ranges::iterator_t<V> current_;
+        std::ranges::sentinel_t<V> end_;
+        std::optional<Value> value_;
     };
 
     /**
@@ -212,6 +212,9 @@ public:
     {
         return {};
     }
+
+private:
+    V base_;
 };
 
 /**

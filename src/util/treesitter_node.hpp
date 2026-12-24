@@ -29,8 +29,6 @@ inline constexpr auto kEmptyNodeText = "";
  * @ingroup vibe_treesitter
  */
 class Language {
-    TSLanguage const* language_;
-
 public:
     /**
      * @brief Wraps a grammar returned by a `tree_sitter_*()` function.
@@ -67,6 +65,9 @@ public:
 
     bool
     operator==(Language const& other) const = default;
+
+private:
+    TSLanguage const* language_;
 };
 
 /**
@@ -138,8 +139,6 @@ struct Point {
  * @ingroup vibe_treesitter
  */
 class Node {
-    TSNode node_;
-
 public:
     /**
      * @brief Creates a null node.
@@ -463,6 +462,8 @@ private:
 
         return Node(node);
     }
+
+    TSNode node_;
 };
 
 }  // namespace ts

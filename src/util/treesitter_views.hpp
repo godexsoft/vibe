@@ -49,8 +49,6 @@ namespace detail {
  */
 template <typename T>
 class Box {
-    std::optional<T> value_;
-
 public:
     Box() = default;
 
@@ -96,6 +94,9 @@ public:
         assert(value_.has_value());
         return *value_;
     }
+
+private:
+    std::optional<T> value_;
 };
 
 template <std::size_t N>
@@ -297,34 +298,6 @@ public:
      * @brief Iterates the children of a ChildrenView.
      */
     class Iterator {
-        std::optional<detail::TreeCursor> cursor_;
-        Filter filter_ = Filter::All;
-        TSFieldId field_ = 0;
-
-        [[nodiscard]] bool
-        isAccepted(detail::TreeCursor const& cursor) const
-        {
-            switch (filter_) {
-                case Filter::Named:
-                    return cursor.currentNode().isNamed();
-                case Filter::Field:
-                    return cursor.currentFieldId() == field_;
-                case Filter::All:
-                    break;
-            }
-
-            return true;
-        }
-
-        void
-        satisfy()
-        {
-            while (cursor_.has_value() && not isAccepted(*cursor_)) {
-                if (not cursor_->hasMovedToNextSibling())
-                    cursor_.reset();
-            }
-        }
-
     public:
         /**
          * @brief The iterator is multi-pass.
@@ -431,6 +404,36 @@ public:
         {
             return not iterator.cursor_.has_value();
         }
+
+    private:
+        [[nodiscard]] bool
+        isAccepted(detail::TreeCursor const& cursor) const
+        {
+            switch (filter_) {
+                case Filter::Named:
+                    return cursor.currentNode().isNamed();
+                case Filter::Field:
+                    return cursor.currentFieldId() == field_;
+                case Filter::All:
+                    break;
+            }
+
+            return true;
+        }
+
+        void
+        satisfy()
+        {
+            while (cursor_.has_value() && not isAccepted(*cursor_)) {
+                if (not cursor_->hasMovedToNextSibling())
+                    cursor_.reset();
+            }
+        }
+
+    private:
+        std::optional<detail::TreeCursor> cursor_;
+        Filter filter_ = Filter::All;
+        TSFieldId field_ = 0;
     };
 
     /**
@@ -531,17 +534,11 @@ template <typename Step>
     requires std::regular_invocable<Step const&, Node const&>
     && std::same_as<std::invoke_result_t<Step const&, Node const&>, std::optional<Node>>
 class IterateView : public std::ranges::view_interface<IterateView<Step>> {
-    std::optional<Node> first_;
-    detail::Box<Step> step_;
-
 public:
     /**
      * @brief Iterates the chain of a IterateView.
      */
     class Iterator {
-        std::optional<Node> current_;
-        Step const* step_ = nullptr;
-
     public:
         /**
          * @brief The iterator is multi-pass.
@@ -639,6 +636,10 @@ public:
         {
             return not iterator.current_.has_value();
         }
+
+    private:
+        std::optional<Node> current_;
+        Step const* step_ = nullptr;
     };
 
     /**
@@ -679,6 +680,10 @@ public:
     {
         return {};
     }
+
+private:
+    std::optional<Node> first_;
+    detail::Box<Step> step_;
 };
 
 /**
@@ -781,17 +786,11 @@ inline constexpr auto descendIntoAll = [](Node const&) { return false; };
 template <typename Prune>
     requires std::predicate<Prune const&, Node const&>
 class DescendantsView : public std::ranges::view_interface<DescendantsView<Prune>> {
-    Node root_;
-    detail::Box<Prune> prune_;
-
 public:
     /**
      * @brief Iterates the descendants of a DescendantsView.
      */
     class Iterator {
-        std::optional<detail::TreeCursor> cursor_;
-        Prune const* prune_ = nullptr;
-
     public:
         /**
          * @brief The iterator is multi-pass.
@@ -899,6 +898,10 @@ public:
         {
             return not iterator.cursor_.has_value();
         }
+
+    private:
+        std::optional<detail::TreeCursor> cursor_;
+        Prune const* prune_ = nullptr;
     };
 
     /**
@@ -946,6 +949,10 @@ public:
     {
         return {};
     }
+
+private:
+    Node root_;
+    detail::Box<Prune> prune_;
 };
 
 /**
@@ -981,18 +988,11 @@ descendants(Node const& root, Prune prune)
  * @brief The matches of a compiled query below a node. Each begin() runs a fresh cursor.
  */
 class MatchesView : public std::ranges::view_interface<MatchesView> {
-    Query const* query_ = nullptr;
-    Node node_;
-    QueryOptions options_;
-
 public:
     /**
      * @brief Iterates the matches of a MatchesView.
      */
     class Iterator {
-        std::optional<QueryCursor> cursor_;
-        std::optional<QueryMatch> current_;
-
     public:
         /**
          * @brief Matches can be read only once per execution.
@@ -1074,6 +1074,10 @@ public:
         {
             return not iterator.current_.has_value();
         }
+
+    private:
+        std::optional<QueryCursor> cursor_;
+        std::optional<QueryMatch> current_;
     };
 
     /**
@@ -1122,6 +1126,11 @@ public:
     {
         return {};
     }
+
+private:
+    Query const* query_ = nullptr;
+    Node node_;
+    QueryOptions options_;
 };
 
 }  // namespace views

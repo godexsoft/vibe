@@ -57,8 +57,6 @@ docCommentLanguage()
  * @ingroup vibe_treesitter
  */
 class Tree {
-    std::unique_ptr<TSTree, decltype(&ts_tree_delete)> tree_;
-
 public:
     /**
      * @brief Creates an empty handle that owns no tree.
@@ -114,6 +112,9 @@ public:
     {
         return Node(ts_tree_root_node(tree_.get()));
     }
+
+private:
+    std::unique_ptr<TSTree, decltype(&ts_tree_delete)> tree_;
 };
 
 /**
@@ -121,8 +122,6 @@ public:
  * @ingroup vibe_treesitter
  */
 class Parser {
-    std::unique_ptr<TSParser, decltype(&ts_parser_delete)> parser_;
-
 public:
     /**
      * @brief Creates a parser with no language set.
@@ -156,6 +155,9 @@ public:
             ts_parser_parse_string(parser_.get(), nullptr, source.data(), static_cast<uint32_t>(source.length()))
         );
     }
+
+private:
+    std::unique_ptr<TSParser, decltype(&ts_parser_delete)> parser_;
 };
 
 }  // namespace ts

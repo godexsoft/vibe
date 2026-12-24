@@ -6,8 +6,6 @@ namespace vibe::core::detail {
  * @brief Marks the current thread as running a task of `parallelForWorkers` for as long as it lives.
  */
 class PoolTask {
-    static inline thread_local bool active{};
-
 public:
     PoolTask()
     {
@@ -34,6 +32,9 @@ public:
     {
         return active;
     }
+
+private:
+    static inline thread_local bool active{};
 };
 
 }  // namespace vibe::core::detail

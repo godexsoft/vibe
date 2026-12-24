@@ -15,9 +15,6 @@ namespace vibe::lua {
  * @ingroup vibe_lua
  */
 class LuaResult {
-    std::expected<sol::object, std::string> data_;
-    bool isVoidSuccess_ = false;
-
 public:
     /**
      * @brief Constructs a successful LuaResult with a value.
@@ -106,6 +103,10 @@ public:
      */
     [[nodiscard]] bool
     isVoidSuccess() const noexcept;
+
+private:
+    std::expected<sol::object, std::string> data_;
+    bool isVoidSuccess_ = false;
 };
 
 /**

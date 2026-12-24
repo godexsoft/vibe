@@ -2,6 +2,7 @@
 #include "lua/lua_api.hpp"
 #include "lua/lua_script_runner.hpp"
 #include "lua/lua_types.hpp"
+#include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
@@ -38,8 +39,6 @@ using vibe::lua::LuaResult;
 namespace vibe::testing {
 
 class TempFsGuard {
-    fs::path root_;
-
 public:
     TempFsGuard(std::string baseName = "lua_api_test_tmp")
         : root_(fs::temp_directory_path() / baseName)
@@ -93,6 +92,9 @@ public:
 
         return fullPath;
     }
+
+private:
+    fs::path root_;
 };
 
 // Helper to safely call a method on the LuaResult userdata via Lua pcall
@@ -589,13 +591,7 @@ TEST_F(LuaApiTest, ParallelProjectWorkersPreserveResultsAndReportFailures)
 TEST_F(LuaApiTest, ParallelProjectScriptRunsUnderMutationTests)
 {
     auto const previous = std::filesystem::current_path();
-    struct RestoreDirectory {
-        std::filesystem::path path;
-        ~RestoreDirectory()
-        {
-            std::filesystem::current_path(path);
-        }
-    } const restore{previous};
+    OnScopeExit const restore{[previous] { std::filesystem::current_path(previous); }};
     auto const root = std::filesystem::path(__FILE__).parent_path().parent_path();
     std::filesystem::current_path(root);
     lua_.open_libraries(sol::lib::math);
@@ -612,13 +608,7 @@ TEST_F(LuaApiTest, ParallelProjectScriptRunsUnderMutationTests)
 TEST_F(LuaApiTest, ProjectApiScriptRunsUnderMutationTests)
 {
     auto const previous = std::filesystem::current_path();
-    struct RestoreDirectory {
-        std::filesystem::path path;
-        ~RestoreDirectory()
-        {
-            std::filesystem::current_path(path);
-        }
-    } const restore{previous};
+    OnScopeExit const restore{[previous] { std::filesystem::current_path(previous); }};
     std::filesystem::current_path(std::filesystem::path(__FILE__).parent_path().parent_path());
 
     try {
@@ -633,13 +623,7 @@ TEST_F(LuaApiTest, ProjectApiScriptRunsUnderMutationTests)
 TEST_F(LuaApiTest, ProjectAnalysisScriptsRunUnderMutationTests)
 {
     auto const previous = std::filesystem::current_path();
-    struct RestoreDirectory {
-        std::filesystem::path path;
-        ~RestoreDirectory()
-        {
-            std::filesystem::current_path(path);
-        }
-    } const restore{previous};
+    OnScopeExit const restore{[previous] { std::filesystem::current_path(previous); }};
     std::filesystem::current_path(std::filesystem::path(__FILE__).parent_path().parent_path());
 
     for (auto const* script : {
