@@ -53,6 +53,8 @@ public:
         return root_;
     }
 
+    // Fixture setup is useful even when the returned path is ignored.
+    // NOLINTNEXTLINE(modernize-use-nodiscard)
     std::filesystem::path
     createDir(std::filesystem::path const& relativePath) const
     {
@@ -62,6 +64,8 @@ public:
         return path;
     }
 
+    // Fixture setup is useful even when the returned path is ignored.
+    // NOLINTNEXTLINE(modernize-use-nodiscard)
     std::filesystem::path
     createFile(std::filesystem::path const& relativePath, std::string const& content = "") const
     {

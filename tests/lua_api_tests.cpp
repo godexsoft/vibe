@@ -30,7 +30,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <system_error>  // For std::error_code
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -2255,7 +2254,7 @@ void broken();
 
 TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 {
-    TempDirectory tempFs("documentation_resolver_tmp");
+    TempDirectory const tempFs("documentation_resolver_tmp");
     auto const api = tempFs.createFile(
         "api.hpp",
         "/** @file \"b.cpp\"\n"
@@ -2312,7 +2311,7 @@ TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 
 TEST(DocumentationResolverTest, RejectsAmbiguousFileSuffixes)
 {
-    TempDirectory tempFs("documentation_ambiguous_file_tmp");
+    TempDirectory const tempFs("documentation_ambiguous_file_tmp");
     std::vector<SourceFile> const files{
         SourceFile{tempFs.createFile("api.hpp", "/** @file \"b.cpp\"\n * Ambiguous. */\n")},
         SourceFile{tempFs.createFile("x/b.cpp", "int x;\n")},
