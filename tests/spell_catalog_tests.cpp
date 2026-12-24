@@ -1,4 +1,5 @@
 #include "app/spell_catalog.hpp"
+#include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,22 +17,16 @@ namespace fs = std::filesystem;
 
 class SpellCatalogTest : public ::testing::Test {
 protected:
-    fs::path root_ = fs::temp_directory_path() / "vibe_spell_catalog_test";
+    TempDirectory temp_{"vibe_spell_catalog_test"};
+    fs::path root_ = temp_.root();
     fs::path project_ = root_ / "project";
     fs::path home_ = root_ / "home";
 
     void
     SetUp() override
     {
-        fs::remove_all(root_);
         fs::create_directories(project_);
         fs::create_directories(home_);
-    }
-
-    void
-    TearDown() override
-    {
-        fs::remove_all(root_);
     }
 
     static fs::path

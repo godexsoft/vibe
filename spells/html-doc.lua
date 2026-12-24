@@ -9,6 +9,7 @@ local inputs = args.paths or defaultInputs
 local output = args.output or "output/html"
 -- Hide a namespace prefix when root_namespace is supplied. IDs and links stay full.
 local names = dofile(vibe.spellDir .. "/lib/names.lua")
+local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 local displayRootNamespace = names.root(args.root_namespace or "")
 
 -- Drop the display root namespace from every qualified name in name, such as in a signature.
@@ -144,28 +145,10 @@ local function render(template, data)
     return addScripts(template, renderMarkdownAlerts(html), data.rootPrefix)
 end
 
--- Drop "." and ".." segments; ".." that climbs above a relative path is kept.
-local function normalizePath(path)
-    local parts = {}
-    local absolute = path:sub(1, 1) == "/"
-    for part in path:gmatch("[^/]+") do
-        if part == ".." then
-            if #parts > 0 and parts[#parts] ~= ".." then
-                parts[#parts] = nil
-            elseif not absolute then
-                parts[#parts + 1] = ".."
-            end
-        elseif part ~= "." then
-            parts[#parts + 1] = part
-        end
-    end
-    return (absolute and "/" or "") .. table.concat(parts, "/")
-end
+local normalizePath = paths.normalize
 
 -- Normalized absolute path, resolving a relative path against the working directory.
-local function absolutePath(path)
-    return normalizePath(path:sub(1, 1) == "/" and path or ((os.getenv("PWD") or ".") .. "/" .. path))
-end
+local function absolutePath(path) return paths.absolute(path, os.getenv("PWD") or ".") end
 
 local runStarted = vibe.monotonicSeconds()
 local stageStarted, stageName = runStarted, nil
@@ -611,20 +594,10 @@ local routes, claimedRoutes =
 local function route(key, name, kind)
     if routes[key] then return routes[key] end
     assert(not routes.frozen, "Documentation route created after preparation: " .. key)
-    local parts, depth, start = {}, 0, 1
-    name = name or ""
-    for index = 1, #name - 1 do
-        local char = name:sub(index, index)
-        if char == "<" then
-            depth = depth + 1
-        elseif char == ">" and depth > 0 then
-            depth = depth - 1
-        elseif char == ":" and name:sub(index + 1, index + 1) == ":" and depth == 0 then
-            if index > start then parts[#parts + 1] = slug(name:sub(start, index - 1)) end
-            start = index + 2
-        end
+    local parts = names.components(name)
+    for index, part in ipairs(parts) do
+        parts[index] = slug(part)
     end
-    if start <= #name then parts[#parts + 1] = slug(name:sub(start)) end
     if #parts == 0 then parts[1] = slug(kind) end
     local base = table.concat(parts, "/")
     if kind == "namespace" then

@@ -311,8 +311,10 @@ set_tests_properties(explicit_presence_cases
                      PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME project_api_cases COMMAND $<TARGET_FILE:vibe> cast --spell
                                         tests/project_api_cases.lua)
-set_tests_properties(project_api_cases PROPERTIES WORKING_DIRECTORY
-                                                  ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME spell_helpers_cases COMMAND $<TARGET_FILE:vibe> cast --spell
+                                          tests/spell_helpers_cases.lua)
+set_tests_properties(project_api_cases spell_helpers_cases
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # VIBE_PROFILE is read once per process, so the stage report needs its own run.
 add_test(NAME profile_report COMMAND $<TARGET_FILE:vibe> cast lint checks=doc
                                      paths=samples/testproject)

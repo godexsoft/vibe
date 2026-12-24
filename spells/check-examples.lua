@@ -2,6 +2,7 @@
 -- Usage: vibe cast check-examples paths=src compile_commands=build/compile_commands.json
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
+local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 
 -- Quote a value for the POSIX shell.
 local function quote(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
@@ -14,16 +15,8 @@ pwd:close()
 
 -- Make path absolute against base (default: the working directory) and drop "." and ".." segments.
 local function absolute(path, base)
-    if path:sub(1, 1) ~= "/" then path = (base or root) .. "/" .. path end
-    local parts = {}
-    for part in path:gmatch("[^/]+") do
-        if part == ".." then
-            table.remove(parts)
-        elseif part ~= "." then
-            parts[#parts + 1] = part
-        end
-    end
-    return "/" .. table.concat(parts, "/")
+    local resolved = paths.absolute(path, base or root)
+    return resolved:sub(1, 1) == "/" and resolved or "/" .. resolved
 end
 
 -- Load the compilation database; only C++ translation units are useful compiler templates.

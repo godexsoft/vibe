@@ -6,15 +6,8 @@ assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
 local tui = vibe.tui
-local inputs = args.paths or "src"
-local directories = {}
-for directory in inputs:gmatch("[^:]+") do
-    directories[#directories + 1] = directory
-end
-assert(#directories > 0, "paths must contain a directory")
-
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
-assert(#files > 0, "No C++ files found in paths")
+local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
+local files = codebase.files(args.paths or "src")
 vibe.status("Symbol browser", string.format("Parsing %d files", #files))
 local entries = dofile(vibe.spellDir .. "/lib/symbols.lua").collect(vibe.processSources(files):value())
 for _, entry in ipairs(entries) do
