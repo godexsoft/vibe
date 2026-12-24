@@ -164,7 +164,7 @@ LuaScriptRunner::execute()
 
         if (!result.valid()) {
             sol::error const err = result;
-            if (std::string_view(err.what()).find(kFatalSignal) != std::string_view::npos)
+            if (std::string_view(err.what()).contains(kFatalSignal))
                 return ScriptOutcome::Failed;
 
             return std::unexpected(err.what());
@@ -200,7 +200,7 @@ LuaScriptRunner::execute()
 
     } catch (sol::error const& e) {
         std::string message = e.what();
-        if (message.find(kFatalSignal) != std::string::npos)
+        if (message.contains(kFatalSignal))
             return ScriptOutcome::Failed;
 
         if (message.starts_with(kLuaErrorPrefix))
