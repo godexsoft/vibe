@@ -15,7 +15,7 @@ assert(output ~= "", "output must not be empty")
 
 -- Quote a value as a DOT string literal.
 local function dotString(value)
-    return '"' .. tostring(value):gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\r", " "):gsub("\n", "\\n") .. '"'
+    return "\"" .. tostring(value):gsub("\\", "\\\\"):gsub("\"", "\\\""):gsub("\r", " "):gsub("\n", "\\n") .. "\""
 end
 
 -- Quote a value for the POSIX shell.
@@ -106,7 +106,7 @@ local lines = {
     "digraph ProjectMap {",
     "  graph [rankdir=LR, overlap=false, splines=true];",
     "  node [style=filled, fontname=Helvetica];",
-    '  edge [color="#94a3b8"];',
+    "  edge [color=\"#94a3b8\"];",
 }
 for _, name in ipairs(namespaceNames) do
     lines[#lines + 1] = nodes["namespace:" .. name]

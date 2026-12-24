@@ -11,11 +11,11 @@ local rules = nolint.parse(table.concat({
     "int c;",
     "// NOLINTEND(no-raw-loops)",
     "int d;",
-    'auto text = "// NOLINT";',
+    "auto text = \"// NOLINT\";",
     "/* // NOLINT */ int e;",
     "// NOLINT(bogus) some other check",
-    'auto raw = R"tag(// NOLINT',
-    'still raw)tag"; int f;',
+    "auto raw = R\"tag(// NOLINT",
+    "still raw)tag\"; int f;",
     "// NOLINT() all checks",
 }, "\n"))
 local function suppressed(line, check) return nolint.suppressed(rules, line, check) end

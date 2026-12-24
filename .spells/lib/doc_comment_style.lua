@@ -92,9 +92,9 @@ local labels = {
     ["qt-comment"] = "use /** instead of /*!",
     ["single-line-block"] = "expand one-line /** ... */ to a multi-line block (markers @{ @} @cond @endcond @file may stay)",
     ["text-on-opener"] = "move text off the /** opener line",
-    ["bare-continuation"] = 'prefix continuation lines with " * "',
+    ["bare-continuation"] = "prefix continuation lines with \" * \"",
     ["over-indented"] = "first content line is over-indented",
-    ["over-indented-tag"] = 'Doc comment tag over-indented; use a single space after "*"',
+    ["over-indented-tag"] = "Doc comment tag over-indented; use a single space after \"*\"",
     ["combined-marker"] = "scope marker @{ / @} should be its own single-line /** @{ */ block",
     ["content-on-closer"] = "move content off the closing */ line",
     ["plain-block-doc"] = "documentation comment must open with /** not /*",
@@ -200,7 +200,11 @@ local function scanFindings(source)
                 add(
                     line,
                     "prose-label",
-                    "use " .. (prose == "Returns" and "@return" or "@throws") .. ' instead of prose "' .. prose .. ':"'
+                    "use "
+                        .. (prose == "Returns" and "@return" or "@throws")
+                        .. " instead of prose \""
+                        .. prose
+                        .. ":\""
                 )
             end
         end

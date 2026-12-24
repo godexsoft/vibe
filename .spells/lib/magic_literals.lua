@@ -147,9 +147,9 @@ local function bitfieldWidth(node)
 end
 
 local function simpleString(text)
-    return text:match('^[LuU8]*""$') ~= nil
-        or text:match('^R"[%w_]*%(%)[%w_]*"$') ~= nil
-        or text:match('^[LuU8]*"{}"$') ~= nil
+    return text:match("^[LuU8]*\"\"$") ~= nil
+        or text:match("^R\"[%w_]*%(%)[%w_]*\"$") ~= nil
+        or text:match("^[LuU8]*\"{}\"$") ~= nil
 end
 
 local formatArgumentIndex = {

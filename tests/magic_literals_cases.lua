@@ -21,7 +21,7 @@ assert(found[2].rule == "magic-number" and found[2].line == 8)
 assert(found[3].rule == "magic-string" and found[3].line == 9)
 assert(found[4].rule == "magic-number" and found[4].line == 9)
 
-local direct = findings('void f() { return_value(0); auto text = "x" "y"; }')
+local direct = findings("void f() { return_value(0); auto text = \"x\" \"y\"; }")
 assert(#direct == 1 and direct[1].rule == "magic-string")
 local nested = findings("enum Status { ready = 3 }; void f() { for (int i = make(0); i < 5; ++i) {} }")
 assert(#nested == 1 and nested[1].rule == "magic-number")
@@ -67,7 +67,7 @@ void f(unsigned value) {
 }
 ]])
 assert(#suffixedZero == 0, "suffixed zero should be allowed in every context")
-local formatStrings = findings('void f(int value) { auto text = std::format("{}", value); use("{}x"); }')
+local formatStrings = findings("void f(int value) { auto text = std::format(\"{}\", value); use(\"{}x\"); }")
 assert(#formatStrings == 1 and formatStrings[1].rule == "magic-string")
 local namedAndFormatted = findings([[
 static constexpr std::string_view extensions[] = {".h", ".hpp"};
@@ -98,9 +98,9 @@ void setup() {
 }
 ]])
 assert(#dataAndArity == 5, "aggregate keys, values, and callback arity should be reported")
-local presentation = findings('void f() { throw sol::error("Invalid input"); help("Choose a path"); }')
+local presentation = findings("void f() { throw sol::error(\"Invalid input\"); help(\"Choose a path\"); }")
 assert(#presentation == 2, "presentation text should be reported")
-local nestedConstant = findings('void f() { auto const kResult = find("lookup-key"); }')
+local nestedConstant = findings("void f() { auto const kResult = find(\"lookup-key\"); }")
 assert(#nestedConstant == 1, "a call inside a constant initializer still has a literal argument")
 local castConstant = findings("constexpr auto kNone = static_cast<unsigned>(-1);")
 assert(#castConstant == 0, "a cast does not make a named initializer magic")
@@ -119,11 +119,11 @@ void f() {
 ]])
 assert(#conversions == 3, "a type conversion keeps a constant named, got " .. #conversions)
 assert(conversions[1].line == 8 and conversions[2].line == 9 and conversions[3].line == 10)
-local linkage = findings('extern "C" { void foreign_call(); }')
+local linkage = findings("extern \"C\" { void foreign_call(); }")
 assert(#linkage == 0, "linkage language requires a literal token")
-local linkageBody = findings('extern "C" { void foreign_call() { consume("payload"); } }')
+local linkageBody = findings("extern \"C\" { void foreign_call() { consume(\"payload\"); } }")
 assert(#linkageBody == 1, "linkage bodies still contain magic strings")
-local attribute = findings('void f() __attribute__((no_sanitize("address", "leak")));')
+local attribute = findings("void f() __attribute__((no_sanitize(\"address\", \"leak\")));")
 assert(#attribute == 0, "attribute arguments require literal tokens")
 local memberConstant = findings("struct Pool { static constexpr auto kCapacity = 32; };")
 assert(#memberConstant == 0, "a direct class constant initializer is named")
@@ -136,7 +136,7 @@ TEST(Parser, ReadsNames) {
 }
 ]])
 assert(#assertions == 1 and assertions[1].line == 5, "only the literal outside assertions should remain")
-local shifted = findings('void f() { stream << "text"; EXPECT_EQ(value << 3, 24); }')
+local shifted = findings("void f() { stream << \"text\"; EXPECT_EQ(value << 3, 24); }")
 assert(#shifted == 1 and shifted[1].rule == "magic-string", "a plain stream is not an assertion message")
 local documents = findings([==[
 void f() {
