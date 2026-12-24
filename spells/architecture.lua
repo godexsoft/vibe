@@ -3,22 +3,12 @@
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
 local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
+local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 local files = util.files(args.paths or "src")
 -- The rules file returns a table with modules, levels, forbid, private, strict_modules, and relaxed_sources.
 local rules = args.rules and dofile(args.rules) or {}
 
--- Resolve "." and ".." segments without touching the file system.
-local function normalize(path)
-    local parts = {}
-    for part in path:gmatch("[^/]+") do
-        if part == ".." then
-            table.remove(parts)
-        elseif part ~= "." then
-            parts[#parts + 1] = part
-        end
-    end
-    return (path:sub(1, 1) == "/" and "/" or "") .. table.concat(parts, "/")
-end
+local function normalize(path) return paths.normalize(path, false) end
 
 local roots = {}
 for path in (args.paths or "src"):gmatch("[^:]+") do

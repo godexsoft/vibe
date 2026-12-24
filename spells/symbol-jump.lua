@@ -2,15 +2,8 @@
 -- Pass paths= with colon-separated source directories (default: src).
 assert(vibe, "Vibe Lua API is unavailable")
 
-local inputs = (vibe.args or {}).paths or "src"
-local directories = {}
-for directory in inputs:gmatch("[^:]+") do
-    directories[#directories + 1] = directory
-end
-assert(#directories > 0, "paths must contain a directory")
-
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
-assert(#files > 0, "No C++ files found in paths")
+local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
+local files = codebase.files((vibe.args or {}).paths or "src")
 vibe.status("Symbol jump", string.format("Parsing %d files", #files))
 local context = vibe.processSources(files):value()
 

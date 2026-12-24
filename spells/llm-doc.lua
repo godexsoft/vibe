@@ -11,6 +11,7 @@ if rootNamespace ~= "" and rootNamespace:sub(1, 2) ~= "::" then rootNamespace = 
 rootNamespace = rootNamespace:gsub("::$", "")
 local templateDir = vibe.spellDir .. "/templates/llm_context/"
 local signatures = dofile(vibe.spellDir .. "/lib/signatures.lua")
+local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 local directories = {}
 for directory in inputs:gmatch("[^:]+") do
     directories[#directories + 1] = directory
@@ -21,26 +22,9 @@ local function check(result)
     if result:has_error() then error(result:error()) end
 end
 
--- Drop "." and ".." segments; ".." that climbs above a relative path is kept.
-local function normalize(path)
-    local absolute, parts = path:sub(1, 1) == "/", {}
-    for part in path:gmatch("[^/]+") do
-        if part == ".." then
-            if #parts > 0 and parts[#parts] ~= ".." then
-                parts[#parts] = nil
-            elseif not absolute then
-                parts[#parts + 1] = part
-            end
-        elseif part ~= "." then
-            parts[#parts + 1] = part
-        end
-    end
-    return (absolute and "/" or "") .. table.concat(parts, "/")
-end
-
 local cwd = os.getenv("PWD") or "."
 
-local function absolute(path) return normalize(path:sub(1, 1) == "/" and path or cwd .. "/" .. path) end
+local function absolute(path) return paths.absolute(path, cwd) end
 
 local rootAbsolute = absolute(root)
 

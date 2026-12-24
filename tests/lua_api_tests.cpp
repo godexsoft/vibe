@@ -4,6 +4,7 @@
 #include "lua/lua_types.hpp"
 #include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
+#include "temp_directory.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
 
@@ -37,65 +38,6 @@ namespace fs = std::filesystem;
 using vibe::lua::LuaResult;
 
 namespace vibe::testing {
-
-class TempFsGuard {
-public:
-    TempFsGuard(std::string baseName = "lua_api_test_tmp")
-        : root_(fs::temp_directory_path() / baseName)
-    {
-        fs::remove_all(root_);
-        fs::create_directories(root_);
-        spdlog::debug("Created temp directory: {}", root_.string());
-    }
-    ~TempFsGuard()
-    {
-        std::error_code ec;
-        fs::remove_all(root_, ec);
-
-        if (ec) {
-            spdlog::error("Failed to remove temp directory {}: {}", root_.string(), ec.message());
-        } else {
-            spdlog::debug("Removed temp directory: {}", root_.string());
-        }
-    }
-    TempFsGuard(TempFsGuard const&) = delete;
-    TempFsGuard&
-    operator=(TempFsGuard const&) = delete;
-    TempFsGuard(TempFsGuard&&) = delete;
-    TempFsGuard&
-    operator=(TempFsGuard&&) = delete;
-    [[nodiscard]] fs::path
-    root() const
-    {
-        return root_;
-    }
-    fs::path
-    createFile(fs::path const& relativePath, std::string const& content = "")
-    {
-        fs::path fullPath = root_ / relativePath;
-        fs::create_directories(fullPath.parent_path());
-        std::ofstream file(fullPath);
-        if (!file)
-            throw std::runtime_error("Failed to create temp file: " + fullPath.string());
-
-        file << content;
-        spdlog::debug("Created temp file: {}", fullPath.string());
-
-        return fullPath;
-    }
-    fs::path
-    createDir(fs::path const& relativePath)
-    {
-        fs::path fullPath = root_ / relativePath;
-        fs::create_directories(fullPath);
-        spdlog::debug("Created temp directory: {}", fullPath.string());
-
-        return fullPath;
-    }
-
-private:
-    fs::path root_;
-};
 
 // Helper to safely call a method on the LuaResult userdata via Lua pcall
 sol::protected_function_result
@@ -313,7 +255,7 @@ getLuaErrorString(sol::object const& obj)
 class LuaApiTest : public ::testing::Test {
 protected:
     sol::state lua_;
-    TempFsGuard tempFs_;
+    TempDirectory tempFs_;
 
     LuaApiTest()
     {
@@ -2313,7 +2255,7 @@ void broken();
 
 TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 {
-    TempFsGuard tempFs("documentation_resolver_tmp");
+    TempDirectory tempFs("documentation_resolver_tmp");
     auto const api = tempFs.createFile(
         "api.hpp",
         "/** @file \"b.cpp\"\n"
@@ -2370,7 +2312,7 @@ TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 
 TEST(DocumentationResolverTest, RejectsAmbiguousFileSuffixes)
 {
-    TempFsGuard tempFs("documentation_ambiguous_file_tmp");
+    TempDirectory tempFs("documentation_ambiguous_file_tmp");
     std::vector<SourceFile> const files{
         SourceFile{tempFs.createFile("api.hpp", "/** @file \"b.cpp\"\n * Ambiguous. */\n")},
         SourceFile{tempFs.createFile("x/b.cpp", "int x;\n")},

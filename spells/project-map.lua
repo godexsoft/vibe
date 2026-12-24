@@ -4,14 +4,9 @@
 assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
-local inputs = args.paths or "src"
 local output = args.output or "output/project-map"
-local directories = {}
-for directory in inputs:gmatch("[^:]+") do
-    directories[#directories + 1] = directory
-end
-assert(#directories > 0, "paths must contain a directory")
 assert(output ~= "", "output must not be empty")
+local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 
 -- Quote a value as a DOT string literal.
 local function dotString(value)
@@ -25,8 +20,7 @@ local function short(name) return name:match("([^:]+)$") or name end
 
 local function parentName(name) return name:match("^(.*)::[^:]+$") end
 
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
-assert(#files > 0, "No C++ files found in paths")
+local files = codebase.files(args.paths or "src")
 vibe.status("Project map", string.format("Parsing %d files", #files))
 local context = vibe.processSources(files):value()
 

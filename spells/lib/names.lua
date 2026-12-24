@@ -1,10 +1,8 @@
 -- Qualified C++ names: their scopes, last components, and display forms without a root namespace.
 local M = {}
 
--- Position of the last :: outside template arguments, or nil when the name has no scope.
-function M.last_scope_separator(name)
-    if not name then return nil end
-    local depth, last = 0, nil
+local function eachScopeSeparator(name, visit)
+    local depth = 0
     for index = 1, #name - 1 do
         local char = name:sub(index, index)
         if char == "<" then
@@ -12,10 +10,29 @@ function M.last_scope_separator(name)
         elseif char == ">" and depth > 0 then
             depth = depth - 1
         elseif char == ":" and name:sub(index + 1, index + 1) == ":" and depth == 0 then
-            last = index
+            visit(index)
         end
     end
+end
+
+-- Position of the last :: outside template arguments, or nil when the name has no scope.
+function M.last_scope_separator(name)
+    if not name then return nil end
+    local last
+    eachScopeSeparator(name, function(index) last = index end)
     return last
+end
+
+-- Components of a qualified name, ignoring :: inside template arguments.
+function M.components(name)
+    local parts, start = {}, 1
+    name = name or ""
+    eachScopeSeparator(name, function(index)
+        if index > start then parts[#parts + 1] = name:sub(start, index - 1) end
+        start = index + 2
+    end)
+    if start <= #name then parts[#parts + 1] = name:sub(start) end
+    return parts
 end
 
 -- The enclosing scope of a qualified name, or nil at the top level.
