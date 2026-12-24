@@ -175,13 +175,16 @@ local dirs = {}
 for dir in inputs:gmatch("[^:]+") do
     dirs[#dirs + 1] = dir
 end
-local files = vibe.findFiles(dirs, patterns):value()
+if #dirs == 0 then vibe.fatal("paths must contain a source directory") end
+local files = vibe.findFiles(dirs, patterns)
+if files:has_error() then vibe.fatal(files:error()) end
+files = files:value()
 local sourceInputs = {}
 for _, file in ipairs(files) do
     if not normalizePath(file):find("/spells/templates/", 1, true) then sourceInputs[#sourceInputs + 1] = file end
 end
 files = sourceInputs
-assert(#files > 0, "No source files found")
+if #files == 0 then vibe.fatal("No source files found") end
 local firstInputIsProjectRoot = not vibe.readFile(dirs[1] .. "/README.md"):has_error()
 local rootDir = args.root or (firstInputIsProjectRoot and dirs[1] or (dirs[1] .. "/.."))
 local rootAbsolute = absolutePath(rootDir)
@@ -235,7 +238,9 @@ local function shortHash(value)
 end
 
 -- Project Markdown becomes authored pages.
-local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" }):value()
+local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" })
+if markdownFiles:has_error() then vibe.fatal(markdownFiles:error()) end
+markdownFiles = markdownFiles:value()
 local excludedMarkdown = {}
 for path in (args.exclude_markdown or ""):gmatch("[^:]+") do
     excludedMarkdown[#excludedMarkdown + 1] = path:gsub("/$", "")
@@ -267,7 +272,9 @@ for _, file in ipairs(markdownFiles) do
     end
 end
 timedStatus(string.format("Parsing %d files", #files))
-local project = vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute }):value()
+local project = vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute })
+if project:has_error() then vibe.fatal(project:error()) end
+project = project:value()
 local context = project:context()
 timedStatus("Preparing page data")
 local empty = {}
@@ -1444,19 +1451,22 @@ write("entity.css", vibe.readFile(templateDir .. "entity.css"):value())
 timedStatus("Preparing source pages")
 local sourceJobs, sourceIncludes = {}, {}
 for _, source in ipairs(sourceFiles) do
-    local contents = vibe.readFile(source.file):value()
-    local job = sourceData(source.file, contents, source.url)
+    local contents = vibe.readFile(source.file)
+    if contents:has_error() then vibe.fatal(contents:error()) end
+    local job = sourceData(source.file, contents:value(), source.url)
     sourceIncludes[normalizePath(source.file)] = job.includes
     sourceJobs[#sourceJobs + 1] = job
 end
 timedStatus(string.format("Rendering %d source pages", #sourceJobs))
-local sourcePagesHtml = vibe.renderTemplatesParallel(templateDir .. "source.html", sourceJobs):value()
+local sourcePagesHtml = vibe.renderTemplatesParallel(templateDir .. "source.html", sourceJobs)
+if sourcePagesHtml:has_error() then vibe.fatal(sourcePagesHtml:error()) end
+sourcePagesHtml = sourcePagesHtml:value()
 for index, source in ipairs(sourceFiles) do
     write(source.url, addScripts("source", sourcePagesHtml[index], sourceJobs[index].rootPrefix))
 end
 timedStatus(string.format("Writing %d source pages and assets", #pendingWrites))
 local sourceWriteResult = vibe.writeFilesParallel(pendingWrites)
-if sourceWriteResult:has_error() then error(sourceWriteResult:error()) end
+if sourceWriteResult:has_error() then vibe.fatal(sourceWriteResult:error()) end
 pendingWrites = {}
 timedStatus("Preparing reference page data")
 -- File pages list the entities declared in the file and its include relationships.
@@ -2898,7 +2908,7 @@ end
 write("index.html", rewriteLinks(render("index", overview), readmePath))
 timedStatus(string.format("Writing %d reference pages and assets", #pendingWrites))
 local writeResult = vibe.writeFilesParallel(pendingWrites)
-if writeResult:has_error() then error(writeResult:error()) end
+if writeResult:has_error() then vibe.fatal(writeResult:error()) end
 
 -- Remove files the previous build listed in its manifest that this build no longer
 -- writes, such as pages of renamed symbols. Files Vibe did not write are left alone.
@@ -2921,7 +2931,7 @@ for path in sortedPairs(writtenPaths) do
     manifest[#manifest + 1] = path
 end
 local manifestResult = vibe.writeFile(manifestPath, table.concat(manifest, "\n") .. "\n")
-if manifestResult:has_error() then error(manifestResult:error()) end
+if manifestResult:has_error() then vibe.fatal(manifestResult:error()) end
 finishTiming()
 vibe.message(
     "info",

@@ -105,7 +105,7 @@ function M.check(project, options)
         end
     end
     local root = lookup(project, "", options.root)
-    assert(root, "schema root " .. options.root .. " is not a scanned record")
+    if not root then return nil, "schema root " .. options.root .. " is not a scanned record" end
     visit(root)
 
     local resolved, byName = reads(project, options.files)

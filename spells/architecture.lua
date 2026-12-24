@@ -6,7 +6,13 @@ local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 local files = util.files(args.paths or "src")
 -- The rules file returns a table with modules, levels, forbid, private, strict_modules, and relaxed_sources.
-local rules = args.rules and dofile(args.rules) or {}
+local rules = {}
+if args.rules then
+    local loaded, value = pcall(dofile, args.rules)
+    if not loaded then vibe.fatal(value) end
+    if type(value) ~= "table" then vibe.fatal("rules file must return a table") end
+    rules = value
+end
 
 local function normalize(path) return paths.normalize(path, false) end
 
@@ -38,9 +44,11 @@ end
 local edges, findings = {}, {}
 local root
 if args.root then
-    local pwd = assert(io.popen("pwd -P"))
-    local cwd = assert(pwd:read("*l"))
+    local pwd, pwdError = io.popen("pwd -P")
+    if not pwd then vibe.fatal(pwdError or "Could not determine the working directory") end
+    local cwd = pwd:read("*l")
     pwd:close()
+    if not cwd then vibe.fatal("Could not determine the working directory") end
     root = normalize((args.root:sub(1, 1) == "/" and "" or cwd .. "/") .. args.root)
 end
 
@@ -64,7 +72,9 @@ end
 
 -- Walk every #include the scan resolved to a project file, record module edges, and report level, forbid, and
 -- private-include violations.
-local project = vibe.project(files, { documentation = false }):value()
+local projectResult = vibe.project(files, { documentation = false })
+if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+local project = projectResult:value()
 for _, scanned in ipairs(project:context({ categories = { "files" } }).files) do
     local file = scanned.name
     local source = module(file)
@@ -152,14 +162,16 @@ end
 local keys = sortedKeys(findings)
 if args.snapshot then
     local written = vibe.writeFile(args.snapshot, table.concat(keys, "\n") .. "\n")
-    if written:has_error() then error(written:error()) end
+    if written:has_error() then vibe.fatal(written:error()) end
     vibe.message("info", string.format("Saved %d architecture findings to %s", #keys, args.snapshot))
     return true
 end
 
 local allowed = {}
 if args.allowlist then
-    for key in vibe.readFile(args.allowlist):value():gmatch("[^\r\n]+") do
+    local read = vibe.readFile(args.allowlist)
+    if read:has_error() then vibe.fatal(read:error()) end
+    for key in read:value():gmatch("[^\r\n]+") do
         allowed[key] = true
     end
 end

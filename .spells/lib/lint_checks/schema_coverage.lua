@@ -29,10 +29,18 @@ function M.run(env)
         if not file then return skip(path) end
         files[#files + 1] = file
     end
-    assert(#files > 0, "schema-coverage needs schema_files")
+    if #files == 0 then
+        vibe.message("error", "schema-coverage needs schema_files")
+        return false
+    end
     local check = dofile(env.baseDir .. "/lib/schema_coverage.lua")
     local findings = {}
-    for _, finding in ipairs(check.check(env.project, { root = env.args.schema_root, files = files })) do
+    local results, problem = check.check(env.project, { root = env.args.schema_root, files = files })
+    if not results then
+        vibe.message("error", problem)
+        return false
+    end
+    for _, finding in ipairs(results) do
         if env.targetSet[finding.file] then findings[#findings + 1] = finding end
     end
     return findings

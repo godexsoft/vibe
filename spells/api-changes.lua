@@ -3,13 +3,14 @@
 --        vibe cast api-changes paths=include baseline=api.txt
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
-assert(args.snapshot or args.baseline, "pass snapshot=PATH or baseline=PATH")
+if not (args.snapshot or args.baseline) then vibe.fatal("pass snapshot=PATH or baseline=PATH") end
 
 -- Headers under public_paths (default: paths) define the public API.
 local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local _, context = util.context(args.paths or "src")
 local publicFiles = {}
-for _, file in ipairs(util.files(args.public_paths or args.paths or "src")) do
+local publicSources = util.files(args.public_paths or args.paths or "src")
+for _, file in ipairs(publicSources) do
     if file:match("%.h$") or file:match("%.hpp$") or file:match("%.ipp$") then publicFiles[file] = true end
 end
 
@@ -61,13 +62,15 @@ end
 table.sort(sorted)
 if args.snapshot then
     local written = vibe.writeFile(args.snapshot, table.concat(sorted, "\n") .. "\n")
-    if written:has_error() then error(written:error()) end
+    if written:has_error() then vibe.fatal(written:error()) end
     vibe.message("info", string.format("Saved %d declarations to %s", #sorted, args.snapshot))
     return true
 end
 
 local old = {}
-for row in vibe.readFile(args.baseline):value():gmatch("[^\r\n]+") do
+local baseline = vibe.readFile(args.baseline)
+if baseline:has_error() then vibe.fatal(baseline:error()) end
+for row in baseline:value():gmatch("[^\r\n]+") do
     old[row] = true
 end
 

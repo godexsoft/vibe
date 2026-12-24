@@ -6,5 +6,6 @@ local selection = ...
 local root = (vibe.args or {}).root or vibe.root or "."
 local configFile = loadfile(root .. "/.spells/lint-config.lua")
 local config = configFile and configFile() or {}
+if type(config) ~= "table" then vibe.fatal(".spells/lint-config.lua must return a table") end
 config.checks = selection
 return assert(loadfile(vibe.spellDir .. "/lib/lint_runner.lua"))(vibe.spellDir).run(config)
