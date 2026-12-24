@@ -14,7 +14,7 @@ local paths = {}
 for path in input:gmatch("[^:]+") do
     paths[#paths + 1] = path
 end
-assert(#paths > 0, "No XML input paths")
+if #paths == 0 then vibe.fatal("No XML input paths") end
 local strip = {}
 for path in (args.strip or input):gmatch("[^:]+") do
     strip[#strip + 1] = (path:gsub("^%./", ""):gsub("^%.%./", ""):gsub("/+$", ""))
@@ -24,9 +24,13 @@ local function check(result)
     if result:has_error() then error(result:error()) end
 end
 
-local files = vibe.findFiles(paths, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" }):value()
-assert(#files > 0, "No C or C++ source files found")
-local project = vibe.project(files):value()
+local found = vibe.findFiles(paths, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
+if found:has_error() then vibe.fatal(found:error()) end
+local files = found:value()
+if #files == 0 then vibe.fatal("No C or C++ source files found") end
+local projectResult = vibe.project(files)
+if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+local project = projectResult:value()
 local context = project:context()
 
 -- Macros ------------------------------------------------------------------------------------

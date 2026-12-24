@@ -14,6 +14,7 @@
 #include <exception>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -163,6 +164,9 @@ LuaScriptRunner::execute()
 
         if (!result.valid()) {
             sol::error const err = result;
+            if (std::string_view(err.what()).find(kFatalSignal) != std::string_view::npos)
+                return ScriptOutcome::Failed;
+
             return std::unexpected(err.what());
         }
 
@@ -196,6 +200,9 @@ LuaScriptRunner::execute()
 
     } catch (sol::error const& e) {
         std::string message = e.what();
+        if (message.find(kFatalSignal) != std::string::npos)
+            return ScriptOutcome::Failed;
+
         if (message.starts_with(kLuaErrorPrefix))
             message.erase(0, std::char_traits<char>::length(kLuaErrorPrefix));
 

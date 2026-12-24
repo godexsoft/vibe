@@ -2,10 +2,12 @@
 -- Usage: vibe cast change-impact paths=src symbols=::project::Widget,::project::run
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
-assert(args.symbols and args.symbols ~= "", "pass symbols=NAME[,NAME...]")
+if not args.symbols or args.symbols == "" then vibe.fatal("pass symbols=NAME[,NAME...]") end
 local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = util.files(args.paths or "src")
-local project = vibe.project(files, { documentation = false, trees = files }):value()
+local projectResult = vibe.project(files, { documentation = false, trees = files })
+if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+local project = projectResult:value()
 local context = project:context({
     categories = { "classes", "structs", "unions" },
     fields = {

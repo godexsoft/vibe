@@ -34,6 +34,6 @@ assert(messages("::model::Root") == expected)
 local inner = messages("::model::Root::Inner")
 assert(inner == "11 Leaf::unread is never read by schema.hpp; expose it or document it @internal", inner)
 
-local ok, problem = pcall(messages, "model::Missing")
-assert(not ok and problem:find("schema root model::Missing is not a scanned record", 1, true), problem)
+local missing, problem = checker.check(project, { root = "model::Missing", files = { schema } })
+assert(not missing and problem:find("schema root model::Missing is not a scanned record", 1, true), problem)
 return true

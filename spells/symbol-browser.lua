@@ -9,7 +9,9 @@ local tui = vibe.tui
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = codebase.files(args.paths or "src")
 vibe.status("Symbol browser", string.format("Parsing %d files", #files))
-local entries = dofile(vibe.spellDir .. "/lib/symbols.lua").collect(vibe.processSources(files):value())
+local processed = vibe.processSources(files)
+if processed:has_error() then vibe.fatal(processed:error()) end
+local entries = dofile(vibe.spellDir .. "/lib/symbols.lua").collect(processed:value())
 for _, entry in ipairs(entries) do
     entry.search = entry.name:lower()
 end

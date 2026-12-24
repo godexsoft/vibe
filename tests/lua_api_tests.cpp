@@ -3285,6 +3285,27 @@ TEST_F(LuaApiTest, ScriptRunnerSeparatesFindingsFromExecutionFailure)
     EXPECT_NE(syntaxResult.error().find("syntax-error.lua"), std::string::npos);
 }
 
+TEST_F(LuaApiTest, FatalReportsAnErrorAndStopsTheSpell)
+{
+    auto const script = tempFs_.createFile(
+        "fatal.lua",
+        "vibe.fatal(\"invalid paths\")\n"
+        "vibe.message(\"info\", \"unreachable\")\n"
+        "return true\n"
+    );
+
+    ::testing::internal::CaptureStderr();
+    auto const result = lua::LuaScriptRunner(ScriptPath(script)).execute();
+    vibe::output::finish();
+    auto const stderrText = ::testing::internal::GetCapturedStderr();
+
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, lua::ScriptOutcome::Failed);
+    EXPECT_TRUE(stderrText.contains("invalid paths")) << stderrText;
+    EXPECT_FALSE(stderrText.contains("unreachable")) << stderrText;
+    EXPECT_FALSE(stderrText.contains("VIBE_FATAL")) << stderrText;
+}
+
 TEST_F(LuaApiTest, ScriptRunnerExposesNamedArguments)
 {
     auto const script = tempFs_.createFile(

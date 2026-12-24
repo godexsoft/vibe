@@ -16,7 +16,7 @@ local directories = {}
 for directory in inputs:gmatch("[^:]+") do
     directories[#directories + 1] = directory
 end
-assert(#directories > 0, "paths has no directories")
+if #directories == 0 then vibe.fatal("paths has no directories") end
 
 local function check(result)
     if result:has_error() then error(result:error()) end
@@ -68,8 +68,12 @@ end
 local function line(range) return range and range.start and range.start.line or 1 end
 
 -- Parse the sources plus project Markdown, skipping generated, build, hidden, and (for Vibe itself) sample directories.
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" }):value()
-local markdown = vibe.findFiles({ root }, { ".*\\.(md|markdown)$" }):value()
+local found = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
+if found:has_error() then vibe.fatal(found:error()) end
+local files = found:value()
+local markdownResult = vibe.findFiles({ root }, { ".*\\.(md|markdown)$" })
+if markdownResult:has_error() then vibe.fatal(markdownResult:error()) end
+local markdown = markdownResult:value()
 local seen = {}
 local inputsList = {}
 for _, path in ipairs(files) do
@@ -94,9 +98,11 @@ for _, path in ipairs(markdown) do
     end
 end
 table.sort(inputsList)
-assert(#inputsList > 0, "No source files found")
+if #inputsList == 0 then vibe.fatal("No source files found") end
 vibe.status("LLM context", string.format("Parsing %d files", #inputsList))
-local context = vibe.processSources(inputsList, true):value()
+local processed = vibe.processSources(inputsList, true)
+if processed:has_error() then vibe.fatal(processed:error()) end
+local context = processed:value()
 vibe.status("LLM context", "Building shards")
 
 -- One row per source file; each row collects the entities declared in it.
