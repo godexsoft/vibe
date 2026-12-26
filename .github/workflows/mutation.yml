@@ -70,3 +70,27 @@ jobs:
         with:
           name: mutation-report
           path: build/mutation/vibe_tests.*
+
+  publish-badge:
+    needs: mutation
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mutation-report
+          path: mutation-report
+      - name: Publish mutation score badge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          score=$(sed -n 's/^\[info\] Mutation score: \([0-9][0-9]*\)%$/\1/p' \
+            mutation-report/vibe_tests.txt | tail -n 1)
+          test -n "$score"
+          jq -n --arg score "$score" \
+            '{schemaVersion: 1, label: "mutants killed", message: ($score + "%"), color: "blue"}' \
+            > mutation-badge.json
+          .github/scripts/publish-badge.sh mutation mutation-badge.json
