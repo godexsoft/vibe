@@ -37,6 +37,36 @@ invocations, the `key=value` parameters found in those lines, and the remaining 
 as notes. Values in usage lines are examples, not necessarily defaults. Add a `Usage:` comment
 near the top of a custom spell to make it appear in help.
 
+## Trusting spells in CI
+
+Vibe runs spells as ordinary Lua with access to files, processes, and the environment
+of the user or CI runner. It does not sandbox them. A contributor can add or change a
+spell, a library it loads, or the hook or workflow that runs it. Treat those changes
+like changes to any other executable script: inspect them before running them on
+your machine or in a privileged job.
+
+The bundled `lint` spell also executes a project's `.spells/lint-config.lua` and
+loads every module under `.spells/lib/lint_checks/` during check discovery. Naming
+only bundled checks does not prevent that project code from running. Project spells
+in `spells/` or `.spells/` can also take precedence over bundled spells; use
+`vibe spells` to see which file a name resolves to.
+
+For pull requests from contributors whose code you have not reviewed:
+
+- Require maintainer approval before running workflows from outside contributors,
+  and review changes to spells, their loaded files, hooks, and workflows before
+  approving a run. Approval allows that code to execute; it is not a sandbox.
+- Run Vibe in a job without secrets or write credentials. Give `GITHUB_TOKEN` only
+  the permissions the job needs (for a read-only check, `permissions: { contents: read }`).
+  Prefer an isolated, short-lived runner for code you do not trust.
+- Do not use `pull_request_target` to check out and execute an untrusted pull
+  request's code. If you need checks before reviewing project scripts, run a
+  trusted spell that reads the pull request as data and does not load any of its
+  Lua files; the bundled `lint` spell does load project Lua files.
+
+See GitHub's guidance on [fork workflow approvals](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
+and [running untrusted code with `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+
 The container image sets `VIBE_BUNDLED_SPELLS` to the spells shipped in the
 image. Mount a project at `/src`; its `spells/` and `.spells/` then take precedence
 over the bundled versions. On macOS, `tools/build-container.sh` builds the Linux

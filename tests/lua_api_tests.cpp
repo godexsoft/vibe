@@ -4,7 +4,7 @@
 #include "lua/lua_types.hpp"
 #include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
-#include "temp_fs.hpp"
+#include "temp_directory.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
 
@@ -254,7 +254,7 @@ getLuaErrorString(sol::object const& obj)
 class LuaApiTest : public ::testing::Test {
 protected:
     sol::state lua_;
-    TempFsGuard tempFs_;
+    TempDirectory tempFs_;
 
     LuaApiTest()
     {
@@ -2254,7 +2254,7 @@ void broken();
 
 TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 {
-    TempFsGuard tempFs("documentation_resolver_tmp");
+    TempDirectory const tempFs("documentation_resolver_tmp");
     auto const api = tempFs.createFile(
         "api.hpp",
         "/** @file \"b.cpp\"\n"
@@ -2311,7 +2311,7 @@ TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
 
 TEST(DocumentationResolverTest, RejectsAmbiguousFileSuffixes)
 {
-    TempFsGuard tempFs("documentation_ambiguous_file_tmp");
+    TempDirectory const tempFs("documentation_ambiguous_file_tmp");
     std::vector<SourceFile> const files{
         SourceFile{tempFs.createFile("api.hpp", "/** @file \"b.cpp\"\n * Ambiguous. */\n")},
         SourceFile{tempFs.createFile("x/b.cpp", "int x;\n")},
@@ -3283,6 +3283,27 @@ TEST_F(LuaApiTest, ScriptRunnerSeparatesFindingsFromExecutionFailure)
     auto syntaxResult = lua::LuaScriptRunner(ScriptPath(syntaxError)).execute();
     EXPECT_FALSE(syntaxResult.has_value());
     EXPECT_NE(syntaxResult.error().find("syntax-error.lua"), std::string::npos);
+}
+
+TEST_F(LuaApiTest, FatalReportsAnErrorAndStopsTheSpell)
+{
+    auto const script = tempFs_.createFile(
+        "fatal.lua",
+        "vibe.fatal(\"invalid paths\")\n"
+        "vibe.message(\"info\", \"unreachable\")\n"
+        "return true\n"
+    );
+
+    ::testing::internal::CaptureStderr();
+    auto const result = lua::LuaScriptRunner(ScriptPath(script)).execute();
+    vibe::output::finish();
+    auto const stderrText = ::testing::internal::GetCapturedStderr();
+
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, lua::ScriptOutcome::Failed);
+    EXPECT_TRUE(stderrText.contains("invalid paths")) << stderrText;
+    EXPECT_FALSE(stderrText.contains("unreachable")) << stderrText;
+    EXPECT_FALSE(stderrText.contains("VIBE_FATAL")) << stderrText;
 }
 
 TEST_F(LuaApiTest, ScriptRunnerExposesNamedArguments)

@@ -1,3 +1,4 @@
+#include "temp_directory.hpp"
 #include "util/file_io.hpp"
 #include "util/markdown.hpp"
 #include "util/monadic_pipe.hpp"
@@ -235,9 +236,8 @@ namespace vibe::testing {
 class TempFileStructure {
 public:
     TempFileStructure()
-        : root_("test_files_tmp")
+        : root_(temp_.root())
     {
-        std::filesystem::create_directory(root_);
         std::filesystem::create_directory(root_ / "src");
         std::filesystem::create_directory(root_ / "include");
         std::filesystem::create_directory(root_ / "src/core");
@@ -253,11 +253,6 @@ public:
         createFile(root_ / ".gitignore", "build/");
     }
 
-    ~TempFileStructure()
-    {
-        std::filesystem::remove_all(root_);
-    }
-
     [[nodiscard]] std::filesystem::path
     root() const
     {
@@ -265,6 +260,7 @@ public:
     }
 
 private:
+    TempDirectory temp_{"test_files_tmp"};
     std::filesystem::path root_;
 
     static void
@@ -283,19 +279,14 @@ protected:
     void
     SetUp() override
     {
-        testFilePath_ = "test_read_file.txt";
+        testFilePath_ = temp_.root() / "test_read_file.txt";
         std::ofstream file(testFilePath_);
         file << "Line 1\nLine 2\nLine 3\n";
         file.close();
     }
 
-    void
-    TearDown() override
-    {
-        std::filesystem::remove(testFilePath_);
-    }
-
-    std::string testFilePath_;
+    TempDirectory temp_{"vibe_read_file_test"};
+    std::filesystem::path testFilePath_;
 };
 
 TEST_F(ReadFileTest, ReadsFileCorrectly)
@@ -314,8 +305,8 @@ TEST_F(ReadFileTest, ThrowsExceptionForNonExistentFile)
 
 TEST(WriteFileTest, ReplacesExistingFileWithoutLeavingTemporaryFiles)
 {
-    auto const directory = std::filesystem::temp_directory_path() / "vibe_write_file_test";
-    std::filesystem::remove_all(directory);
+    TempDirectory const temp{"vibe_write_file_test"};
+    auto const directory = temp.root();
     auto const path = directory / "nested" / "page.html";
 
     ASSERT_TRUE(util::writeFileContents(util::OutputFile{path}, util::FileContents{std::string(100'000, 'a')}));
@@ -323,13 +314,12 @@ TEST(WriteFileTest, ReplacesExistingFileWithoutLeavingTemporaryFiles)
 
     EXPECT_EQ(util::readFileContents(path).value(), "short");
     EXPECT_EQ(std::distance(std::filesystem::directory_iterator(path.parent_path()), {}), 1);
-    std::filesystem::remove_all(directory);
 }
 
 TEST(WriteFileTest, RefusesTargetThatIsADirectory)
 {
-    auto const directory = std::filesystem::temp_directory_path() / "vibe_write_file_dir_test";
-    std::filesystem::remove_all(directory);
+    TempDirectory const temp{"vibe_write_file_dir_test"};
+    auto const directory = temp.root();
     std::filesystem::create_directories(directory / "taken" / "child");
 
     auto const result = util::writeFileContents(util::OutputFile{directory / "taken"}, util::FileContents{"content"});
@@ -337,7 +327,6 @@ TEST(WriteFileTest, RefusesTargetThatIsADirectory)
     ASSERT_FALSE(result);
     EXPECT_NE(result.error().find("Failed to open file for writing"), std::string::npos);
     EXPECT_FALSE(std::filesystem::exists(directory / "taken.vibe-tmp"));
-    std::filesystem::remove_all(directory);
 }
 
 /**

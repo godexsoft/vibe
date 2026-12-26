@@ -34,6 +34,7 @@ covers templates and their callbacks.
 | `vibe.freezeTable(table)`                           | A frozen copy of `table` for cached rendering (not a Result)                        |
 | `vibe.status(section, text)`                        | Nothing (not a Result); see [Progress and messages](#progress-and-messages)         |
 | `vibe.message(level, text)`                         | Nothing (not a Result)                                                              |
+| `vibe.fatal(text)`                                  | Reports an error and stops the spell with a failed outcome                          |
 | `vibe.monotonicSeconds()`                           | Seconds on a monotonic clock (not a Result)                                         |
 | `vibe.isInteractive()`                              | Whether stdin and stdout are a terminal (not a Result)                              |
 | `vibe.tui.run(app)`                                 | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces) |
@@ -54,15 +55,15 @@ Check for an error before reading the value:
 ```lua
 local result = vibe.readFile("src/main.cpp")
 if result:has_error() then
-    vibe.message("error", "cannot read main.cpp: " .. result:error())
-    return false
+    vibe.fatal("cannot read main.cpp: " .. result:error())
 end
 
 local source = result:value()
 ```
 
-Calling `value()` directly is fine when a failure should stop the spell; the raised error names
-the problem. Functions that return nothing, such as `writeFile`, still return a Result: check
+Calling `value()` directly raises a Lua execution error if the operation failed. Use
+`vibe.fatal(result:error())` to report an expected input or file error as a failed spell.
+Functions that return nothing, such as `writeFile`, still return a Result: check
 `has_error()`, because `value()` raises an error on a Result that holds no value.
 
 ## Spell environment
@@ -829,6 +830,10 @@ and any other level raises a Lua error. Both write to stderr, or to the file giv
 `--log-file`, and choose an animated or plain format for the terminal, so spells should not use
 `print` for progress or diagnostics. Write `file:line: text` in messages about source code so
 editors and CI can link to the location.
+
+Use `vibe.fatal(text)` when the spell cannot continue. It displays an `error` message and
+immediately ends the spell with a failed outcome, without a Lua execution error. Unlike
+`vibe.message("error", text)`, it does not return to the caller.
 
 Use `vibe.monotonicSeconds()` to measure elapsed time between stages; its absolute value has
 no calendar meaning.

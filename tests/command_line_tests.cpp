@@ -3,7 +3,7 @@
 #include "app/command_line.hpp"
 #include "app/spells_command.hpp"
 #include "lua/lua_script_runner.hpp"
-#include "temp_fs.hpp"
+#include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
 
@@ -97,7 +97,7 @@ TEST(CommandLineTest, ReadsSpellHelpWithAnOptionalRoot)
 
 TEST(CommandLineTest, SpellHelpReadsTheNearestHeaderWithoutRunningTheSpell)
 {
-    TempFsGuard tempFs{"vibe_spell_help_test"};
+    TempDirectory tempFs{"vibe_spell_help_test"};
     tempFs.createFile(
         "spells/custom-help-test.lua",
         "-- Test help summary.\n"
