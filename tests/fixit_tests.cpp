@@ -15,12 +15,7 @@ namespace vibe::testing {
 namespace {
 
 class FixitTest : public ::testing::Test {
-protected:
-    TempDirectory const temporary_{"fixit_mutation_test"};
-    std::filesystem::path const file_ = temporary_.createFile("sample.cpp", "abcdef");
-    sol::state lua_;
-    lua::FixitSession session_;
-
+public:
     void
     add(std::size_t start,
         std::size_t end,
@@ -40,6 +35,12 @@ protected:
     {
         return *util::readFileContents(file_);
     }
+
+protected:
+    TempDirectory const temporary_{"fixit_mutation_test"};
+    std::filesystem::path const file_ = temporary_.createFile("sample.cpp", "abcdef");
+    sol::state lua_;
+    lua::FixitSession session_;
 };
 
 TEST_F(FixitTest, RejectsInvalidAndStaleRanges)
