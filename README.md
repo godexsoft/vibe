@@ -6,6 +6,7 @@
 [![codecov](https://codecov.io/gh/godexsoft/vibe/graph/badge.svg)](https://codecov.io/gh/godexsoft/vibe)
 [![mutants killed](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgodexsoft%2Fvibe%2Fbadge-data%2Fmutation.json)](https://github.com/godexsoft/vibe/actions/workflows/mutation.yml?query=branch%3Amain)
 [![last fuzzed](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgodexsoft%2Fvibe%2Fbadge-data%2Ffuzz.json)](https://github.com/godexsoft/vibe/actions/workflows/fuzz.yml?query=branch%3Amain)
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fgodexsoft%2Fvibe.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fgodexsoft%2Fvibe?ref=badge_shield)
 
 > **If you liked it, then you shoulda put a lint on it.**
 
@@ -167,3 +168,6 @@ to use `build/vibe` instead.
 
 Vibe is available under the [MIT License](LICENSE.md). [Third-party notices](THIRD_PARTY_NOTICES.md) list the
 dependencies and their licenses.
+
+
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fgodexsoft%2Fvibe.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fgodexsoft%2Fvibe?ref=badge_large)
