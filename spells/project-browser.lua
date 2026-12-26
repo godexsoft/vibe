@@ -12,15 +12,12 @@ local names = dofile(vibe.spellDir .. "/lib/names.lua")
 local signatures = dofile(vibe.spellDir .. "/lib/signatures.lua")
 local display = names.displayer(names.root(args.root_namespace or ""))
 
-local directories = {}
-for directory in (args.paths or "src"):gmatch("[^:]+") do
-    directories[#directories + 1] = directory
-end
-assert(#directories > 0, "paths must contain a directory")
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
-assert(#files > 0, "No C++ files found in paths")
+local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
+local files = codebase.files(args.paths or "src")
 vibe.status("Project browser", string.format("Parsing %d files", #files))
-local context = vibe.processSources(files, true):value()
+local processed = vibe.processSources(files, true)
+if processed:has_error() then vibe.fatal(processed:error()) end
+local context = processed:value()
 vibe.status("Project browser", "Building the outline")
 
 -- Shared helpers ---------------------------------------------------------------------------
@@ -579,7 +576,7 @@ local model = { tab = 1, query = "", scroll = 0 }
 
 if args.snapshot then
     local width, height = args.snapshot:match("^(%d+)x(%d+)$")
-    assert(width, "snapshot must look like 120x40")
+    if not width then vibe.fatal("snapshot must look like 120x40") end
     model.snapshotHeight = tonumber(height)
     for index, tab in ipairs(tabs) do
         if tab.title:lower() == (args.tab or ""):lower() then model.tab = index end

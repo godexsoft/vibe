@@ -9,6 +9,7 @@ local inputs = args.paths or defaultInputs
 local output = args.output or "output/html"
 -- Hide a namespace prefix when root_namespace is supplied. IDs and links stay full.
 local names = dofile(vibe.spellDir .. "/lib/names.lua")
+local paths = dofile(vibe.spellDir .. "/lib/paths.lua")
 local displayRootNamespace = names.root(args.root_namespace or "")
 
 -- Drop the display root namespace from every qualified name in name, such as in a signature.
@@ -144,28 +145,10 @@ local function render(template, data)
     return addScripts(template, renderMarkdownAlerts(html), data.rootPrefix)
 end
 
--- Drop "." and ".." segments; ".." that climbs above a relative path is kept.
-local function normalizePath(path)
-    local parts = {}
-    local absolute = path:sub(1, 1) == "/"
-    for part in path:gmatch("[^/]+") do
-        if part == ".." then
-            if #parts > 0 and parts[#parts] ~= ".." then
-                parts[#parts] = nil
-            elseif not absolute then
-                parts[#parts + 1] = ".."
-            end
-        elseif part ~= "." then
-            parts[#parts + 1] = part
-        end
-    end
-    return (absolute and "/" or "") .. table.concat(parts, "/")
-end
+local normalizePath = paths.normalize
 
 -- Normalized absolute path, resolving a relative path against the working directory.
-local function absolutePath(path)
-    return normalizePath(path:sub(1, 1) == "/" and path or ((os.getenv("PWD") or ".") .. "/" .. path))
-end
+local function absolutePath(path) return paths.absolute(path, os.getenv("PWD") or ".") end
 
 local runStarted = vibe.monotonicSeconds()
 local stageStarted, stageName = runStarted, nil
@@ -192,13 +175,16 @@ local dirs = {}
 for dir in inputs:gmatch("[^:]+") do
     dirs[#dirs + 1] = dir
 end
-local files = vibe.findFiles(dirs, patterns):value()
+if #dirs == 0 then vibe.fatal("paths must contain a source directory") end
+local files = vibe.findFiles(dirs, patterns)
+if files:has_error() then vibe.fatal(files:error()) end
+files = files:value()
 local sourceInputs = {}
 for _, file in ipairs(files) do
     if not normalizePath(file):find("/spells/templates/", 1, true) then sourceInputs[#sourceInputs + 1] = file end
 end
 files = sourceInputs
-assert(#files > 0, "No source files found")
+if #files == 0 then vibe.fatal("No source files found") end
 local firstInputIsProjectRoot = not vibe.readFile(dirs[1] .. "/README.md"):has_error()
 local rootDir = args.root or (firstInputIsProjectRoot and dirs[1] or (dirs[1] .. "/.."))
 local rootAbsolute = absolutePath(rootDir)
@@ -252,7 +238,9 @@ local function shortHash(value)
 end
 
 -- Project Markdown becomes authored pages.
-local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" }):value()
+local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" })
+if markdownFiles:has_error() then vibe.fatal(markdownFiles:error()) end
+markdownFiles = markdownFiles:value()
 local excludedMarkdown = {}
 for path in (args.exclude_markdown or ""):gmatch("[^:]+") do
     excludedMarkdown[#excludedMarkdown + 1] = path:gsub("/$", "")
@@ -284,7 +272,9 @@ for _, file in ipairs(markdownFiles) do
     end
 end
 timedStatus(string.format("Parsing %d files", #files))
-local project = vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute }):value()
+local project = vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute })
+if project:has_error() then vibe.fatal(project:error()) end
+project = project:value()
 local context = project:context()
 timedStatus("Preparing page data")
 local empty = {}
@@ -611,20 +601,10 @@ local routes, claimedRoutes =
 local function route(key, name, kind)
     if routes[key] then return routes[key] end
     assert(not routes.frozen, "Documentation route created after preparation: " .. key)
-    local parts, depth, start = {}, 0, 1
-    name = name or ""
-    for index = 1, #name - 1 do
-        local char = name:sub(index, index)
-        if char == "<" then
-            depth = depth + 1
-        elseif char == ">" and depth > 0 then
-            depth = depth - 1
-        elseif char == ":" and name:sub(index + 1, index + 1) == ":" and depth == 0 then
-            if index > start then parts[#parts + 1] = slug(name:sub(start, index - 1)) end
-            start = index + 2
-        end
+    local parts = names.components(name)
+    for index, part in ipairs(parts) do
+        parts[index] = slug(part)
     end
-    if start <= #name then parts[#parts + 1] = slug(name:sub(start)) end
     if #parts == 0 then parts[1] = slug(kind) end
     local base = table.concat(parts, "/")
     if kind == "namespace" then
@@ -1471,19 +1451,22 @@ write("entity.css", vibe.readFile(templateDir .. "entity.css"):value())
 timedStatus("Preparing source pages")
 local sourceJobs, sourceIncludes = {}, {}
 for _, source in ipairs(sourceFiles) do
-    local contents = vibe.readFile(source.file):value()
-    local job = sourceData(source.file, contents, source.url)
+    local contents = vibe.readFile(source.file)
+    if contents:has_error() then vibe.fatal(contents:error()) end
+    local job = sourceData(source.file, contents:value(), source.url)
     sourceIncludes[normalizePath(source.file)] = job.includes
     sourceJobs[#sourceJobs + 1] = job
 end
 timedStatus(string.format("Rendering %d source pages", #sourceJobs))
-local sourcePagesHtml = vibe.renderTemplatesParallel(templateDir .. "source.html", sourceJobs):value()
+local sourcePagesHtml = vibe.renderTemplatesParallel(templateDir .. "source.html", sourceJobs)
+if sourcePagesHtml:has_error() then vibe.fatal(sourcePagesHtml:error()) end
+sourcePagesHtml = sourcePagesHtml:value()
 for index, source in ipairs(sourceFiles) do
     write(source.url, addScripts("source", sourcePagesHtml[index], sourceJobs[index].rootPrefix))
 end
 timedStatus(string.format("Writing %d source pages and assets", #pendingWrites))
 local sourceWriteResult = vibe.writeFilesParallel(pendingWrites)
-if sourceWriteResult:has_error() then error(sourceWriteResult:error()) end
+if sourceWriteResult:has_error() then vibe.fatal(sourceWriteResult:error()) end
 pendingWrites = {}
 timedStatus("Preparing reference page data")
 -- File pages list the entities declared in the file and its include relationships.
@@ -2925,7 +2908,7 @@ end
 write("index.html", rewriteLinks(render("index", overview), readmePath))
 timedStatus(string.format("Writing %d reference pages and assets", #pendingWrites))
 local writeResult = vibe.writeFilesParallel(pendingWrites)
-if writeResult:has_error() then error(writeResult:error()) end
+if writeResult:has_error() then vibe.fatal(writeResult:error()) end
 
 -- Remove files the previous build listed in its manifest that this build no longer
 -- writes, such as pages of renamed symbols. Files Vibe did not write are left alone.
@@ -2948,7 +2931,7 @@ for path in sortedPairs(writtenPaths) do
     manifest[#manifest + 1] = path
 end
 local manifestResult = vibe.writeFile(manifestPath, table.concat(manifest, "\n") .. "\n")
-if manifestResult:has_error() then error(manifestResult:error()) end
+if manifestResult:has_error() then vibe.fatal(manifestResult:error()) end
 finishTiming()
 vibe.message(
     "info",

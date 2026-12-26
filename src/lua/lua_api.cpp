@@ -87,6 +87,8 @@ constexpr auto kRenderTemplatesParallelFunction = "renderTemplatesParallel";
 constexpr auto kProcessSourcesFunction = "processSources";
 constexpr auto kStatusFunction = "status";
 constexpr auto kMessageFunction = "message";
+constexpr auto kFatalFunction = "fatal";
+constexpr auto kErrorLevel = "error";
 constexpr auto kMonotonicSecondsFunction = "monotonicSeconds";
 constexpr auto kRegisteredApiLog = "Registered 'vibe' Lua API table and types";
 
@@ -165,13 +167,19 @@ reportMessage(std::string const& level, std::string const& message)
 {
     static constexpr auto kInfo = "info";
     static constexpr auto kWarn = "warn";
-    static constexpr auto kError = "error";
     static constexpr auto kMessageLevelMustBeInfoWarnOr = "message level must be info, warn, or error";
 
-    if (level != kInfo && level != kWarn && level != kError)
+    if (level != kInfo && level != kWarn && level != kErrorLevel)
         throw sol::error(kMessageLevelMustBeInfoWarnOr);
 
     output::message(output::MessageLevel{level}, output::MessageText{message});
+}
+
+[[noreturn]] void
+reportFatal(std::string const& message)
+{
+    reportMessage(kErrorLevel, message);
+    throw sol::error(sol::detail::direct_error, kFatalSignal);
 }
 
 double
@@ -493,6 +501,7 @@ registerVibeApi(sol::state_view lua)
     vibe[kParseType] = detail::parseTypeText;
     vibe[kStatusFunction] = reportStatus;
     vibe[kMessageFunction] = reportMessage;
+    vibe[kFatalFunction] = reportFatal;
     vibe[kMonotonicSecondsFunction] = monotonicSeconds;
     vibe[kIsInteractiveFunction] = output::isInteractive;
     vibe[kTuiTable] = detail::createTuiTable(lua);

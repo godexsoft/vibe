@@ -83,11 +83,13 @@ assert(
 )
 
 local function rejects(selection, message)
-    local ok, err = pcall(runner.select_checks, selection)
-    assert(not ok, ("'%s' should be rejected"):format(selection))
-    assert(tostring(err):find(message, 1, true), ("'%s': unexpected error %s"):format(selection, tostring(err)))
+    local selected, err = runner.select_checks(selection)
+    assert(not selected, ("'%s' should be rejected"):format(selection))
+    assert(err:find(message, 1, true), ("'%s': unexpected error %s"):format(selection, err))
 end
 rejects("", "must not be empty")
+local invalidType, invalidTypeError = runner.select_checks({ "doc" })
+assert(not invalidType and invalidTypeError == "checks must be a string")
 rejects("bogus", "Unknown check: bogus")
 rejects("*:-bogus", "Unknown check: bogus")
 rejects("-doc", "require leading '*'")
@@ -116,8 +118,10 @@ local testsRule = { { paths = { "tests" }, checks = { "magic-literals" } } }
 assert(#runner.active_ignores(testsRule, { "src", "tests" }) == 1, "scanning tests keeps a rule for tests")
 local layoutOnly = runner.active_ignores({ { paths = { "gen" }, checks = { "code-layout" } } }, { "src" })
 assert(layoutOnly[1].covers({ name = "code-layout" }) and not layoutOnly[1].covers({ name = "doc" }))
-local ok, err = pcall(runner.active_ignores, { { paths = { "gen" }, checks = { "bogus" } } }, { "src" })
-assert(not ok and tostring(err):find("unknown check: bogus", 1, true), tostring(err))
+local invalidIgnores, err = runner.active_ignores({ { paths = { "gen" }, checks = { "bogus" } } }, { "src" })
+assert(not invalidIgnores and err:find("unknown check: bogus", 1, true), err)
+local malformedIgnores, malformedError = runner.active_ignores({ { paths = { 42 }, checks = { "doc" } } }, { "src" })
+assert(not malformedIgnores and malformedError:find("invalid path", 1, true), malformedError)
 
 -- The runner builds the optional-access checker first; use-after-move must not keep its exit calls.
 local file = "tests/fixtures/lint_runner/flow_policy.cpp"

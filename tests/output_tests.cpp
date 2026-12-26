@@ -1,3 +1,4 @@
+#include "temp_directory.hpp"
 #include "util/detail/output_controller.hpp"
 #include "util/output.hpp"
 
@@ -15,8 +16,8 @@ namespace {
 
 TEST(OutputTest, WritesStatusMessagesAndLogLevelsToTheLogFile)
 {
-    auto const path = std::filesystem::temp_directory_path() / "vibe_output_mutation_test.log";
-    std::filesystem::remove(path);
+    TempDirectory const temp{"vibe_output_mutation_test"};
+    auto const path = temp.root() / "output.log";
 
     ASSERT_TRUE(output::setLogFile(path.string()).has_value());
 
@@ -46,8 +47,6 @@ TEST(OutputTest, WritesStatusMessagesAndLogLevelsToTheLogFile)
         "Build: Starting\nSection\nwarn: direct warning\ninfo: controller message\ninfo: while suspended\n"
         "warn: logged warning\nerror: logged error\nfatal: logged fatal\ndebug: logged debug\n"
     );
-
-    std::filesystem::remove(path);
 }
 
 }  // namespace

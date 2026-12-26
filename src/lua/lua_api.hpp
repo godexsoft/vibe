@@ -17,6 +17,11 @@
 namespace vibe::lua {
 
 /**
+ * @brief Internal Lua error token used to stop a spell after a fatal diagnostic.
+ */
+inline constexpr auto kFatalSignal = "\x1eVIBE_FATAL\x1e";
+
+/**
  * @brief Finds files matching specific patterns in the given directories
  *
  * @param state The current Lua state

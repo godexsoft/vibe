@@ -131,6 +131,10 @@ namespace".
 shared thread pool and `-v` adds debug logging; after the spell name, `--log-file PATH` keeps a log. To use Vibe as a
 pre-commit hook, see the [setup guide](docs/spells.md#pre-commit-hooks).
 
+**Spells are executable Lua, not sandboxed rules.** Running a repository's spells or hooks can execute code
+supplied by a contributor. Review spell changes before running them locally or in CI, and keep secrets and write
+credentials out of jobs that run unreviewed code. See [trusting spells in CI](docs/spells.md#trusting-spells-in-ci).
+
 ## Development
 
 Vibe builds with CMake inside a [Nix](https://nixos.org/) shell that provides the compilers and every

@@ -16,6 +16,7 @@ local args = vibe.args or {}
 local projectDir = (args.root or vibe.root or ".") .. "/.spells"
 local checks = {}
 local byName = {}
+local function invalid(message) return nil, message end
 
 local function discover(baseDir)
     local found = vibe.findFiles({ baseDir .. "/lib/lint_checks" }, { ".*\\.lua$" })
@@ -24,11 +25,10 @@ local function discover(baseDir)
     table.sort(paths)
     for _, path in ipairs(paths) do
         local check = dofile(path)
-        assert(
-            type(check) == "table" and type(check.name) == "string" and type(check.run) == "function",
-            path .. " must export name and run(env)"
-        )
-        assert(not byName[check.name], "Duplicate lint check: " .. check.name)
+        if type(check) ~= "table" or type(check.name) ~= "string" or type(check.run) ~= "function" then
+            return invalid(path .. " must export name and run(env)")
+        end
+        if byName[check.name] then return invalid("Duplicate lint check: " .. check.name) end
         check.path = path
         check.baseDir = baseDir
         checks[#checks + 1] = check
@@ -36,31 +36,34 @@ local function discover(baseDir)
     end
 end
 
-discover(bundledDir)
-discover(projectDir)
+local _, discoveryError = discover(bundledDir)
+if not discoveryError then
+    _, discoveryError = discover(projectDir)
+end
 
 -- The checks named by a `:`-separated selection: names, or `*` followed by `-name` exclusions.
 function M.select_checks(expression)
-    assert(expression ~= "", "checks must not be empty")
+    if type(expression) ~= "string" then return invalid("checks must be a string") end
+    if expression == "" then return invalid("checks must not be empty") end
     local selected = {}
     local first = true
     local all = false
     for token in (expression .. ":"):gmatch("(.-):") do
-        assert(token ~= "", "checks contains an empty name")
+        if token == "" then return invalid("checks contains an empty name") end
         if token == "*" then
-            assert(first, "'*' must be the first check")
+            if not first then return invalid("'*' must be the first check") end
             all = true
             for _, check in ipairs(checks) do
                 selected[check.name] = true
             end
         elseif token:sub(1, 1) == "-" then
-            assert(all, "check exclusions require leading '*'")
+            if not all then return invalid("check exclusions require leading '*'") end
             local name = token:sub(2)
-            assert(byName[name], "Unknown check: " .. name)
+            if not byName[name] then return invalid("Unknown check: " .. name) end
             selected[name] = nil
         else
-            assert(not all, "after '*' only exclusions are allowed")
-            assert(byName[token], "Unknown check: " .. token)
+            if all then return invalid("after '*' only exclusions are allowed") end
+            if not byName[token] then return invalid("Unknown check: " .. token) end
             selected[token] = true
         end
         first = false
@@ -69,7 +72,7 @@ function M.select_checks(expression)
     for _, check in ipairs(checks) do
         if selected[check.name] then ordered[#ordered + 1] = check end
     end
-    assert(#ordered > 0, "No checks selected")
+    if #ordered == 0 then return invalid("No checks selected") end
     return ordered
 end
 
@@ -82,9 +85,12 @@ local function split(text, separator)
 end
 
 local function findFiles(paths)
+    if type(paths) ~= "string" then return invalid("paths must be a string") end
     local dirs = split(paths, ":")
-    assert(#dirs > 0, "paths must contain a source directory")
-    return vibe.findFiles(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
+    if #dirs == 0 then return invalid("paths must contain a source directory") end
+    local found = vibe.findFiles(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
+    if found:has_error() then return invalid(found:error()) end
+    return found:value()
 end
 
 -- Whether a file lies at or below path, which may be relative to any scanned root, as tests/fixtures is.
@@ -125,13 +131,25 @@ end
 -- scan root lies strictly below it, so `paths=tests/fixtures/optional_access` still checks those files, while
 -- `paths=tests` keeps a rule for tests.
 function M.active_ignores(ignores, roots)
+    if ignores ~= nil and type(ignores) ~= "table" then return invalid("ignores must be a list of rules") end
     local active = {}
     for index, rule in ipairs(ignores or {}) do
-        assert(type(rule.paths) == "table" and #rule.paths > 0, ("ignore rule %d has no paths"):format(index))
-        assert(type(rule.checks) == "table" and #rule.checks > 0, ("ignore rule %d has no checks"):format(index))
+        if type(rule) ~= "table" or type(rule.paths) ~= "table" or #rule.paths == 0 then
+            return invalid(("ignore rule %d has no paths"):format(index))
+        end
+        if type(rule.checks) ~= "table" or #rule.checks == 0 then
+            return invalid(("ignore rule %d has no checks"):format(index))
+        end
+        for _, path in ipairs(rule.paths) do
+            if type(path) ~= "string" or path == "" then
+                return invalid(("ignore rule %d has an invalid path"):format(index))
+            end
+        end
         local covered = {}
         for _, name in ipairs(rule.checks) do
-            assert(name == "*" or byName[name], ("ignore rule %d names unknown check: %s"):format(index, name))
+            if name ~= "*" and not byName[name] then
+                return invalid(("ignore rule %d names unknown check: %s"):format(index, tostring(name)))
+            end
             covered[name] = true
         end
         local paths = {}
@@ -200,7 +218,9 @@ end
 function M.run(options)
     options = options or {}
     local args = vibe.args or {}
-    local enabled = M.select_checks(options.checks or args.checks or "*")
+    if discoveryError then vibe.fatal(discoveryError) end
+    local enabled, selectionError = M.select_checks(options.checks or args.checks or "*")
+    if not enabled then vibe.fatal(selectionError) end
     local needs = { tree = false, documentation = false, groupDocs = false, flow = false }
     local flowCount = 0
     for _, check in ipairs(enabled) do
@@ -209,17 +229,28 @@ function M.run(options)
         end
         if check.flow then flowCount = flowCount + 1 end
     end
-    assert(not (flowCount > 1 and args.report), "Use optional_report and move_report when both flow checks run")
+    if flowCount > 1 and args.report then
+        vibe.fatal("Use optional_report and move_report when both flow checks run")
+    end
 
     local paths = args.paths or options.paths or "src"
     local roots = args.files and {} or split(paths, ":")
-    local scanned = args.files and split(vibe.readFile(args.files):value(), "\n") or findFiles(paths)
+    local scanned, scanError
+    if args.files then
+        local contents = vibe.readFile(args.files)
+        if contents:has_error() then vibe.fatal(contents:error()) end
+        scanned = split(contents:value(), "\n")
+    else
+        scanned, scanError = findFiles(paths)
+        if not scanned then vibe.fatal(scanError) end
+    end
     scanned = sortedUnique(removeExcluded(scanned, args.exclude))
-    assert(#scanned > 0, "No C++ files to check")
+    if #scanned == 0 then vibe.fatal("No C++ files to check") end
 
     -- Each check gets the scanned files that none of its ignore rules match.
     -- ignores=off runs every check on every scanned file.
-    local ignores = M.active_ignores(args.ignores ~= "off" and options.ignores or nil, roots)
+    local ignores, ignoreError = M.active_ignores(args.ignores ~= "off" and options.ignores or nil, roots)
+    if not ignores then vibe.fatal(ignoreError) end
     for _, rule in ipairs(ignores) do
         local count = 0
         for _, file in ipairs(scanned) do
@@ -253,24 +284,33 @@ function M.run(options)
         targetsOf[check.name] = targets
     end
     used = sortedUnique(used)
-    assert(#used > 0, "Ignore rules in spells/lint.lua skip every scanned file; pass ignores=off to check them")
+    if #used == 0 then
+        vibe.fatal("Ignore rules in spells/lint.lua skip every scanned file; pass ignores=off to check them")
+    end
 
     -- Only files some check reads are parsed; symbol files and discovered includes only inform lookup.
     local sources
     if needs.flow and args.discover == "includes" then
         sources = { targets = used, discover = "includes" }
     else
-        sources = args.symbols and findFiles(args.symbols) or {}
+        if args.symbols then
+            sources, scanError = findFiles(args.symbols)
+            if not sources then vibe.fatal(scanError) end
+        else
+            sources = {}
+        end
         for _, file in ipairs(used) do
             sources[#sources + 1] = file
         end
         sources = sortedUnique(sources)
     end
-    local project = vibe.project(sources, {
+    local result = vibe.project(sources, {
         documentation = needs.documentation,
         distributeGroupDocs = needs.groupDocs,
         trees = needs.tree and sortedUnique(treeFiles) or false,
-    }):value()
+    })
+    if result:has_error() then vibe.fatal(result:error()) end
+    local project = result:value()
 
     local suppressionRules, suppressionIssues = {}, {}
     local function suppressed(file, line, check)
@@ -305,12 +345,14 @@ function M.run(options)
             local plugin = dofile(check.path)
             local originalMessage = vibe.message
             local originalAddFixit = vibe.addFixit
-            local warnings = 0
+            local warnings, errors = 0, 0
             vibe.message = function(level, message)
                 if level == "warn" then
                     local file, line = message:match("^(.-):(%d+):")
                     if file and suppressed(file, tonumber(line), check.name) then return end
                     warnings = warnings + 1
+                elseif level == "error" then
+                    errors = errors + 1
                 end
                 return originalMessage(level, message)
             end
@@ -337,7 +379,7 @@ function M.run(options)
             vibe.addFixit = originalAddFixit
             if not ok then error(result) end
             if result == false then
-                found = warnings > 0 or found
+                found = warnings > 0 or errors > 0 or found
             elseif type(result) == "table" then
                 found = emit(check, result, suppressed) or found
             end

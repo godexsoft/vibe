@@ -4,14 +4,9 @@
 assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
-local inputs = args.paths or "src"
 local output = args.output or "output/project-map"
-local directories = {}
-for directory in inputs:gmatch("[^:]+") do
-    directories[#directories + 1] = directory
-end
-assert(#directories > 0, "paths must contain a directory")
-assert(output ~= "", "output must not be empty")
+if output == "" then vibe.fatal("output must not be empty") end
+local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 
 -- Quote a value as a DOT string literal.
 local function dotString(value)
@@ -25,10 +20,11 @@ local function short(name) return name:match("([^:]+)$") or name end
 
 local function parentName(name) return name:match("^(.*)::[^:]+$") end
 
-local files = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }):value()
-assert(#files > 0, "No C++ files found in paths")
+local files = codebase.files(args.paths or "src")
 vibe.status("Project map", string.format("Parsing %d files", #files))
-local context = vibe.processSources(files):value()
+local processed = vibe.processSources(files)
+if processed:has_error() then vibe.fatal(processed:error()) end
+local context = processed:value()
 
 local nodes, edges = {}, {}
 
@@ -124,7 +120,7 @@ lines[#lines + 1] = "}"
 -- Write the DOT file, then render the SVG when Graphviz is installed.
 local dotFile, svgFile = output .. ".dot", output .. ".svg"
 local written = vibe.writeFile(dotFile, table.concat(lines, "\n") .. "\n")
-if written:has_error() then error(written:error()) end
+if written:has_error() then vibe.fatal(written:error()) end
 local command = "dot -Tsvg " .. shellString(dotFile) .. " -o " .. shellString(svgFile)
 local ok = os.execute(command .. " 2>/dev/null")
 if ok then

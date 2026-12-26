@@ -16,9 +16,9 @@
 #include "lua/detail/conversions.hpp"
 #include "lua/detail/native_context_lua.hpp"
 #include "lua/detail/plain_value.hpp"
-#include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
 #include "render/serialization.hpp"
+#include "temp_directory.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
 #include "util/treesitter_views.hpp"
@@ -508,9 +508,8 @@ TEST(DiscoveryTest, FollowsIncludesAndFallsBackForMissingQuotedInclude)
 
 TEST(DiscoveryTest, ReadsIncludeFlagsFromCompileDatabase)
 {
-    auto const root = std::filesystem::temp_directory_path() / "vibe_discovery_compile_flags_test";
-    OnScopeExit const cleanup{[root] { std::filesystem::remove_all(root); }};
-    std::filesystem::remove_all(root);
+    TempDirectory const temp{"vibe_discovery_compile_flags_test"};
+    auto const& root = temp.root();
     for (auto const& directory : {"src", "one", "two", "three"})
         std::filesystem::create_directories(root / directory);
 
@@ -541,10 +540,8 @@ TEST(DiscoveryTest, ReadsIncludeFlagsFromCompileDatabase)
 
 TEST(CompilationDatabaseTest, ParsesCommandQuotesAndPreservesOriginalBranchLines)
 {
-    auto const root = std::filesystem::temp_directory_path() / "vibe_compile_branches_test";
-    OnScopeExit const cleanup{[root] { std::filesystem::remove_all(root); }};
-    std::filesystem::remove_all(root);
-    std::filesystem::create_directories(root);
+    TempDirectory const temp{"vibe_compile_branches_test"};
+    auto const& root = temp.root();
     {
         std::ofstream stream(root / "sample.cpp");
         stream << "#if defined(ON)\nint yes;\n#else\nint no;\n#endif\n"
@@ -579,8 +576,8 @@ TEST(CompilationDatabaseTest, ParsesCommandQuotesAndPreservesOriginalBranchLines
 TEST(BranchStatesTest, AppliesSplitCompilerFlagsAndElifBranches)
 {
     using State = analysis::BranchState;
-    auto const file = std::filesystem::temp_directory_path() / "vibe_branch_flags_test.cpp";
-    OnScopeExit const cleanup{[file] { std::filesystem::remove(file); }};
+    TempDirectory const temp{"vibe_branch_flags_test"};
+    auto const file = temp.root() / "branch_flags.cpp";
     {
         std::ofstream stream(file);
         stream << "#if FEATURE /* disabled */\nint first;\n"
@@ -607,8 +604,8 @@ TEST(BranchStatesTest, AppliesSplitCompilerFlagsAndElifBranches)
 TEST(BranchStatesTest, TracksSourceDefinesAndForgetsUnknownBranchChanges)
 {
     using State = analysis::BranchState;
-    auto const file = std::filesystem::temp_directory_path() / "vibe_branch_defines_test.cpp";
-    OnScopeExit const cleanup{[file] { std::filesystem::remove(file); }};
+    TempDirectory const temp{"vibe_branch_defines_test"};
+    auto const file = temp.root() / "branch_defines.cpp";
     {
         std::ofstream stream(file);
         stream << "#define FLAG 1\n#ifdef FLAG\nint defined;\n#endif\n"

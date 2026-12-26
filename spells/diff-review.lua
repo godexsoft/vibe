@@ -17,8 +17,10 @@ local tui = vibe.tui
 -- Without a base the diff is the unstaged one, whose hunks can be staged.
 local base = args.base
 local initialMode = (args.view == "result" or args.view == "findings") and "lens" or args.view or "diff"
-assert(initialMode == "diff" or initialMode == "lens" or initialMode == "fixits", "view must be diff, lens, or fixits")
-assert(args.fix == nil, "diff-review applies selected fixes from the fixits view; omit fix=...")
+if initialMode ~= "diff" and initialMode ~= "lens" and initialMode ~= "fixits" then
+    vibe.fatal("view must be diff, lens, or fixits")
+end
+if args.fix ~= nil then vibe.fatal("diff-review applies selected fixes from the fixits view; omit fix=...") end
 -- Lines of code shown on each side of a change or finding in the lens.
 local kContext = 5
 local cppExtensions = { h = true, hh = true, hpp = true, hxx = true, ipp = true, cpp = true, cc = true, cxx = true }
@@ -26,16 +28,21 @@ local cppExtensions = { h = true, hh = true, hpp = true, hxx = true, ipp = true,
 local function shellQuote(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
 
 local function readCommand(command)
-    local pipe = assert(io.popen(command .. " 2>&1"))
+    local pipe, problem = io.popen(command .. " 2>&1")
+    if not pipe then error(problem or "Could not run " .. command, 0) end
     local output = pipe:read("a")
     local ok = pipe:close()
-    if not ok then error(command .. " failed:\n" .. output) end
+    if not ok then error(command .. " failed:\n" .. output, 0) end
     return output
 end
 
-local repositoryRoot = readCommand("git rev-parse --show-toplevel"):gsub("%s+$", "")
+local rootOk, repositoryRoot = pcall(readCommand, "git rev-parse --show-toplevel")
+if not rootOk then vibe.fatal(repositoryRoot) end
+repositoryRoot = repositoryRoot:gsub("%s+$", "")
 -- Diff paths are relative to the current directory (git diff --relative); fix paths are made to match them.
-local currentDirectory = repositoryRoot .. "/" .. readCommand("git rev-parse --show-prefix"):gsub("%s+$", "")
+local prefixOk, prefix = pcall(readCommand, "git rev-parse --show-prefix")
+if not prefixOk then vibe.fatal(prefix) end
+local currentDirectory = repositoryRoot .. "/" .. prefix:gsub("%s+$", "")
 
 -- The file's lines without their terminators, or nil when it cannot be read or is binary.
 local function readLines(path)
@@ -127,7 +134,8 @@ local function stageFile(file) readCommand("git add -- " .. shellQuote(file.path
 local function stageHunk(file, hunk)
     if file.untracked then return stageFile(file) end
     local patch = os.tmpname()
-    local handle = assert(io.open(patch, "w"))
+    local handle, problem = io.open(patch, "w")
+    if not handle then error(problem or "Could not write temporary patch", 0) end
     handle:write(table.concat(file.preamble, "\n"), "\n", table.concat(hunk.raw, "\n"), "\n")
     handle:close()
     local applied, problem = pcall(readCommand, "git apply --cached --whitespace=nowarn " .. shellQuote(patch))
@@ -143,12 +151,18 @@ local function lint(paths)
     if #paths == 0 then return byLine, count, nil end
 
     local list = os.tmpname()
-    local handle = assert(io.open(list, "w"))
+    local handle, problem = io.open(list, "w")
+    if not handle then error(problem or "Could not write temporary file list", 0) end
     handle:write(table.concat(paths, "\n"), "\n")
     handle:close()
 
-    local message, status, files = vibe.message, vibe.status, args.files
+    local message, status, fatal, files = vibe.message, vibe.status, vibe.fatal, args.files
+    local reportedError
     vibe.message = function(level, text)
+        if level == "error" then
+            reportedError = text
+            return
+        end
         if level ~= "warn" then return end
         local file, line, rest = text:match("^(.-):(%d+):(.*)$")
         if not file then return end
@@ -159,12 +173,16 @@ local function lint(paths)
         table.insert(byLine[key], finding)
         count = count + 1
     end
+    vibe.fatal = function(text)
+        reportedError = text
+        error(text, 0)
+    end
     vibe.status = function() end
     args.files = list
     local ok, failure = pcall(dofile, vibe.spellDir .. "/lint.lua")
-    vibe.message, vibe.status, args.files = message, status, files
+    vibe.message, vibe.status, vibe.fatal, args.files = message, status, fatal, files
     os.remove(list)
-    return byLine, count, not ok and tostring(failure) or nil
+    return byLine, count, not ok and tostring(failure) or reportedError
 end
 
 local function expandTabs(text) return (text:gsub("\r$", ""):gsub("\t", "    ")) end
@@ -517,7 +535,9 @@ local function activate(data, mode)
     return data
 end
 
-local model = activate(collect(), initialMode)
+local collected, data = pcall(collect)
+if not collected then vibe.fatal(tostring(data)) end
+local model = activate(data, initialMode)
 
 if not vibe.isInteractive() then
     for _, row in ipairs(model.rows) do
@@ -525,7 +545,7 @@ if not vibe.isInteractive() then
     end
     if model.failure then vibe.message("error", "lint failed: " .. model.failure) end
     vibe.message("info", ("%d finding(s) shown; %d in the linted files overall"):format(model.shown, model.total))
-    return model.shown == 0
+    return model.shown == 0 and not model.failure
 end
 
 local function view(state)
@@ -685,7 +705,12 @@ local function update(state, event)
     state.notice = nil
     -- Fresh analysis replaces every view; keep where f returns to.
     local function reload(mode)
-        local fresh = activate(collect(), mode)
+        local ok, data = pcall(collect)
+        if not ok then
+            state.notice = { text = tostring(data), color = "red" }
+            return state
+        end
+        local fresh = activate(data, mode)
         fresh.previousMode = state.previousMode
         return fresh
     end
