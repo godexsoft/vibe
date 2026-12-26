@@ -241,6 +241,7 @@ add_executable(
   tests/context_merger_tests.cpp
   tests/type_identity_tests.cpp
   tests/lua_api_tests.cpp
+  tests/fixit_tests.cpp
   tests/treesitter_views_tests.cpp
   tests/spell_catalog_tests.cpp
   tests/command_line_tests.cpp
