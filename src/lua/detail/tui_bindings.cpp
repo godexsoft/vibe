@@ -9,6 +9,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 #include <sol/sol.hpp>
 
 #include <array>
@@ -64,6 +65,20 @@ constexpr auto kList = "list";
 constexpr auto kInput = "input";
 constexpr auto kSeparator = "separator";
 constexpr auto kFiller = "filler";
+constexpr auto kMouse = "mouse";
+constexpr auto kX = "x";
+constexpr auto kY = "y";
+constexpr auto kButton = "button";
+constexpr auto kMotion = "motion";
+constexpr auto kWheelUp = "wheel_up";
+constexpr auto kWheelDown = "wheel_down";
+constexpr auto kOther = "other";
+constexpr auto kPressed = "pressed";
+constexpr auto kReleased = "released";
+constexpr auto kMoved = "moved";
+constexpr auto kSize = "size";
+constexpr auto kWidth = "width";
+constexpr auto kHeight = "height";
 
 namespace {
 
@@ -314,14 +329,44 @@ toElement(sol::object const& object)
 }
 
 /**
- * @brief The event table passed to `update`, or empty for events spells do not see, such as mouse moves.
+ * @brief The keyboard or mouse event table passed to `update`.
  */
 std::optional<sol::table>
-eventTable(sol::state_view lua, ftxui::Event const& event)
+eventTable(sol::state_view lua, ftxui::Event event)
 {
     static constexpr auto kKey = "key";
     static constexpr auto kCharacter = "character";
     constexpr char kLastControlKey = 26;
+
+    if (event.is_mouse()) {
+        auto const& mouse = event.mouse();
+        auto const button = [&] {
+            switch (mouse.button) {
+                case ftxui::Mouse::Left:
+                    return kLeft;
+                case ftxui::Mouse::Right:
+                    return kRight;
+                case ftxui::Mouse::WheelUp:
+                    return kWheelUp;
+                case ftxui::Mouse::WheelDown:
+                    return kWheelDown;
+                default:
+                    return kOther;
+            }
+        }();
+        auto const motion = [&] {
+            switch (mouse.motion) {
+                case ftxui::Mouse::Pressed:
+                    return kPressed;
+                case ftxui::Mouse::Released:
+                    return kReleased;
+                default:
+                    return kMoved;
+            }
+        }();
+
+        return lua.create_table_with(kKey, kMouse, kX, mouse.x, kY, mouse.y, kButton, button, kMotion, motion);
+    }
 
     for (auto const& [known, name] : namedKeys()) {
         if (event == known)
@@ -521,6 +566,10 @@ createTuiTable(sol::state_view lua)
         return sol::state_view(state).create_table_with(kQuitMarker, true, kValue, value);
     };
     tui[kRender] = render;
+    tui[kSize] = [](sol::this_state state) {
+        auto const dimensions = ftxui::Terminal::Size();
+        return sol::state_view(state).create_table_with(kWidth, dimensions.dimx, kHeight, dimensions.dimy);
+    };
     tui[kRun] = run;
 
     return tui;
