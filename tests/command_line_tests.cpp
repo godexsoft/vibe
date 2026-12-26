@@ -97,7 +97,7 @@ TEST(CommandLineTest, ReadsSpellHelpWithAnOptionalRoot)
 
 TEST(CommandLineTest, SpellHelpReadsTheNearestHeaderWithoutRunningTheSpell)
 {
-    TempDirectory tempFs{"vibe_spell_help_test"};
+    TempDirectory const tempFs{"vibe_spell_help_test"};
     tempFs.createFile(
         "spells/custom-help-test.lua",
         "-- Test help summary.\n"
