@@ -557,6 +557,7 @@ by name (space-separated words must all match), choose with the arrow keys, and 
 open the location in `$VISUAL`, `$EDITOR`, or `vi`; Esc leaves without opening anything. Without
 a terminal, or with `query=text`, it prints the matching symbols as TSV, like `symbol-jump`. It is
 built on the [terminal interface API](lua_api.md#terminal-interfaces).
+You can also click a row to select it, click it again to open it, and use the mouse wheel to move.
 
 ## Interactive project browser
 
@@ -577,6 +578,8 @@ documentation, parameters, and, for records, bases, fields, and member functions
 | Ctrl-D, Ctrl-U          | Scroll the details                                 |
 | Enter                   | Open the selection in your editor, then return     |
 | `q`, Esc                | Leave                                              |
+
+You can click tabs or rows, click a selected row again to open it, and use the mouse wheel to move.
 
 `root_namespace` shortens displayed names as it does for `html-doc`. Without a terminal the spell
 prints the namespace outline with what each namespace holds; `snapshot=120x40 [tab=classes]
@@ -680,6 +683,8 @@ intended for project-specific checks rather than compiler diagnostics.
 
 ```sh
 ./build/vibe cast architecture paths=src root=. rules=.spells/architecture-rules.lua
+./build/vibe cast architecture-explorer paths=src rules=.spells/architecture-rules.lua
+./build/vibe cast architecture-explorer paths=src from=app to=render
 ./build/vibe cast api-changes paths=src public_paths=include snapshot=api-baseline.txt
 ./build/vibe cast api-changes paths=src public_paths=include baseline=api-baseline.txt
 ./build/vibe cast change-impact paths=src 'symbols=::project::Widget,::project::run'
@@ -706,6 +711,18 @@ return {
 A module may include a module at the same or a lower level. `private = true` also forbids
 cross-module includes into `detail`. Unlike a comparison of include
 counts, the check reports concrete offending files and detects longer cycles.
+
+`architecture-explorer` has four views: modules, files, types, and calls. Press 1–4 to switch;
+select a source and destination with Enter to see the shortest dependency path and the source
+locations behind each hop. Module and file views use resolved includes. Type relationships
+come from inheritance, fields, and member signatures. The calls view links files through
+unambiguous resolved calls and names the called symbol at each site. `/` filters entries,
+Escape clears the filter or selection, and Ctrl-D/Ctrl-U scroll the explanation. Click a tab
+to switch views; click a row to select it and click it again to choose it as source or target.
+The mouse wheel moves through the list. For a
+noninteractive report, pass `view=modules|files|types|calls from=NAME to=NAME`;
+`snapshot=120x40` renders one screen. These are best-effort source relationships, so an
+absent path does not prove that two parts of the program are independent.
 
 `api-changes` stores a sorted declaration inventory from public headers.
 Comparison reports additions and fails for removed or changed declarations;

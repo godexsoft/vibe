@@ -100,25 +100,26 @@ namespace".
 
 ## Bundled spells
 
-| Spell                   | What it does                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `lint`                  | Runs every lint check over one shared project, with optional fixits             |
-| `diff-review`           | Reviews your diff with lint findings: stage hunks, view code in context, fix    |
-| `lint-doc`              | Reports broken documentation comments                                           |
-| `check-doc`             | Audits public API documentation coverage                                        |
-| `check-examples`        | Compiles the C++ examples in doc comments                                       |
-| `check-use-after-move`  | Reports uses of a variable after `std::move`                                    |
-| `check-optional-access` | Reports `std::optional` dereferences with no earlier check                      |
-| `architecture`          | Checks include dependencies for cycles and module boundaries                    |
-| `api-changes`           | Compares the public API against a saved baseline                                |
-| `change-impact`         | Lists the callers and derived records affected by a change                      |
-| `html-doc`              | Generates a multipage HTML reference site with search                           |
-| `xml-doc`               | Emits Doxygen-compatible XML for [Znai](docs/znai.md)                           |
-| `llm-doc`               | Writes compact, source-linked context for coding agents                         |
-| `project-map`           | Maps namespaces and records with Graphviz                                       |
-| `symbol-jump`           | Emits a symbol index for fzf                                                    |
-| `symbol-browser`        | Browses symbols in a terminal interface and opens the chosen one in your editor |
-| `project-browser`       | Explores namespaces, classes, functions, and concepts in a terminal interface   |
+| Spell                   | What it does                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `lint`                  | Runs every lint check over one shared project, with optional fixits              |
+| `diff-review`           | Reviews your diff with lint findings: stage hunks, view code in context, fix     |
+| `lint-doc`              | Reports broken documentation comments                                            |
+| `check-doc`             | Audits public API documentation coverage                                         |
+| `check-examples`        | Compiles the C++ examples in doc comments                                        |
+| `check-use-after-move`  | Reports uses of a variable after `std::move`                                     |
+| `check-optional-access` | Reports `std::optional` dereferences with no earlier check                       |
+| `architecture`          | Checks include dependencies for cycles and module boundaries                     |
+| `architecture-explorer` | Explores module, file, type, and call dependencies with source evidence in a TUI |
+| `api-changes`           | Compares the public API against a saved baseline                                 |
+| `change-impact`         | Lists the callers and derived records affected by a change                       |
+| `html-doc`              | Generates a multipage HTML reference site with search                            |
+| `xml-doc`               | Emits Doxygen-compatible XML for [Znai](docs/znai.md)                            |
+| `llm-doc`               | Writes compact, source-linked context for coding agents                          |
+| `project-map`           | Maps namespaces and records with Graphviz                                        |
+| `symbol-jump`           | Emits a symbol index for fzf                                                     |
+| `symbol-browser`        | Browses symbols in a terminal interface and opens the chosen one in your editor  |
+| `project-browser`       | Explores namespaces, classes, functions, and concepts in a terminal interface    |
 
 ## Running spells
 
