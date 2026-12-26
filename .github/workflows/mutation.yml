@@ -91,6 +91,6 @@ jobs:
             mutation-report/vibe_tests.txt | tail -n 1)
           test -n "$score"
           jq -n --arg score "$score" \
-            '{schemaVersion: 1, label: "mutants killed", message: ($score + "%"), color: "blue"}' \
+            '{schemaVersion: 1, label: "Mutants killed", message: ($score + "%"), color: "blue"}' \
             > mutation-badge.json
           .github/scripts/publish-badge.sh mutation mutation-badge.json
