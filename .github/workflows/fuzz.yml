@@ -141,7 +141,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           jq -n --arg date "$(date -u +%Y-%m-%d)" \
-            '{schemaVersion: 1, label: "last fuzzed", message: $date, color: "blue"}' \
+            '{schemaVersion: 1, label: "Last fuzzed", message: $date, color: "blue"}' \
             > fuzz-badge.json
           .github/scripts/publish-badge.sh fuzz fuzz-badge.json
 
