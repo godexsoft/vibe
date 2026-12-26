@@ -873,6 +873,11 @@ keep a model it changed in place. Returning `vibe.tui.quit(value)` ends the inte
 `run` returns `value`; Ctrl-C ends it with `nil`. An error in `view` or `update` ends it and is
 raised from `run` once the terminal is restored.
 
+Mouse input arrives as `event.key == "mouse"`, with zero-based `x` and `y`, `button` (`left`,
+`right`, `wheel_up`, `wheel_down`, or `other`), and `motion` (`pressed`, `released`, or `moved`).
+`vibe.tui.size()` returns the terminal's `width` and `height` in cells for layouts that need
+to map clicks to rows.
+
 While the interface runs, status lines and messages are held and shown after it ends.
 `run` raises an error without a terminal, so check `vibe.isInteractive()` first and fall back to
 plain output in pipes and CI. `vibe.tui.render(view, width, height)` draws a view as plain text

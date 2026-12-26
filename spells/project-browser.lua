@@ -3,6 +3,7 @@
 -- Tab or 1-5 switch tabs, / searches, arrows move, left and right fold the trees, Ctrl-D and Ctrl-U
 -- scroll the details, Enter opens the selection in your editor and comes back, q leaves. Without a terminal it prints a namespace outline;
 -- snapshot=WIDTHxHEIGHT [tab=classes] prints one rendered screen instead.
+-- Click tabs or rows to select them; click a selected row again to open it. The mouse wheel moves through the list.
 assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
@@ -36,8 +37,6 @@ local kKindColors = {
 }
 local kListWidth = 34
 local kMaxListed = 40
--- Rows built around the selection; the list never draws more than a screen's worth.
-local kRowWindow = 200
 
 local cwd = (os.getenv("PWD") or ".") .. "/"
 
@@ -386,10 +385,9 @@ local function rowElement(row)
 end
 
 -- A window of rows around the selection, and the selection's index inside it.
-local function windowed(rows, selected)
-    local first = math.max(1, selected - kRowWindow // 2)
-    local last = math.min(#rows, first + kRowWindow - 1)
-    first = math.max(1, last - kRowWindow + 1)
+local function windowed(rows, selected, capacity)
+    local first = math.max(1, math.min(selected - capacity // 2, #rows - capacity + 1))
+    local last = math.min(#rows, first + capacity - 1)
     local shown = {}
     for index = first, last do
         shown[#shown + 1] = rowElement(rows[index])
@@ -412,7 +410,10 @@ end
 local function view(model)
     local tab = tabs[model.tab]
     local rows = rowsOf(model, tab)
-    local items, selected = windowed(rows, tab.selected)
+    local height = model.snapshotHeight or tui.size().height
+    local capacity = math.max(1, height - (tab.search and 8 or 6))
+    local items, selected = windowed(rows, tab.selected, capacity)
+    model.first, model.visible = tab.selected - selected + 1, #items
     local left = {}
     if tab.search then
         left[#left + 1] = tui.hbox({
@@ -440,7 +441,7 @@ local function view(model)
                 tui.text(position, { dim = true }),
                 tui.filler(),
                 tui.text(
-                    "tab/1-5 switch · / search · ←→ fold · ^d/^u scroll · ⏎ open · q leave",
+                    "tab/1-5 · / search · click select · ←→ fold · ^d/^u scroll · ⏎ open · q quit",
                     { dim = true }
                 ),
             }),
@@ -479,6 +480,38 @@ local function update(model, event)
     local key = event.key
     local tab = tabs[model.tab]
     local rows = rowsOf(model, tab)
+    if key == "mouse" then
+        if event.button == "wheel_up" or event.button == "wheel_down" then
+            selectRow(tab, rows, tab.selected + (event.button == "wheel_up" and -3 or 3))
+            model.scroll = 0
+            return
+        end
+        if event.button ~= "left" or event.motion ~= "pressed" then return end
+        if event.y == 1 then
+            local x = 1
+            for index, candidate in ipairs(tabs) do
+                local width = #string.format(" %d %s ", index, candidate.title)
+                if event.x >= x and event.x < x + width then
+                    model.tab, model.scroll = index, 0
+                    return
+                end
+                x = x + width
+            end
+        end
+        if tab.search and event.y == 3 and event.x >= 3 and event.x <= kListWidth then return end
+        local top = tab.search and 5 or 3
+        if event.x >= 1 and event.x <= kListWidth and event.y >= top and event.y < top + (model.visible or 0) then
+            local index = (model.first or 1) + event.y - top
+            if index == tab.selected then
+                local row = rows[index]
+                if row and where(row.entry.item) then return tui.quit(row.entry) end
+            else
+                selectRow(tab, rows, index)
+            end
+            model.scroll = 0
+        end
+        return
+    end
     if key == "ctrl+d" or key == "ctrl+u" then
         model.scroll = math.max(0, model.scroll + (key == "ctrl+d" and 3 or -3))
         return
@@ -544,6 +577,7 @@ local model = { tab = 1, query = "", scroll = 0 }
 if args.snapshot then
     local width, height = args.snapshot:match("^(%d+)x(%d+)$")
     if not width then vibe.fatal("snapshot must look like 120x40") end
+    model.snapshotHeight = tonumber(height)
     for index, tab in ipairs(tabs) do
         if tab.title:lower() == (args.tab or ""):lower() then model.tab = index end
     end
