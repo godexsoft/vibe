@@ -1,4 +1,5 @@
 -- Emit a symbol index as TSV for fzf and other terminal tools.
+-- Usage: vibe cast symbol-jump [paths=src]
 -- Pass paths= with colon-separated source directories (default: src).
 assert(vibe, "Vibe Lua API is unavailable")
 

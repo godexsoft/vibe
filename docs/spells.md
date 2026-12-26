@@ -25,6 +25,18 @@ the first line of its header comment, and the files of the same name it hides:
 ./build/vibe ../my-project spells
 ```
 
+`vibe help <name>` displays the nearest spell's header documentation without executing it:
+
+```sh
+./build/vibe help architecture
+./build/vibe ../my-project help architecture
+```
+
+The help command prints the first comment as a summary, `Usage:` or `Example:` lines as
+invocations, the `key=value` parameters found in those lines, and the remaining header comments
+as notes. Values in usage lines are examples, not necessarily defaults. Add a `Usage:` comment
+near the top of a custom spell to make it appear in help.
+
 The container image sets `VIBE_BUNDLED_SPELLS` to the spells shipped in the
 image. Mount a project at `/src`; its `spells/` and `.spells/` then take precedence
 over the bundled versions. On macOS, `tools/build-container.sh` builds the Linux

@@ -4,6 +4,7 @@
 #include "lua/lua_types.hpp"
 #include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
+#include "temp_fs.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
 
@@ -29,7 +30,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <system_error>  // For std::error_code
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -37,65 +37,6 @@ namespace fs = std::filesystem;
 using vibe::lua::LuaResult;
 
 namespace vibe::testing {
-
-class TempFsGuard {
-public:
-    TempFsGuard(std::string baseName = "lua_api_test_tmp")
-        : root_(fs::temp_directory_path() / baseName)
-    {
-        fs::remove_all(root_);
-        fs::create_directories(root_);
-        spdlog::debug("Created temp directory: {}", root_.string());
-    }
-    ~TempFsGuard()
-    {
-        std::error_code ec;
-        fs::remove_all(root_, ec);
-
-        if (ec) {
-            spdlog::error("Failed to remove temp directory {}: {}", root_.string(), ec.message());
-        } else {
-            spdlog::debug("Removed temp directory: {}", root_.string());
-        }
-    }
-    TempFsGuard(TempFsGuard const&) = delete;
-    TempFsGuard&
-    operator=(TempFsGuard const&) = delete;
-    TempFsGuard(TempFsGuard&&) = delete;
-    TempFsGuard&
-    operator=(TempFsGuard&&) = delete;
-    [[nodiscard]] fs::path
-    root() const
-    {
-        return root_;
-    }
-    fs::path
-    createFile(fs::path const& relativePath, std::string const& content = "")
-    {
-        fs::path fullPath = root_ / relativePath;
-        fs::create_directories(fullPath.parent_path());
-        std::ofstream file(fullPath);
-        if (!file)
-            throw std::runtime_error("Failed to create temp file: " + fullPath.string());
-
-        file << content;
-        spdlog::debug("Created temp file: {}", fullPath.string());
-
-        return fullPath;
-    }
-    fs::path
-    createDir(fs::path const& relativePath)
-    {
-        fs::path fullPath = root_ / relativePath;
-        fs::create_directories(fullPath);
-        spdlog::debug("Created temp directory: {}", fullPath.string());
-
-        return fullPath;
-    }
-
-private:
-    fs::path root_;
-};
 
 // Helper to safely call a method on the LuaResult userdata via Lua pcall
 sol::protected_function_result

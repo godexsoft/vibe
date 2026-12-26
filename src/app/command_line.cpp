@@ -35,6 +35,7 @@ namespace {
 constexpr auto kProgramName = "vibe";
 constexpr auto kCastCommand = "cast";
 constexpr auto kSpellsCommand = "spells";
+constexpr auto kHelpCommand = "help";
 constexpr auto kSpellArguments = "spell";
 constexpr auto kSpellOption = "--spell";
 constexpr auto kVerboseOption = "--verbose";
@@ -122,7 +123,7 @@ takeSpellRoot(std::vector<std::string>& arguments)
         if (word->starts_with('-'))
             continue;
 
-        if (*word == kCastCommand || *word == kSpellsCommand)
+        if (*word == kCastCommand || *word == kSpellsCommand || *word == kHelpCommand)
             return std::nullopt;
 
         auto root = std::move(*word);
@@ -207,6 +208,7 @@ parseCommandLine(std::span<char* const> argv)
         "to .\n"
         "  vibe cast --spell <path> [key=value...]   runs the Lua file at <path>\n"
         "  vibe [root] spells                        lists the spells a cast can name\n"
+        "  vibe [root] help <spell>                  shows a spell's usage and parameters\n"
         "A named spell is searched for in <root>/spells/, <root>/.spells/, "
         "~/.config/vibe/spells/\n"
         "~/.vibe/spells/, $VIBE_BUNDLED_SPELLS, and installed share/vibe/spells, in that order.";
@@ -218,6 +220,8 @@ parseCommandLine(std::span<char* const> argv)
     static constexpr auto kAppendStatusAndMessagesToALog = "Append status and messages to a log file";
     static constexpr auto kListTheSpellsACastCanName =
         "List the spells a cast can name, nearest first where names repeat";
+    static constexpr auto kShowSpellHelp = "Show the usage and parameters from a spell's header comments";
+    static constexpr auto kSpellMetavar = "spell";
     static constexpr auto kVerboseShortOption = "-v";
     static constexpr auto kEnableVerboseOutputLogging = "Enable verbose output logging";
     static constexpr auto kPrintTheVersionAndExit = "Print the version and exit";
@@ -244,6 +248,12 @@ parseCommandLine(std::span<char* const> argv)
     argparse::ArgumentParser catalog(kSpellsCommand);
     catalog.add_description(kListTheSpellsACastCanName);
     program.add_subparser(catalog);
+
+    argparse::ArgumentParser help(kHelpCommand);
+    help.add_description(kShowSpellHelp);
+    help.add_argument(kSpellArguments).nargs(1).metavar(kSpellMetavar);
+
+    program.add_subparser(help);
 
     program.add_argument(kVerboseShortOption, kVerboseOption)
         .default_value(false)
@@ -279,10 +289,14 @@ parseCommandLine(std::span<char* const> argv)
     if (program.get<bool>(kVersionOption))
         return commandLine;
 
-    auto const commandUsed = program.is_subcommand_used(cast) || program.is_subcommand_used(catalog);
+    auto const commandUsed =
+        program.is_subcommand_used(cast) || program.is_subcommand_used(catalog) || program.is_subcommand_used(help);
     if (root.has_value() && !std::filesystem::is_directory(*root)) {
-        if (!commandUsed)
-            return std::unexpected(AppError{std::format("Unknown command '{}'; use 'cast' or 'spells'.", *root)});
+        if (!commandUsed) {
+            return std::unexpected(
+                AppError{std::format("Unknown command '{}'; use 'cast', 'spells', or 'help'.", *root)}
+            );
+        }
 
         return std::unexpected(AppError{std::format("Spell root '{}' is not a directory.", *root)});
     }
@@ -292,10 +306,19 @@ parseCommandLine(std::span<char* const> argv)
         return commandLine;
     }
 
+    if (program.is_subcommand_used(help)) {
+        auto const name = help.get<std::string>(kSpellArguments);
+        if (!spells::isValidName(name))
+            return std::unexpected(AppError{std::format("Invalid spell name '{}'.", name)});
+
+        commandLine.command = HelpCommand{.root = root.value_or(kCurrentDirectory), .spell = name};
+        return commandLine;
+    }
+
     if (!program.is_subcommand_used(cast)) {
         if (root.has_value()) {
             return std::unexpected(
-                AppError{std::format("Expected 'cast' or 'spells' after the spell root '{}'.", *root)}
+                AppError{std::format("Expected 'cast', 'spells', or 'help' after the spell root '{}'.", *root)}
             );
         }
 

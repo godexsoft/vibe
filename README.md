@@ -34,6 +34,7 @@ From the root of a C++ project:
 
 ```sh
 vibe spells                                              # list the spells you can cast
+vibe help lint                                           # show a spell's usage and parameters
 vibe cast lint paths=src                                 # run every lint check
 vibe cast check-doc paths=include                        # audit public API documentation
 vibe cast html-doc paths=include root=. output=api-docs  # generate an HTML reference site
@@ -126,6 +127,8 @@ namespace".
 `vibe cast <name>` looks for `<name>.lua` in `spells/` and `.spells/`, then `~/.config/vibe/spells/`,
 `~/.vibe/spells/`, and the bundled spells. `vibe spells` shows which one wins. Run any Lua file with
 `vibe cast --spell path/to/spell.lua`.
+`vibe help <name>` reads the winning spell's header comments and prints its usage, parameters,
+and notes without running it. Pass a spell root before `help` to look in another project.
 
 `vibe cast` exits with 0 on success and 1 on findings or failure. Before `cast`, `-j N` sets the size of the
 shared thread pool and `-v` adds debug logging; after the spell name, `--log-file PATH` keeps a log. To use Vibe as a
