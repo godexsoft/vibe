@@ -1,7 +1,9 @@
 #include "app/app_error.hpp"
 #include "app/application.hpp"
 #include "app/command_line.hpp"
+#include "app/spells_command.hpp"
 #include "lua/lua_script_runner.hpp"
+#include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
 
@@ -24,6 +26,7 @@ TEST(ApplicationTest, DistinguishesSpellFailureFromExecutionError)
 }
 
 using app::CastCommand;
+using app::HelpCommand;
 using app::SpellArguments;
 using app::SpellsCommand;
 using app::VersionCommand;
@@ -78,6 +81,45 @@ TEST(CommandLineTest, TakesASpellRootBeforeTheCommand)
     EXPECT_EQ(std::get<SpellsCommand>(parsed->command).root, root);
 }
 
+TEST(CommandLineTest, ReadsSpellHelpWithAnOptionalRoot)
+{
+    auto const direct = parse({"help", "lint"});
+    ASSERT_TRUE(direct) << direct.error();
+    EXPECT_EQ(std::get<HelpCommand>(direct->command).root, ".");
+    EXPECT_EQ(std::get<HelpCommand>(direct->command).spell, "lint");
+
+    auto const root = std::filesystem::temp_directory_path().string();
+    auto const rooted = parse({root.c_str(), "help", "lint-doc"});
+    ASSERT_TRUE(rooted) << rooted.error();
+    EXPECT_EQ(std::get<HelpCommand>(rooted->command).root, root);
+    EXPECT_EQ(std::get<HelpCommand>(rooted->command).spell, "lint-doc");
+}
+
+TEST(CommandLineTest, SpellHelpReadsTheNearestHeaderWithoutRunningTheSpell)
+{
+    TempDirectory const tempFs{"vibe_spell_help_test"};
+    tempFs.createFile(
+        "spells/custom-help-test.lua",
+        "-- Test help summary.\n"
+        "-- Usage: vibe cast custom-help-test [from=NAME to=NAME]\n"
+        "-- More detail.\n"
+        "error('must not run')\n"
+    );
+
+    ::testing::internal::CaptureStdout();
+    auto const result = app::execute(HelpCommand{.root = tempFs.root(), .spell = "custom-help-test"});
+    auto const printed = ::testing::internal::GetCapturedStdout();
+
+    ASSERT_TRUE(result) << result.error();
+    EXPECT_NE(printed.find("Test help summary."), std::string::npos);
+    EXPECT_NE(printed.find("Test help summary.\n\nUsage:\n"), std::string::npos);
+    EXPECT_NE(printed.find("vibe cast custom-help-test [from=NAME to=NAME]"), std::string::npos);
+    EXPECT_NE(printed.find("to (optional)"), std::string::npos);
+    EXPECT_NE(printed.find("\n\nParameters:\n"), std::string::npos);
+    EXPECT_NE(printed.find("More detail."), std::string::npos);
+    EXPECT_NE(printed.find("\n\nSource: "), std::string::npos);
+}
+
 TEST(CommandLineTest, ReadsTheThreadCountInEverySpelling)
 {
     for (auto const& words : {
@@ -125,6 +167,7 @@ TEST(CommandLineTest, RejectsMalformedCommandLines)
     expectError({}, "Choose a spell");
     expectError({"cast"}, "Choose a spell");
     expectError({"cast", "bad name"}, "Invalid spell name 'bad name'");
+    expectError({"help", "bad name"}, "Invalid spell name 'bad name'");
     expectError({"cast", "lint-doc", "paths"}, "Invalid spell argument 'paths'");
     expectError({"cast", "lint-doc", "=value"}, "Invalid spell argument '=value'");
     expectError({"cast", "lint-doc", "bad.key=value"}, "Invalid spell argument 'bad.key=value'");

@@ -1,4 +1,5 @@
 -- Map namespaces and records, then render the DOT file with Graphviz when available.
+-- Usage: vibe cast project-map [paths=src] [output=output/project-map]
 -- paths= selects colon-separated source directories.
 -- output= selects the output basename (default: output/project-map).
 assert(vibe, "Vibe Lua API is unavailable")

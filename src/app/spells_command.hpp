@@ -19,4 +19,13 @@ namespace vibe::app {
 std::expected<lua::ScriptOutcome, AppError>
 execute(SpellsCommand const& command);
 
+/**
+ * @brief Prints the nearest named spell's header help without executing it.
+ *
+ * @param command The spell name and search root
+ * @return Success, or an error when the spell cannot be found
+ */
+std::expected<lua::ScriptOutcome, AppError>
+execute(HelpCommand const& command);
+
 }  // namespace vibe::app

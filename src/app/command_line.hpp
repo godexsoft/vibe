@@ -59,6 +59,21 @@ struct SpellsCommand {
 };
 
 /**
+ * @brief `vibe [root] help <spell>`: prints a spell's header documentation.
+ */
+struct HelpCommand {
+    /**
+     * @brief The spell root searched before user and bundled spells.
+     */
+    std::filesystem::path root;
+
+    /**
+     * @brief The name of the spell whose header is shown.
+     */
+    std::string spell;
+};
+
+/**
  * @brief `vibe --version`.
  */
 struct VersionCommand {};
@@ -66,7 +81,7 @@ struct VersionCommand {};
 /**
  * @brief One of the commands `vibe` runs.
  */
-using Command = std::variant<CastCommand, SpellsCommand, VersionCommand>;
+using Command = std::variant<CastCommand, SpellsCommand, HelpCommand, VersionCommand>;
 
 /**
  * @brief A parsed command line: the command and the options shared by every command.
