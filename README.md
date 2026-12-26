@@ -4,6 +4,8 @@
 [![sanitizers](https://github.com/godexsoft/vibe/actions/workflows/sanitizers.yml/badge.svg?branch=main)](https://github.com/godexsoft/vibe/actions/workflows/sanitizers.yml?query=branch%3Amain)
 [![clang-tidy](https://github.com/godexsoft/vibe/actions/workflows/tidy.yml/badge.svg?branch=main)](https://github.com/godexsoft/vibe/actions/workflows/tidy.yml?query=branch%3Amain)
 [![codecov](https://codecov.io/gh/godexsoft/vibe/graph/badge.svg)](https://codecov.io/gh/godexsoft/vibe)
+[![mutants killed](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgodexsoft%2Fvibe%2Fbadge-data%2Fmutation.json)](https://github.com/godexsoft/vibe/actions/workflows/mutation.yml?query=branch%3Amain)
+[![last fuzzed](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgodexsoft%2Fvibe%2Fbadge-data%2Ffuzz.json)](https://github.com/godexsoft/vibe/actions/workflows/fuzz.yml?query=branch%3Amain)
 
 > **If you liked it, then you shoulda put a lint on it.**
 

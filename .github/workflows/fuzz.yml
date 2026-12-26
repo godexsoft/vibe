@@ -128,6 +128,23 @@ jobs:
           name: fuzz-crash-${{ matrix.target }}
           path: build-fuzz/artifacts/
 
+  publish-badge:
+    needs: fuzz
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish last fuzzed badge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -n --arg date "$(date -u +%Y-%m-%d)" \
+            '{schemaVersion: 1, label: "last fuzzed", message: $date, color: "blue"}' \
+            > fuzz-badge.json
+          .github/scripts/publish-badge.sh fuzz fuzz-badge.json
+
   # A crash found by the nightly run opens an issue, or comments on the one still open. A failure without
   # crash inputs (a build error, say) only fails the run.
   report-crash:
