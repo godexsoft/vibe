@@ -8,6 +8,7 @@
 -- space selects a fix, a selects all, and Enter applies the selected fixes, then lints again and lists the fixes
 -- that remain; a rejected selection, such as two fixes that overlap, writes nothing and is reported in place.
 -- ←/→ (or n/N) jump between findings or fixes, ]/[ between files, r re-runs, q leaves.
+-- Click a row to select it; click a selected fix again to toggle it. The mouse wheel moves through rows.
 -- Without a terminal it prints the chosen view instead.
 assert(vibe, "Vibe Lua API is unavailable")
 
@@ -529,9 +530,12 @@ end
 
 local function view(state)
     local items = {}
-    for index, row in ipairs(state.rows) do
-        items[index] = row.element
+    local capacity = math.max(1, tui.size().height - 5 - (state.failure and 2 or 0) - (state.notice and 2 or 0))
+    local first = math.max(1, math.min(state.selected - capacity // 2, #state.rows - capacity + 1))
+    for index = first, math.min(#state.rows, first + capacity - 1) do
+        items[#items + 1] = state.rows[index].element
     end
+    state.first, state.visible = first, #items
     if #items == 0 then
         local empty = state.mode == "fixits" and "No fixes available"
             or base and "No changes against " .. base
@@ -573,9 +577,9 @@ local function view(state)
     for _, item in ipairs({
         tui.filler(),
         tui.text(
-            state.mode == "fixits" and "space toggle · a all · enter apply · f back · q quit"
+            state.mode == "fixits" and "click select/toggle · space toggle · a all · enter apply · f back · q quit"
                 or (state.mode == "diff" and not base and "s/S stage hunk/file · " or "")
-                    .. "v view · f fixits · ←→ finding · ]/[ file · r rerun · q quit",
+                    .. "click select · v view · f fixits · ←→ finding · ]/[ file · r rerun · q quit",
             { dim = true }
         ),
     }) do
@@ -594,7 +598,7 @@ local function view(state)
     end
     local body = {
         tui.hbox(location),
-        tui.list({ items = items, selected = state.selected, style = { flex = true } }),
+        tui.list({ items = items, selected = state.selected - first + 1, style = { flex = true } }),
     }
     if state.failure then
         body[#body + 1] = tui.separator()
@@ -684,6 +688,29 @@ local function update(state, event)
         local fresh = activate(collect(), mode)
         fresh.previousMode = state.previousMode
         return fresh
+    end
+    if key == "mouse" then
+        if event.button == "wheel_up" or event.button == "wheel_down" then
+            state.selected =
+                math.max(1, math.min(#state.rows, state.selected + (event.button == "wheel_up" and -3 or 3)))
+            return state
+        end
+        if
+            event.button == "left"
+            and event.motion == "pressed"
+            and event.y >= 2
+            and event.y < 2 + (state.visible or 0)
+        then
+            local index = (state.first or 1) + event.y - 2
+            if index == state.selected and state.mode == "fixits" then
+                key = " "
+            else
+                state.selected = index
+                return state
+            end
+        else
+            return state
+        end
     end
     if key == "escape" or key == "q" then return tui.quit(nil) end
     if key == "up" or key == "k" then

@@ -2,6 +2,7 @@
 -- Usage: vibe cast symbol-browser [paths=src:include] [query=text]
 -- Type to filter, use the arrow keys to choose, Enter to open, Esc to leave. Without a terminal,
 -- or with query= given, it prints the matching symbols instead.
+-- Click a row to select it, click it again to open it, or use the mouse wheel to move through the list.
 assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
@@ -83,9 +84,13 @@ end
 
 local function view(state)
     local rows = {}
-    for index = 1, math.min(#state.matches, kMaxShown) do
-        rows[index] = row(state.matches[index])
+    local capacity = math.max(1, tui.size().height - 6)
+    local count = math.min(#state.matches, kMaxShown)
+    local first = math.max(1, math.min(state.selected - capacity // 2, count - capacity + 1))
+    for index = first, math.min(count, first + capacity - 1) do
+        rows[#rows + 1] = row(state.matches[index])
     end
+    state.first, state.visible = first, #rows
     local shown = #state.matches > kMaxShown and string.format("first %d of %d", kMaxShown, #state.matches)
         or string.format("%d of %d", #state.matches, #entries)
 
@@ -97,12 +102,12 @@ local function view(state)
                 tui.input({ value = state.query, placeholder = "type to filter by name" }),
             }),
             tui.separator(),
-            tui.list({ items = rows, selected = state.selected, style = { flex = true } }),
+            tui.list({ items = rows, selected = state.selected - first + 1, style = { flex = true } }),
             tui.separator(),
             tui.hbox({
                 tui.text(shown, { dim = true }),
                 tui.filler(),
-                tui.text("↑↓ choose · ⏎ open · esc leave", { dim = true }),
+                tui.text("↑↓ / wheel move · click select · ⏎ / click again open · esc leave", { dim = true }),
             }),
         })
     )
@@ -114,6 +119,22 @@ local function clamp(state) state.selected = math.max(1, math.min(state.selected
 local function update(state, event)
     local key = event.key
     local page = 10
+    if key == "mouse" then
+        if event.button == "wheel_up" or event.button == "wheel_down" then
+            state.selected = state.selected + (event.button == "wheel_up" and -3 or 3)
+            clamp(state)
+        elseif
+            event.button == "left"
+            and event.motion == "pressed"
+            and event.y >= 3
+            and event.y < 3 + (state.visible or 0)
+        then
+            local index = (state.first or 1) + event.y - 3
+            if index == state.selected then return tui.quit(state.matches[index]) end
+            state.selected = index
+        end
+        return state
+    end
     if key == "escape" then return tui.quit(nil) end
     if key == "enter" then return tui.quit(state.matches[state.selected]) end
     if key == "up" or key == "ctrl+p" then
