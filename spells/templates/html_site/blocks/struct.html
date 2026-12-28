@@ -14,8 +14,8 @@ endif %}
   </div>
 
   <div class="entity-content">
-    {% set record = struct %}{% include "record_requirements.html" %} {% if
-    struct.enclosingRecord != "" %}
+    {% set record = struct %}{% include "record_requirements.html" %}{% set
+    record = "" %} {% if struct.enclosingRecord != "" %}
     <p>
       {{ struct.access }} member of
       <code

@@ -54,16 +54,14 @@ endif %}
         >{{ escapeHtml(topic.name) }}</a
       >{% if not loop.is_last %}, {% endif %}{% endfor %}
     </p>
-    {% endif %} {% if kind == "class" %}{% set class = item %}{% include
-    "blocks/class.html" %} {% else if kind == "struct" %}{% set struct = item
-    %}{% include "blocks/struct.html" %} {% else if kind == "union" %}{% set un
-    = item %}{% include "blocks/union.html" %} {% else if kind == "namespaces"
-    %}{% set namespace = item %}{% include "blocks/namespace.html" %} {% else if
-    kind == "concepts" %}{% set definition = item %}{% include
-    "blocks/concept.html" %}{% endif %} {% if kind != "namespaces" %}{% include
-    "blocks/compile_time_constructs.html" %}{% endif %} {% include
-    "blocks/reflected_by.html" %} {% if kind == "namespaces" %} {% include
-    "declarations.html" %} {% endif %} {% if (kind == "class" or kind ==
+    {% endif %} {% if kind == "class" %}{% include "blocks/class.html" %} {%
+    else if kind == "struct" %}{% include "blocks/struct.html" %} {% else if
+    kind == "union" %}{% include "blocks/union.html" %} {% else if kind ==
+    "namespaces" %}{% include "blocks/namespace.html" %} {% else if kind ==
+    "concepts" %}{% include "blocks/concept.html" %}{% endif %} {% if kind !=
+    "namespaces" %}{% include "blocks/compile_time_constructs.html" %}{% endif
+    %} {% include "blocks/reflected_by.html" %} {% if kind == "namespaces" %} {%
+    include "declarations.html" %} {% endif %} {% if (kind == "class" or kind ==
     "struct") and length(inherited) > 0 %}
     <h4 data-access-heading>Inherited members</h4>
     <ul class="member-list inherited-members" data-access-list>
