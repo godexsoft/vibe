@@ -134,6 +134,24 @@ namespace other { long status; struct Worker { long run(); }; }
     EXPECT_TRUE(index.methodsNamed("absent").empty());
 }
 
+TEST(ModelIndexTest, KnowsEveryKindOfDeclaration)
+{
+    auto const context =
+        parse::extractContext(
+            SourceText{R"(
+namespace api { struct Record {}; using Alias = int; enum class Kind { One }; void call(); int value; }
+)"},
+            "model.cpp"
+        )
+            .value();
+    analysis::ModelIndex const index(context);
+    for (auto const* name : {"::api", "::api::Record", "::api::Alias", "::api::Kind", "::api::call", "::api::value"})
+        EXPECT_TRUE(index.isDeclared(name)) << name;
+
+    EXPECT_FALSE(index.isDeclared("::api::absent"));
+    EXPECT_FALSE(index.isDeclared("::Record"));
+}
+
 TEST(SourceProcessingTest, EncodesMarkdownPagePathBoundaries)
 {
     auto const context = parse::extractContext(SourceText{"# Page\n![icon](logo.svg)\n"}, "aAzZ09-_.md").value();
@@ -417,6 +435,80 @@ TEST(ScopeLookupTest, KeepsOnlyKnownNamesUntilTheCacheIsCleared)
     lookup.clearCache();
     EXPECT_EQ(directives(), both);
     EXPECT_TRUE(lookup.resolve(scope_lookup::WrittenName{"read"}, ScopeName{""}, {.file = "x.cpp"}, isKnown).ambiguous);
+}
+
+TEST(ScopeLookupTest, DirectivesExtendTheNamespaceThatHoldsThem)
+{
+    // `namespace a { using namespace b; }` makes `b::read` available as `a::read`.
+    std::vector<Context::ScopeBinding> const bindings{
+        {.scope = "::a", .target = "::b", .location = {.file = "x.cpp"}, .namespaceDirective = true},
+    };
+    scope_lookup::ScopeLookup const lookup(bindings);
+    auto const directives = [&](std::string const& name, std::string const& scope) {
+        return lookup.expand(scope_lookup::WrittenName{name}, ScopeName{scope}, {.file = "x.cpp"})[0].directives;
+    };
+
+    std::vector<std::vector<std::string>> const none;
+    std::vector<std::vector<std::string>> const found{{"::b::read"}};
+
+    EXPECT_EQ(directives("a::read", ""), found);
+    EXPECT_EQ(directives("::a::read", ""), found);
+    EXPECT_EQ(directives("read", "::a"), found);
+    EXPECT_EQ(directives("read", ""), none);
+    EXPECT_EQ(directives("::c::read", "::a"), none);
+}
+
+TEST(ScopeLookupTest, InlineNamespacesExposeTheirMembers)
+{
+    // `namespace api { inline namespace v1 { ... } }`
+    std::vector<Context::ScopeBinding> const bindings{
+        {.scope = "::api", .name = "v1", .target = "::api::v1", .location = {.file = "x.cpp"}, .inlineNamespace = true},
+    };
+    scope_lookup::ScopeLookup const lookup(bindings);
+    auto const declarations = [&](std::string const& name, std::string const& scope) {
+        return lookup.expand(scope_lookup::WrittenName{name}, ScopeName{scope}, {.file = "x.cpp"})[0].declarations;
+    };
+
+    std::vector<std::vector<std::string>> const none;
+    std::vector<std::vector<std::string>> const found{{"::api::v1::Widget"}};
+
+    EXPECT_EQ(declarations("api::Widget", ""), found);
+    EXPECT_EQ(declarations("::api::Widget", ""), found);
+    EXPECT_EQ(declarations("Widget", "::api"), found);
+    EXPECT_EQ(declarations("Widget", ""), none);
+    EXPECT_EQ(declarations("api::v1::Widget", ""), none);
+}
+
+TEST(ScopeLookupTest, RepeatedDirectivesSeeOnlyEarlierAliases)
+{
+    // The alias `outer::ns` is written between two repetitions of `using namespace outer;`.
+    auto const directive = [](std::size_t byte) {
+        return Context::ScopeBinding{
+            .target = "outer",
+            .location = {.file = "x.cpp", .start = {.byte = byte}},
+            .namespaceDirective = true,
+        };
+    };
+    std::vector<Context::ScopeBinding> const bindings{
+        directive(10),
+        {.scope = "::outer",
+         .name = "ns",
+         .target = "::a",
+         .location = {.file = "x.cpp", .start = {.byte = 20}},
+         .namespaceAlias = true},
+        directive(30),
+    };
+
+    auto const exists = [](std::string const& name) { return name == "::a::Widget"; };
+    scope_lookup::ScopeLookup const lookup(bindings, exists);
+    auto const resolve = [&](std::size_t byte) {
+        return lookup
+            .resolve(scope_lookup::WrittenName{"ns::Widget"}, ScopeName{""}, {.file = "x.cpp", .byte = byte}, exists)
+            .name;
+    };
+
+    EXPECT_EQ(resolve(25), std::nullopt);
+    EXPECT_EQ(resolve(35), "::a::Widget");
 }
 
 TEST(SymbolResolverTest, FailedLookupsDoNotRetryEveryRepeatedDirective)
@@ -1946,6 +2038,34 @@ void f() {
     EXPECT_NE(std::ranges::find(between, "one();"), between.end());
     EXPECT_EQ(std::ranges::find(between, "start();"), between.end());
     EXPECT_EQ(std::ranges::find(between, "end();"), between.end());
+}
+
+TEST_F(FlowTest, ReportsTheConditionsOfElseBranchesAndLoops)
+{
+    load(R"(
+void f() {
+    if (a) { first(); } else if (b) { second(); } else { third(); }
+    for (;;) { forever(); }
+    auto later = [] { if (c) { deferred(); } };
+}
+)");
+    auto const conditions = [&](std::string_view at) {
+        std::vector<std::string> found;
+        for (auto const& condition : flow_->conditionsAt(find(at)))
+            found.push_back(std::format("{} {}", analysis::syntax::text(condition.node, source_), condition.value));
+
+        return found;
+    };
+
+    EXPECT_EQ(conditions("first()"), (std::vector<std::string>{"a true"}));
+    EXPECT_EQ(conditions("second()"), (std::vector<std::string>{"b true", "a false"}));
+    EXPECT_EQ(conditions("third()"), (std::vector<std::string>{"b false", "a false"}));
+    EXPECT_TRUE(conditions("forever()").empty());
+
+    // The lambda's body runs later, so its conditions are known, but this flow does not contain it.
+    EXPECT_EQ(conditions("deferred()"), (std::vector<std::string>{"c true"}));
+    EXPECT_FALSE(flow_->elementOf(find("deferred()")).has_value());
+    EXPECT_FALSE(flow_->elementOf(flow_->function()).has_value());
 }
 
 TEST_F(FlowTest, OrdersExpressionsWithinAStatement)

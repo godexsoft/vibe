@@ -354,6 +354,9 @@ constexpr auto kMaxDirectiveDepth = 4u;
 
 /**
  * @brief The text after the last `::`, even inside template arguments; prepending a scope never changes it.
+ *
+ * @param name A name, qualified or not
+ * @return The text after the last `::`, or all of @p name when it has none
  */
 std::string_view
 lastSpelledComponent(std::string_view name)

@@ -2203,6 +2203,8 @@ end
 
 -- Quote a value as a JavaScript string literal, safe inside a <script> file.
 local function jsString(value)
+    -- Few strings need escaping; \226 starts the two separators below.
+    if not value:find("[\\\"\r\n\226]") then return "\"" .. value .. "\"" end
     return "\""
         .. value
             :gsub("\\", "\\\\")
@@ -2494,81 +2496,41 @@ local function addPathEdge(caller, target, site)
     pathEdges[#pathEdges + 1] = edge
 end
 
--- Preserve context per call site: one graph edge may represent several calls with different guards.
-local function callSite(file, call, source)
-    local flow = project:flowOf(call)
-    local conditions = flow and flow:conditionsAt(call) or empty
-    local loops = flow and flow:loopsAround(call) or empty
-    local guards, seenGuards = {}, {}
-    for _, condition in ipairs(conditions) do
-        local text = condition.node:text(source):gsub("%s+", " ")
-        if #text > 100 then text = text:sub(1, 97) .. "..." end
-        local guard = condition.value == false and "not (" .. text .. ")" or text
-        if not seenGuards[guard] then
-            guards[#guards + 1] = guard
-            seenGuards[guard] = true
-        end
-    end
-    local line = call:startPoint().row + 1
-    local url = sourcePages[file]
+local callGraph = dofile(vibe.spellDir .. "/lib/call_graph.lua")
+
+-- `page` is the file's `{ path, url }` on the site.
+local function pageSite(page, site)
     return {
-        file = relativeFile(file),
-        line = line,
-        url = url and (url .. "#L" .. line) or "",
-        conditional = #guards > 0,
-        inLoop = #loops > 0,
-        guards = guards,
+        file = page.path,
+        line = site.line,
+        url = page.url and (page.url .. "#L" .. site.line) or "",
+        conditional = #site.guards > 0,
+        inLoop = site.inLoop,
+        guards = site.guards,
     }
 end
 
--- A source range identifies the function definition that owns a call. The smallest
--- containing range handles functions nested in local classes.
-local function callerAt(file, byte)
-    local ranges = callableRanges[file]
-    local low, high = 1, #ranges
-    while low <= high do
-        local middle = math.floor((low + high) / 2)
-        if ranges[middle].first <= byte then
-            low = middle + 1
-        else
-            high = middle - 1
-        end
+do
+    -- Resolving calls dominates this stage, so it runs in parallel; the graph is then built in file order.
+    local graphFiles = {}
+    for _, file in ipairs(files) do
+        if callableRanges[graphPath(file)] then graphFiles[#graphFiles + 1] = file end
     end
-    local best, width
-    for index = high, 1, -1 do
-        local range = ranges[index]
-        if range.furthest <= byte then break end
-        if byte < range.last then
-            local size = range.last - range.first
-            if not width or size < width then
-                best, width = range.item, size
-            end
-        end
-    end
-    return best
-end
-
-for _, file in ipairs(files) do
-    local absolute = graphPath(file)
-    if callableRanges[absolute] then
-        local source
-        for _, match in ipairs(project:query(file, "(call_expression) @call")) do
-            local caller = callerAt(absolute, match.call:startByte())
+    local results = project:parallel({ module = vibe.spellDir .. "/lib/call_graph.lua", items = graphFiles })
+    for fileIndex, file in ipairs(graphFiles) do
+        local ranges = callableRanges[graphPath(file)]
+        local page = { path = relativeFile(file), url = sourcePages[file] }
+        for index, start in ipairs(results[fileIndex].starts) do
+            local caller = callGraph.callerAt(ranges, start)
             if caller then
-                if not source then source = project:source(file) end
-                local resolved = project:callTargets(match.call)
-                local linked = false
-                if not resolved.ambiguous and #resolved.candidates == 1 then
-                    local candidate = resolved.candidates[1]
-                    local target = callableByIdentity[candidate.identityKey]
-                    if target then
-                        addPathEdge(caller, target, callSite(file, match.call, source))
-                        linked = true
-                    end
-                end
-                if not linked then
+                local call = results[fileIndex].resolved[index]
+                local target = call and callableByIdentity[call.identityKey]
+                if target then
+                    addPathEdge(caller, target, pageSite(page, call.site))
+                else
                     -- Most of these are never drawn, so describe them once the reachable callers are known.
-                    unresolvedCalls[#unresolvedCalls + 1] = { caller = caller, file = file, call = match.call }
+                    unresolvedCalls[#unresolvedCalls + 1] =
+                        { caller = caller, file = file, index = index, start = start }
                 end
             end
         end
@@ -2626,15 +2588,18 @@ while cursor <= #queue do
     cursor = cursor + 1
 end
 do
-    local sourceFile, source
+    local sourceFile, source, calls, page
     for _, pending in ipairs(unresolvedCalls) do
         if reachable[pending.caller.id] then
             if pending.file ~= sourceFile then
                 sourceFile, source = pending.file, project:source(pending.file)
+                calls = callGraph.calls(project, pending.file)
+                page = { path = relativeFile(pending.file), url = sourcePages[pending.file] }
             end
-            local callee = pending.call:childByFieldName("function")
+            local call = calls[pending.index]
+            local callee = call:childByFieldName("function")
             local label = callee and callee:text(source) or "unknown call"
-            local id = "unresolved:" .. pending.caller.id .. ":" .. pending.call:startByte()
+            local id = "unresolved:" .. pending.caller.id .. ":" .. pending.start
             pathLines[#pathLines + 1] = "{data:{id:"
                 .. jsString(id)
                 .. ",label:"
@@ -2642,7 +2607,7 @@ do
                 .. ",name:"
                 .. jsString(label)
                 .. ",unresolved:true}},"
-            addPathEdge(pending.caller, { id = id }, callSite(pending.file, pending.call, source))
+            addPathEdge(pending.caller, { id = id }, pageSite(page, callGraph.site(project, call, source)))
         end
     end
 end

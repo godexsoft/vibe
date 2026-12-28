@@ -843,11 +843,6 @@ Flow::conditionsAt(ts::Node const& node) const
             } else if (condition && is(kAlternative)) {
                 conditions.push_back({.node = conditionValue(*condition), .value = false, .kind = kElse});
             }
-        } else if (type == kElseClause) {
-            if (auto const owner = parent.parent(); owner && owner->type() == kIfStatement) {
-                if (auto const condition = syntax::field(*owner, kCondition))
-                    conditions.push_back({.node = conditionValue(*condition), .value = false, .kind = kElse});
-            }
         } else if ((type == kWhileStatement || type == kForStatement) && is(kBody)) {
             if (auto const condition = syntax::field(parent, kCondition)) {
                 conditions.push_back({

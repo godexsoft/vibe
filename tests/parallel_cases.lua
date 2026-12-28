@@ -40,6 +40,28 @@ for index, file in ipairs(fixtures) do
     assert(same(parallel[index], checker:check(file)), "parallel and serial results differ for " .. file)
 end
 
+-- The call graph of html-doc resolves calls on worker threads.
+local graphModule = "spells/lib/call_graph.lua"
+local graphs = project:parallel({ module = graphModule, items = fixtures })
+local callGraph = dofile(graphModule)
+local graphOf = callGraph.worker(project)
+local resolvedCalls = 0
+for index, file in ipairs(fixtures) do
+    assert(same(graphs[index], graphOf(file)), "parallel and serial call graphs differ for " .. file)
+    assert(#graphs[index].starts == #callGraph.calls(project, file))
+    for _ in pairs(graphs[index].resolved) do
+        resolvedCalls = resolvedCalls + 1
+    end
+end
+assert(resolvedCalls > 0, "no call in the fixtures has a single target")
+
+local ranges = {
+    { first = 0, last = 100, furthest = 100, item = "outer" },
+    { first = 10, last = 20, furthest = 100, item = "inner" },
+}
+assert(callGraph.callerAt(ranges, 5) == "outer" and callGraph.callerAt(ranges, 15) == "inner")
+assert(callGraph.callerAt(ranges, 20) == "outer" and callGraph.callerAt(ranges, 100) == nil)
+
 local function failure(spec)
     local ok, message = pcall(project.parallel, project, spec)
     assert(not ok, "expected project:parallel to fail")

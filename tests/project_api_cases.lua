@@ -118,5 +118,41 @@ assert(project:source(empty) == "")
 local missingOk = pcall(function() return project:source("build/project-api-missing.cpp") end)
 assert(not missingOk, "a missing file is an error")
 
+-- Names reached through using-directives. `ext::Box` is declared nowhere, so only a type rule makes it known,
+-- also when the rule arrives after the name was looked up.
+local header = "build/project-api-directives.hpp"
+local user = "build/project-api-directives.cpp"
+assert(not vibe.writeFile(
+    header,
+    [[
+namespace api { struct Widget { int size; }; int read(); long total; }
+namespace unrelated { struct Other {}; }
+]]
+):has_error())
+assert(not vibe.writeFile(
+    user,
+    [[
+using namespace unrelated;
+using namespace api;
+using namespace ext;
+void g(Widget w, Box<Widget> box) {
+    use(w.size);
+    use(total);
+    use(read());
+    use(*box);
+}
+]]
+):has_error())
+project = vibe.project({ header, user }, { documentation = false }):value()
+path, source = user, project:source(user)
+assert(typeText("w.size") == "int&", typeText("w.size"))
+assert(typeText("total") == "long", typeText("total"))
+assert(typeText("read()") == "int", typeText("read()"))
+local targets = project:callTargets(find("read()"))
+assert(#targets.candidates == 1 and targets.candidates[1].qualifiedName == "::api::read")
+assert(typeText("*box") == "nil", "an undeclared template without a rule has no dereference type")
+project:addTypeRule({ template = "ext::Box", deref = "$1&" })
+assert(typeText("*box") == "::api::Widget&", typeText("*box"))
+
 vibe.message("info", "project API cases pass")
 return true
