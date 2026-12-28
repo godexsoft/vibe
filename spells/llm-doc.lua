@@ -27,6 +27,32 @@ local cwd = os.getenv("PWD") or "."
 local function absolute(path) return paths.absolute(path, cwd) end
 
 local rootAbsolute = absolute(root)
+local excludedMarkdown = {}
+do
+    local settingsPath = root .. "/.spells/doc-settings.lua"
+    local settingsFile, settingsError = loadfile(settingsPath)
+    if not settingsFile and not vibe.readFile(settingsPath):has_error() then vibe.fatal(settingsError) end
+    local settings = settingsFile and settingsFile() or {}
+    if type(settings) ~= "table" then vibe.fatal(".spells/doc-settings.lua must return a table") end
+    if settings.exclude_markdown ~= nil and type(settings.exclude_markdown) ~= "table" then
+        vibe.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
+    end
+    for _, path in ipairs(settings.exclude_markdown or {}) do
+        if type(path) ~= "string" then vibe.fatal(".spells/doc-settings.lua exclude_markdown must contain paths") end
+    end
+    local configuredExclusions = args.exclude_markdown ~= nil and args.exclude_markdown
+        or table.concat(settings.exclude_markdown or {}, ":")
+    for path in configuredExclusions:gmatch("[^:]+") do
+        excludedMarkdown[#excludedMarkdown + 1] = path:gsub("/$", "")
+    end
+end
+
+local function markdownExcluded(path)
+    for _, excluded in ipairs(excludedMarkdown) do
+        if path == excluded or path:sub(1, #excluded + 1) == excluded .. "/" then return true end
+    end
+    return false
+end
 
 -- Path relative to root=, or absolute when outside it.
 local function relative(path)
@@ -67,7 +93,7 @@ end
 
 local function line(range) return range and range.start and range.start.line or 1 end
 
--- Parse the sources plus project Markdown, skipping generated, build, hidden, and (for Vibe itself) sample directories.
+-- Parse the sources plus project Markdown, skipping generated, build, hidden, and configured directories.
 local found = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
 if found:has_error() then vibe.fatal(found:error()) end
 local files = found:value()
@@ -91,7 +117,7 @@ for _, path in ipairs(markdown) do
         and not projectPath:match("^output/")
         and not projectPath:match("^build[^/]*/")
         and not projectPath:match("^%.[^/]*/")
-        and not (root == "." and projectPath:match("^samples/"))
+        and not markdownExcluded(projectPath)
     then
         seen[key] = true
         inputsList[#inputsList + 1] = path

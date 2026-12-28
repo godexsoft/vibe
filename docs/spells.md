@@ -77,13 +77,19 @@ and `docker load -i result`. For example:
 docker run --rm -v "$PWD:/src:ro" godexsoft/vibe:dev cast lint-doc paths=src
 ```
 
+For a terminal browser, allocate a TTY and keep standard input open:
+
+```sh
+docker run --rm -it -v "$PWD:/src:ro" godexsoft/vibe:dev cast project-browser paths=src
+```
+
 To render HTML while keeping the source mount read-only, mount a separate output
 directory:
 
 ```sh
 mkdir -p vibe-html
-docker run --rm -v "$PWD:/src:ro" -v "$PWD/vibe-html:/out" \
-  godexsoft/vibe:dev cast html-doc paths=src output=/out root_namespace=
+docker run --rm -v "$PWD:/src:ro" -v "$PWD/vibe-html:/out:rw" \
+  godexsoft/vibe:dev cast html-doc paths=src output=/out
 ```
 
 The image includes Vibe and its spells, but no C++ compiler or compilation
@@ -287,7 +293,7 @@ writing selectors that match it, and the libfn setup.
 ## Multipage HTML reference
 
 ```sh
-./build/vibe cast html-doc
+./build/vibe cast html-doc paths=src root=.
 python3 tools/check_html_site.py output/html
 ```
 
@@ -345,6 +351,10 @@ the namespace prefix hidden in displayed names. By default, full names are shown
 `readme` selects the overview page's Markdown file.
 `exclude_markdown` skips colon-separated root-relative files or directories
 when collecting authored Markdown pages; it does not exclude scanned C++ files.
+Projects can set `exclude_markdown = { "samples", "generated" }` in
+`.spells/doc-settings.lua` at the `root` directory. Both `html-doc` and `llm-doc`
+read this file. An explicit
+`exclude_markdown=` argument replaces that list, including when empty.
 The `llm-doc` spell accepts `paths`, `root`, `output`, and `root_namespace`;
 `check-doc` accepts `paths` and `public_paths`; `lint-doc` and `symbol-jump`
 accept `paths`; `project-map` accepts `paths` and `output`.
@@ -356,7 +366,7 @@ repository root:
 
 ```sh
 ./build/vibe cast html-doc paths=src root=. root_namespace=::vibe \
-  exclude_markdown=samples:plans output=output/vibe
+  output=output/vibe
 python3 tools/check_html_site.py output/vibe
 ```
 
