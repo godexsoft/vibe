@@ -46,6 +46,10 @@ for _, item in ipairs(items) do
 end
 ```
 
+Every `{% include %}` copies the loop variables and `{% set %}` variables of the including
+template, but not the data passed to the render call. Pass large values as data instead of
+naming them with `{% set %}`, especially when a loop includes other templates.
+
 `renderTemplatesParallel` suits independent pages that share no frozen data. `html-doc`
 uses it for source pages and `vibe.writeFilesParallel` to write the results.
 

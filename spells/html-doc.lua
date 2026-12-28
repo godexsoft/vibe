@@ -1969,6 +1969,8 @@ for _, category in ipairs(categories) do
         url = category.key .. ".html",
         count = #category.items,
     }
+    local blockVariables =
+        { class = "class", struct = "struct", union = "un", namespaces = "namespace", concepts = "definition" }
     local entries = {}
     for index, item in ipairs(category.items) do
         local entity = category.key == "classes" and item.item or item
@@ -2018,6 +2020,9 @@ for _, category in ipairs(categories) do
         end
         local template = category.key == "pages" and "detail" or "entity"
         if template == "entity" then
+            -- Every include copies the variables a template sets, but not this data, so the item is passed under
+            -- the name its block uses. Setting it in the template would copy the whole record for each member.
+            detail[blockVariables[kind]] = entity
             if kind == "class" or kind == "struct" or kind == "union" then
                 detail.memberIndicesByOwner = { [entity.name] = orderedMemberIndicesByOwner[entity.name] or empty }
             end
