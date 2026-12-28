@@ -19,7 +19,7 @@ index c99c04a..cd7aca5 100644
    ],
 
    inline: ($, original) => original.concat([
-@@ -532,6 +535,24 @@ module.exports = grammar(C, {
+@@ -532,6 +535,26 @@ module.exports = grammar(C, {
            $.initializer_list,
          )),
        ),
@@ -31,9 +31,11 @@ index c99c04a..cd7aca5 100644
 +          alias($._reference_variable_declarator, $.reference_declarator),
 +          alias($._pointer_variable_declarator, $.pointer_declarator),
 +        )),
-+        field('value', $.argument_list),
++        field('value', alias($._nonempty_initializer_arguments, $.argument_list)),
 +      )),
 +    ),
++
++    _nonempty_initializer_arguments: $ => seq('(', $.expression, ')'),
 +
 +    _reference_variable_declarator: $ => seq(choice('&', '&&'), $.identifier),
 +
@@ -71,10 +73,10 @@ index b3e2a65..ff34b94 100644
            (identifier)
 diff --git a/test/corpus/vibe-parenthesized-initializers.txt b/test/corpus/vibe-parenthesized-initializers.txt
 new file mode 100644
-index 0000000..89d3644
+index 0000000..e348adb
 --- /dev/null
 +++ b/test/corpus/vibe-parenthesized-initializers.txt
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,127 @@
 +================================================================================
 +References and pointers initialized with parentheses
 +================================================================================
@@ -171,3 +173,34 @@ index 0000000..89d3644
 +          (parameter_declaration
 +            (type_identifier)
 +            (identifier)))))))
++
++================================================================================
++Empty parentheses declare functions, including reference and pointer returns
++================================================================================
++
++T const& reference();
++T* pointer();
++T&& rvalue();
++
++--------------------------------------------------------------------------------
++
++(translation_unit
++  (declaration
++    (type_identifier)
++    (type_qualifier)
++    (reference_declarator
++      (function_declarator
++        (identifier)
++        (parameter_list))))
++  (declaration
++    (type_identifier)
++    (pointer_declarator
++      (function_declarator
++        (identifier)
++        (parameter_list))))
++  (declaration
++    (type_identifier)
++    (reference_declarator
++      (function_declarator
++        (identifier)
++        (parameter_list)))))
