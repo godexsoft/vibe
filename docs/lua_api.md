@@ -244,7 +244,8 @@ A few helpers keep hot loops on the C++ side:
 `vibe.project(files, options)` scans files like `processSources`, but keeps the merged model in C++ so a
 spell can ask what type an expression has, what an identifier names, and what holds at a point in a
 function. Nothing is typed or analysed until a spell asks, and answers are cached for the project's
-lifetime. This API is experimental and may change.
+lifetime. This API is experimental and may change. Flow handles remain valid across type-rule and
+flow-policy changes; each query uses the current project settings.
 Its answers inherit the [limits of Vibe's source model](limitations.md), including
 incomplete build configuration and C++ semantic resolution.
 
@@ -282,7 +283,7 @@ end
 | `addTypeRule(rule)`                     | Teaches `typeOf` a template: `{ template, deref, arrow, subscript, element, methods, fields, nested }`, with `$1`, `$2` for its arguments; `arrow` is the type `->` reaches, such as `$1`                                                 |
 | `setExitCalls(names)`                   | Adds callee names that never return, besides `[[noreturn]]` functions                                                                                                                                                                     |
 | `setAssertCalls(names)`                 | Adds assertion names, such as `assert` or `ASSERT`, whose call never returns when its first argument is the literal `false` or `0`                                                                                                        |
-| `replaceFlowPolicy(exits, asserts)`     | Replaces both lists instead of adding to them, so checks sharing a project do not inherit each other's rules; earlier flows must not be used after a call that changes the policy                                                         |
+| `replaceFlowPolicy(exits, asserts)`     | Replaces both lists instead of adding to them, so checks sharing a project do not inherit each other's rules; existing Flow handles use the new policy on their next query                                                                |
 | `flowOf(node)`, `flow(function)`        | The control flow of the function or lambda around `node`, or of `function` itself                                                                                                                                                         |
 | `parallel(spec)`                        | Runs a module's worker on each item on worker threads and returns the results in item order; see below                                                                                                                                    |
 
@@ -340,6 +341,29 @@ be last before `node`; unordered events can both appear in the answer.
 `latest(events)` returns the events that could be last at the end of their statement.
 
 The bundled `check-optional-access` spell is built on `holds`, and `check-use-after-move` on `reaching`.
+
+### Query lifetime and unknown answers
+
+A Project owns its parsed trees. Nodes from another project are rejected by project queries. A Flow
+handle keeps its project and tree alive and remains usable after `addTypeRule`, `setExitCalls`,
+`setAssertCalls`, or `replaceFlowPolicy`; its next query uses the current rules and policy. Configure
+rules before `parallel`, since changing them while parallel workers query the project is an error.
+Changing rules or flow policy from a `holds` or `reaching` classifier is also an error.
+Type and declaration queries return `nil` when they cannot resolve an answer, and call target queries
+report ambiguity explicitly. Spells must not treat an unknown answer as proof that a property is absent.
+
+| Query                               | Result when evidence is insufficient or absent                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typeOf`, `declarationOf`, `record` | `nil`; the API does not distinguish unknown from absent for these queries                                                                                  |
+| `flowOf`                            | `nil` when the node is not inside a function or lambda                                                                                                     |
+| `callTargets`                       | Always a table with `candidates`, `ambiguous`, `member`, and `constructs`; an empty `candidates` list is not proof that no runtime target exists           |
+| `query`                             | An empty array when no syntax match passes its filters; `type` is omitted from a match when no type is inferred                                            |
+| `mutatesThis`                       | `false` when no matching non-const member call is resolved in the statement; this does not prove the statement has no effects                              |
+| `holds`                             | A status of `guarded`, `unguarded`, `entry`, or `unreachable`, plus a `gens` array; `entry` means a path reaches function entry without a classified event |
+| `reaching`                          | A table with `gens`, `entry`, and `unreachable`; `entry` and `unreachable` are booleans                                                                    |
+
+Flow methods accept nodes from the Flow's own tree. A node from another tree, including another file
+in the same Project, raises an error. `latest` and `latestBefore` check every event node as well.
 
 ### Checking files in parallel
 

@@ -79,11 +79,38 @@ assert(not ok and tostring(err):find("template", 1, true), "a rule needs a templ
 local function exits(statement) return project:flowOf(find(statement)):exits(find(statement)) end
 assert(not exits("stop();"), "stop() returns until it is named an exit call")
 assert(not exits("check(false);"), "check() returns until it is named an assertion")
+local heldFlow = project:flowOf(find("stop();"))
 project:setExitCalls({ "stop" })
 project:setAssertCalls({ "check" })
 assert(exits("stop();"), "an exit call ends its path")
+assert(heldFlow:exits(find("stop();")), "an existing flow handle uses the new exit policy")
 assert(exits("check(false);"), "an assertion of a literal false ends its path")
+assert(heldFlow:exits(find("check(false);")), "an existing flow handle uses the new assertion policy")
 assert(not exits("check(ok);"), "an assertion of a runtime value may return")
+project:replaceFlowPolicy({}, {})
+assert(not heldFlow:exits(find("stop();")), "an existing flow handle uses the replaced policy")
+project:setExitCalls({ "stop" })
+project:addTypeRule({ template = "lib::Wrapper", deref = "$1*" })
+assert(heldFlow:exits(find("stop();")), "a type-rule change keeps existing flow handles valid")
+local queryOk, queryError = pcall(function()
+    heldFlow:reaching(find("stop();"), function() project:replaceFlowPolicy({}, {}) end)
+end)
+assert(
+    not queryOk and tostring(queryError):find("cannot change", 1, true),
+    "a classifier cannot invalidate its active flow: " .. tostring(queryError)
+)
+assert(heldFlow:exits(find("stop();")), "a rejected policy change leaves the flow usable")
+
+local foreign = vibe.project({ path }, { documentation = false }):value():tree(path):rootNode()
+local function rejectsForeign(query)
+    local accepted, errorText = pcall(query)
+    assert(not accepted and tostring(errorText):find("not from this project", 1, true), tostring(errorText))
+end
+rejectsForeign(function() project:typeOf(foreign) end)
+rejectsForeign(function() heldFlow:exits(foreign) end)
+rejectsForeign(function() heldFlow:order(find("stop();"), foreign) end)
+rejectsForeign(function() heldFlow:latest({ foreign }) end)
+rejectsForeign(function() heldFlow:latestBefore(find("stop();"), { foreign }) end)
 
 -- Files outside the scan are read on request; an empty one still has a tree.
 assert(project:tree(empty):rootNode():namedChildCount() == 0)

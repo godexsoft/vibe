@@ -21,12 +21,12 @@ struct LuaProject {
 };
 
 /**
- * @brief A flow as Lua holds it; it keeps its project and tree alive.
+ * @brief A flow as Lua holds it; queries resolve the current policy's cached flow.
  */
 struct LuaFlow {
     std::shared_ptr<analysis::Project> project;
     analysis::Project::File* file{};
-    analysis::Flow const* flow{};
+    ts::Node function;
     std::shared_ptr<ts::Tree const> tree;
 };
 
