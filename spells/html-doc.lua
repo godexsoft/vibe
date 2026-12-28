@@ -179,11 +179,6 @@ if #dirs == 0 then vibe.fatal("paths must contain a source directory") end
 local files = vibe.findFiles(dirs, patterns)
 if files:has_error() then vibe.fatal(files:error()) end
 files = files:value()
-local sourceInputs = {}
-for _, file in ipairs(files) do
-    if not normalizePath(file):find("/spells/templates/", 1, true) then sourceInputs[#sourceInputs + 1] = file end
-end
-files = sourceInputs
 if #files == 0 then vibe.fatal("No source files found") end
 local firstInputIsProjectRoot = not vibe.readFile(dirs[1] .. "/README.md"):has_error()
 local rootDir = args.root or (firstInputIsProjectRoot and dirs[1] or (dirs[1] .. "/.."))
@@ -242,8 +237,23 @@ local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" })
 if markdownFiles:has_error() then vibe.fatal(markdownFiles:error()) end
 markdownFiles = markdownFiles:value()
 local excludedMarkdown = {}
-for path in (args.exclude_markdown or ""):gmatch("[^:]+") do
-    excludedMarkdown[#excludedMarkdown + 1] = path:gsub("/$", "")
+do
+    local settingsPath = rootDir .. "/.spells/doc-settings.lua"
+    local settingsFile, settingsError = loadfile(settingsPath)
+    if not settingsFile and not vibe.readFile(settingsPath):has_error() then vibe.fatal(settingsError) end
+    local settings = settingsFile and settingsFile() or {}
+    if type(settings) ~= "table" then vibe.fatal(".spells/doc-settings.lua must return a table") end
+    if settings.exclude_markdown ~= nil and type(settings.exclude_markdown) ~= "table" then
+        vibe.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
+    end
+    for _, path in ipairs(settings.exclude_markdown or {}) do
+        if type(path) ~= "string" then vibe.fatal(".spells/doc-settings.lua exclude_markdown must contain paths") end
+    end
+    local configuredExclusions = args.exclude_markdown ~= nil and args.exclude_markdown
+        or table.concat(settings.exclude_markdown or {}, ":")
+    for path in configuredExclusions:gmatch("[^:]+") do
+        excludedMarkdown[#excludedMarkdown + 1] = path:gsub("/$", "")
+    end
 end
 local function markdownExcluded(path)
     for _, excluded in ipairs(excludedMarkdown) do
@@ -264,7 +274,6 @@ for _, file in ipairs(markdownFiles) do
         and not projectPath:match("^output/")
         and not projectPath:match("^build[^/]*/")
         and not projectPath:match("^%.[^/]*/")
-        and not projectPath:match("^spells/templates/")
         and not markdownExcluded(projectPath)
     then
         files[#files + 1] = file

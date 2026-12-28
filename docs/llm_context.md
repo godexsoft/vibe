@@ -1,6 +1,6 @@
 # LLM context generator
 
-`spells/llm-doc.lua` produces a compact, searchable text bundle from a C++ project. It uses Lua to select one home for each merged symbol and the templates in `spells/templates/llm_context/` to write the output. By default it scans `src`, plus project Markdown outside generated output, build, and sample directories. Pass `paths=src:tests` to include tests.
+`spells/llm-doc.lua` produces a compact, searchable text bundle from a C++ project. It uses Lua to select one home for each merged symbol and the templates in `spells/templates/llm_context/` to write the output. By default it scans `src`, plus project Markdown outside generated output and build directories. Vibe's `.spells/doc-settings.lua` excludes samples, plans, fuzz corpora, and spell templates for both `llm-doc` and `html-doc`. Other projects can set `exclude_markdown = { "samples" }` in their own settings file, or pass a colon-separated `exclude_markdown=` argument to override it. Pass `paths=src:tests` to include tests.
 
 Run from the Vibe repository root:
 
