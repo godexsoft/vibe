@@ -24,10 +24,21 @@ so treat its results accordingly. See [scope and limitations](docs/limitations.m
 ## Install
 
 ```sh
-nix run github:godexsoft/vibe -- spells                                   # try it with Nix
-nix profile install github:godexsoft/vibe                                 # install with Nix
-docker run --rm -v "$PWD:/src:ro" godexsoft/vibe:dev cast lint paths=src  # or use Docker
+docker run --rm -v "$PWD:/src:ro" godexsoft/vibe:0.1.0 cast lint paths=src  # run the release image
+nix run github:godexsoft/vibe/v0.1.0 -- spells                             # run from the GitHub flake
+nix profile install github:godexsoft/vibe/v0.1.0                           # install for your user
 ```
+
+For a system-level NixOS or nix-darwin installation, add `vibe.url = "github:godexsoft/vibe/v0.1.0";`
+to your system flake's inputs and include the package in a module that receives `inputs`:
+
+```nix
+environment.systemPackages = [
+  inputs.vibe.packages.${pkgs.stdenv.hostPlatform.system}.default
+];
+```
+
+The Nix commands use this repository's flake directly; a Nixpkgs package is planned separately.
 
 To build from source, see [Development](#development).
 
