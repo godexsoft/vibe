@@ -243,6 +243,32 @@ void use(int& sink) { sample::Journal value{sink}; auto copy = sample::Journal(s
     EXPECT_TRUE(hasConstruction(*derived));
 }
 
+TEST_F(ScannerTestFixture, ParsesEmptyReferenceAndPointerFunctionDeclarations)
+{
+    auto const ctx = scanCode(R"CPP(
+namespace util::build {
+std::string const& getVersion();
+std::string* getVersionPointer();
+std::string const& current = getVersion();
+}
+)CPP");
+    auto const function = std::ranges::find_if(ctx.functions, [](Function const& item) {
+        return item.name == "::util::build::getVersion";
+    });
+    ASSERT_NE(function, ctx.functions.end());
+    EXPECT_EQ(function->returnType, "std::string const&");
+    EXPECT_TRUE(function->parameters.empty());
+    EXPECT_TRUE(std::ranges::any_of(ctx.functions, [](Function const& item) {
+        return item.name == "::util::build::getVersionPointer" && item.returnType == "std::string*";
+    }));
+    EXPECT_FALSE(std::ranges::any_of(ctx.variables, [](Variable const& item) {
+        return item.name == "::util::build::getVersion";
+    }));
+    EXPECT_TRUE(std::ranges::any_of(ctx.variables, [](Variable const& item) {
+        return item.name == "::util::build::current";
+    }));
+}
+
 TEST_F(ScannerTestFixture, CollectsSimpleCallArgumentAndParameterReceiverTypes)
 {
     auto const ctx = scanCode(R"CPP(

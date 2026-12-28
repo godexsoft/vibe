@@ -922,6 +922,20 @@ protected:
     std::unique_ptr<analysis::Resolver> resolver_;
 };
 
+TEST_F(ResolverTest, ResolvesReferenceReturningFunctionDeclaration)
+{
+    load(R"(
+namespace util::build { struct Version {}; Version const& getVersion(); }
+void show() { util::build::getVersion(); }
+)");
+    auto const call = find("util::build::getVersion()");
+    ASSERT_TRUE(call.has_value());
+    auto const targets = resolver_->callTargets(*call);
+    ASSERT_EQ(targets.candidates.size(), 1);
+    EXPECT_EQ(targets.candidates.front()->name, "getVersion");
+    EXPECT_EQ(typeText("util::build::getVersion()"), "::util::build::Version const&");
+}
+
 TEST_F(ResolverTest, ResolvesTypesThroughNamespaceBindings)
 {
     load(R"(
