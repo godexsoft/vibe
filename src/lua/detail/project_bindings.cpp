@@ -221,6 +221,23 @@ fileFor(LuaProject const& self, LuaNode const& node)
     return *file;
 }
 
+Flow const&
+flowFor(LuaFlow const& self)
+{
+    // Callers hold the file lock. A policy change clears cached flows, so resolve
+    // the function again rather than retaining a pointer into that cache.
+    return self.project->flow(*self.file, self.function);
+}
+
+ts::Node
+flowNode(LuaFlow const& self, LuaNode const& node)
+{
+    if (node.tree.get() != self.tree.get())
+        throw sol::error(kForeignNodeError);
+
+    return node.node;
+}
+
 Project::File&
 fileAt(LuaProject const& self, std::string const& path)
 {
@@ -259,10 +276,10 @@ stringsOf(sol::table const& table)
  * @brief Copies the nodes of a Lua sequence of nodes.
  */
 std::vector<ts::Node>
-nodesOf(sol::table const& sequence)
+nodesOf(LuaFlow const& flow, sol::table const& sequence)
 {
     return std::views::iota(1uz, sequence.size() + 1)
-        | std::views::transform([&](std::size_t index) { return sequence.get<LuaNode>(index).node; })
+        | std::views::transform([&](std::size_t index) { return flowNode(flow, sequence.get<LuaNode>(index)); })
         | std::ranges::to<std::vector>();
 }
 
@@ -688,27 +705,25 @@ registerProjectTypes(sol::state_view lua)
         kFlowUsertypeName,
         sol::no_constructor,
         kFunctionNodeKey,
-        [](LuaFlow const& self) {
-            auto const lock = lockFile(*self.file);
-            return LuaNode{.node = self.flow->function(), .tree = self.tree};
-        },
+        [](LuaFlow const& self) { return LuaNode{.node = self.function, .tree = self.tree}; },
         kElementOfKey,
         [](LuaFlow const& self, LuaNode const& node, sol::this_state state) {
             auto const lock = lockFile(*self.file);
-            auto const element = self.flow->elementOf(node.node);
-            return element ? nodeObject(state, self.flow->elements()[*element].node, self.tree)
+            auto const& flow = flowFor(self);
+            auto const element = flow.elementOf(flowNode(self, node));
+            return element ? nodeObject(state, flow.elements()[*element].node, self.tree)
                            : sol::make_object(state, sol::lua_nil);
         },
         kOrderKey,
         [](LuaFlow const& self, LuaNode const& first, LuaNode const& second) {
             auto const lock = lockFile(*self.file);
-            return self.flow->order(first.node, second.node);
+            return flowFor(self).order(flowNode(self, first), flowNode(self, second));
         },
         kLatestBeforeKey,
         [](LuaFlow const& self, LuaNode const& target, sol::table const& events, sol::this_state state) {
             auto const lock = lockFile(*self.file);
             auto result = sol::state_view(state).create_table();
-            for (auto const index : self.flow->latestBefore(target.node, nodesOf(events)))
+            for (auto const index : flowFor(self).latestBefore(flowNode(self, target), nodesOf(self, events)))
                 result.add(index + 1);
 
             return result;
@@ -717,7 +732,7 @@ registerProjectTypes(sol::state_view lua)
         [](LuaFlow const& self, sol::table const& events, sol::this_state state) {
             auto const lock = lockFile(*self.file);
             auto result = sol::state_view(state).create_table();
-            for (auto const index : self.flow->latest(nodesOf(events)))
+            for (auto const index : flowFor(self).latest(nodesOf(self, events)))
                 result.add(index + 1);
 
             return result;
@@ -725,7 +740,8 @@ registerProjectTypes(sol::state_view lua)
         kHoldsKey,
         [](LuaFlow const& self, LuaNode const& node, sol::protected_function const& classify, sol::this_state state) {
             auto const lock = lockFile(*self.file);
-            auto const answer = self.flow->holds(node.node, luaClassifier(classify, self.tree));
+            Project::Concurrent const activeQuery(*self.project);
+            auto const answer = flowFor(self).holds(flowNode(self, node), luaClassifier(classify, self.tree));
 
             return std::make_tuple(verdictText(answer.status), gensTable(state, answer.gens, self.tree));
         },
@@ -740,7 +756,8 @@ registerProjectTypes(sol::state_view lua)
             if (options.has_value())
                 paths.exceptions = options->get_or(kExceptionsKey, true);
 
-            auto const answer = self.flow->reaching(node.node, luaClassifier(classify, self.tree), paths);
+            Project::Concurrent const activeQuery(*self.project);
+            auto const answer = flowFor(self).reaching(flowNode(self, node), luaClassifier(classify, self.tree), paths);
             auto table = sol::state_view(state).create_table();
             table[kGensKey] = gensTable(state, answer.gens, self.tree);
             table[kEntryKey] = answer.entry;
@@ -752,7 +769,7 @@ registerProjectTypes(sol::state_view lua)
         [](LuaFlow const& self, LuaNode const& node, sol::this_state state) {
             auto const lock = lockFile(*self.file);
             auto table = sol::state_view(state).create_table();
-            for (auto const& condition : self.flow->conditionsAt(node.node)) {
+            for (auto const& condition : flowFor(self).conditionsAt(flowNode(self, node))) {
                 auto entry = sol::state_view(state).create_table();
                 entry[kNodeKey] = LuaNode{.node = condition.node, .tree = self.tree};
                 entry[kValueKey] = condition.value;
@@ -765,22 +782,22 @@ registerProjectTypes(sol::state_view lua)
         kBeforeKey,
         [](LuaFlow const& self, LuaNode const& node, sol::this_state state) {
             auto const lock = lockFile(*self.file);
-            return nodeTable(state, self.flow->before(node.node), self.tree);
+            return nodeTable(state, flowFor(self).before(flowNode(self, node)), self.tree);
         },
         kBetweenKey,
         [](LuaFlow const& self, LuaNode const& from, LuaNode const& to, sol::this_state state) {
             auto const lock = lockFile(*self.file);
-            return nodeTable(state, self.flow->between(from.node, to.node), self.tree);
+            return nodeTable(state, flowFor(self).between(flowNode(self, from), flowNode(self, to)), self.tree);
         },
         kExitsKey,
         [](LuaFlow const& self, LuaNode const& statement) {
             auto const lock = lockFile(*self.file);
-            return !self.flow->canFallThrough(statement.node);
+            return !flowFor(self).canFallThrough(flowNode(self, statement));
         },
         kLoopsAroundKey,
         [](LuaFlow const& self, LuaNode const& node, sol::this_state state) {
             auto const lock = lockFile(*self.file);
-            return nodeTable(state, self.flow->loopsAround(node.node), self.tree);
+            return nodeTable(state, flowFor(self).loopsAround(flowNode(self, node)), self.tree);
         }
     );
 
@@ -1014,9 +1031,8 @@ registerProjectTypes(sol::state_view lua)
             if (not function.has_value())
                 return sol::make_object(state, sol::lua_nil);
 
-            auto const& flow = self.project->flow(file, *function);
             return sol::make_object(
-                state, LuaFlow{.project = self.project, .file = &file, .flow = &flow, .tree = node.tree}
+                state, LuaFlow{.project = self.project, .file = &file, .function = *function, .tree = node.tree}
             );
         },
         kFlowKey,
@@ -1026,9 +1042,8 @@ registerProjectTypes(sol::state_view lua)
 
             auto& file = fileFor(self, function);
             auto const lock = lockFile(file);
-            auto const& flow = self.project->flow(file, function.node);
             return sol::make_object(
-                state, LuaFlow{.project = self.project, .file = &file, .flow = &flow, .tree = function.tree}
+                state, LuaFlow{.project = self.project, .file = &file, .function = function.node, .tree = function.tree}
             );
         },
         kQueryKey,

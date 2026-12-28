@@ -244,6 +244,14 @@ Project::clearFlows()
 }
 
 void
+Project::resetResolvers()
+{
+    std::shared_lock const lock(filesMutex_);
+    for (auto& [key, file] : files_)
+        file->resolver.reset();
+}
+
+void
 Project::addTypeRule(TypeRule rule)
 {
     if (auto const found = rules_.find(rule.name); found != rules_.end() && found->second == rule)
@@ -252,9 +260,8 @@ Project::addTypeRule(TypeRule rule)
     beforePolicyChange();
     auto name = rule.name;
     rules_.insert_or_assign(std::move(name), std::move(rule));
-    std::shared_lock const lock(filesMutex_);
-    for (auto& [key, file] : files_)
-        file->resolver.reset();
+    clearFlows();
+    resetResolvers();
 }
 
 void

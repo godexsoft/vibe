@@ -27,10 +27,16 @@ not a schedule.
 - **Replacing Doxygen.** Cover the remaining commands and configuration that real projects use,
   report anything unsupported, and prove the switch on real projects with their documentation
   jobs running on Vibe alone.
-- **Build-aware analysis.** Use compilation databases, include paths, and predefined macros where
-  source syntax alone is not enough.
 - **Spell authoring.** Make spells easier to write, test, and share, and keep the Lua API and the
   context schema stable for them.
+
+### Project API stability gate
+
+Before removing the experimental label from `vibe.project`, fix the public method and result-field
+contract, including unknown and ambiguous results and handle lifetimes. Keep regression coverage for
+rule changes, policy changes, parallel queries, and foreign nodes. Exercise the documented queries on
+representative C++ projects and preserve unknown answers when source-level analysis lacks evidence.
+Changes to the stable contract then require compatibility notes in the changelog.
 
 ## First public release
 
@@ -43,6 +49,14 @@ Remaining:
 
 - Versioned releases with a changelog and Linux and macOS binaries.
 - Published documentation and a reference site built by Vibe itself.
+
+## After 0.1.0
+
+- **Build-aware analysis.** Read the target translation unit's compilation database entry, including
+  include paths and `-D` definitions, and evaluate common conditional directives and simple macro
+  expansions. Preserve explicit unknown results for unsupported preprocessing and C++ semantics.
+  Project include discovery already reads include roots from a compilation database; this work would
+  apply build settings to the semantic model itself.
 
 The bundled spells are project-neutral, and Vibe's own checks live in `.spells/`. The
 pre-commit hooks, contribution guide, security policy, and source notices are in place.

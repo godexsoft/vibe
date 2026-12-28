@@ -235,8 +235,8 @@ public:
      * @brief Replaces the call policy used to build flows, clearing flows built under the previous policy.
      *
      * Use this when independent checks share a project but need different exit and assertion rules.
-     * No flow handle obtained before a call that changes the policy may be used afterward; replacing the policy
-     * with the same one keeps existing flows.
+     * The Lua binding resolves existing flow handles against the current policy on their next query; replacing
+     * the policy with the same one keeps existing flows.
      *
      * @param exits Calls that never return
      * @param assertions Assertions that end a path for a literal false condition
@@ -252,6 +252,9 @@ private:
 
     void
     clearFlows();
+
+    void
+    resetResolvers();
 
     Context context_;
     std::vector<std::filesystem::path> inputs_;
