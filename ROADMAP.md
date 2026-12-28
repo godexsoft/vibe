@@ -47,11 +47,12 @@ Done:
 
 Remaining:
 
-- Versioned releases with a changelog and Linux and macOS binaries.
+- A stable versioned release with a changelog.
 - Published documentation and a reference site built by Vibe itself.
 
 ## After 0.1.0
 
+- **Prebuilt binaries.** Publish Linux and macOS downloads alongside Nix and Docker packages.
 - **Build-aware analysis.** Read the target translation unit's compilation database entry, including
   include paths and `-D` definitions, and evaluate common conditional directives and simple macro
   expansions. Preserve explicit unknown results for unsupported preprocessing and C++ semantics.

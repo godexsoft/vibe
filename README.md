@@ -30,6 +30,8 @@ docker run --rm -v "$PWD:/src:ro" godexsoft/vibe:dev cast lint paths=src  # or u
 ```
 
 To build from source, see [Development](#development).
+For a tagged Nix build to report its release version, opt into tag lookup:
+`VIBE_LOOKUP_RELEASE_TAG=1 nix run --impure github:godexsoft/vibe/v0.1.0 -- --version`.
 
 ## Quick start
 
@@ -163,6 +165,7 @@ to use `build/vibe` instead.
 - [Templates](docs/template_format.md), [LLM context](docs/llm_context.md), and [Znai](docs/znai.md)
 - [C++ syntax support](docs/cpp_syntax_support.md) and [scope and limitations](docs/limitations.md)
 - [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
