@@ -43,6 +43,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -324,6 +325,123 @@ TEST(ScopeLookupTest, DeclarationsPrecedeDirectivesAcrossFilesAndAliasChainsCont
         lookup.resolve(scope_lookup::WrittenName{"a1::Widget"}, ScopeName{""}, {.file = "x.cpp", .byte = 100}, exists);
     ASSERT_TRUE(widget.name.has_value());
     EXPECT_EQ(*widget.name, "::api::Widget");
+}
+
+TEST(ScopeLookupTest, RepeatedDirectivesApplyOncePerTier)
+{
+    auto const directive = [](std::string file, std::size_t byte) {
+        return Context::ScopeBinding{
+            .target = "api",
+            .location = {.file = std::move(file), .start = {.byte = byte}},
+            .namespaceDirective = true,
+        };
+    };
+
+    std::vector<Context::ScopeBinding> const bindings{
+        directive("x.cpp", 50), directive("x.cpp", 10), directive("y.cpp", 10), directive("x.cpp", 30)
+    };
+
+    scope_lookup::ScopeLookup const lookup(bindings);
+    std::vector<std::vector<std::string>> const none;
+    std::vector<std::vector<std::string>> const once{{"::api::read"}};
+    auto const expand = [&](std::string const& file, std::size_t byte) {
+        return lookup.expand(scope_lookup::WrittenName{"read"}, ScopeName{""}, {.file = file, .byte = byte});
+    };
+
+    // The first directive in x.cpp by context order is not the first by position.
+    EXPECT_EQ(expand("x.cpp", 5)[0].directives, none);
+    EXPECT_EQ(expand("x.cpp", 5)[1].directives, once);
+    EXPECT_EQ(expand("x.cpp", 20)[0].directives, once);
+    EXPECT_EQ(expand("x.cpp", 20)[1].directives, once);
+    EXPECT_EQ(expand("z.cpp", 0)[0].directives, none);
+    EXPECT_EQ(expand("z.cpp", 0)[1].directives, once);
+
+    std::vector<Context::ScopeBinding> const single{directive("x.cpp", 10), directive("x.cpp", 30)};
+    scope_lookup::ScopeLookup const oneFile(single);
+    auto const later = oneFile.expand(scope_lookup::WrittenName{"read"}, ScopeName{""}, {.file = "x.cpp", .byte = 5});
+    EXPECT_EQ(later[0].directives, none);
+    EXPECT_EQ(later[1].directives, none);
+}
+
+TEST(ScopeLookupTest, RepeatedDirectivesFollowTheAliasesOfTheirOwnFile)
+{
+    // Both files write `namespace outer { namespace ns = ...; } using namespace outer;` with different targets.
+    std::vector<Context::ScopeBinding> bindings;
+    for (auto const& [file, target] : {std::pair{"x.cpp", "::a"}, std::pair{"y.cpp", "::b"}}) {
+        bindings.push_back(
+            {.scope = "::outer",
+             .name = "ns",
+             .target = target,
+             .location = {.file = file, .start = {.byte = 1}},
+             .namespaceAlias = true}
+        );
+        bindings.push_back(
+            {.target = "outer", .location = {.file = file, .start = {.byte = 2}}, .namespaceDirective = true}
+        );
+    }
+
+    scope_lookup::ScopeLookup const lookup(bindings);
+    auto const exists = [](std::string const& name) { return name == "::a::Widget" || name == "::b::Widget"; };
+    auto const resolve = [&](std::string const& file) {
+        return lookup.resolve(scope_lookup::WrittenName{"ns::Widget"}, ScopeName{""}, {.file = file, .byte = 9}, exists)
+            .name.value_or("<none>");
+    };
+
+    EXPECT_EQ(resolve("x.cpp"), "::a::Widget");
+    EXPECT_EQ(resolve("y.cpp"), "::b::Widget");
+}
+
+TEST(ScopeLookupTest, KeepsOnlyKnownNamesUntilTheCacheIsCleared)
+{
+    std::vector<Context::ScopeBinding> const bindings{
+        {.target = "api", .location = {.file = "x.cpp"}, .namespaceDirective = true},
+        {.target = "other", .location = {.file = "x.cpp"}, .namespaceDirective = true},
+    };
+
+    std::unordered_set<std::string> known{"::api::read"};
+
+    auto const isKnown = [&known](std::string const& name) { return known.contains(name); };
+    scope_lookup::ScopeLookup lookup(bindings, isKnown);
+    auto const directives = [&] {
+        return lookup.expand(scope_lookup::WrittenName{"read"}, ScopeName{""}, {.file = "x.cpp"})[0].directives;
+    };
+
+    std::vector<std::vector<std::string>> const first{{"::api::read"}};
+    std::vector<std::vector<std::string>> const both{{"::api::read"}, {"::other::read"}};
+
+    EXPECT_EQ(directives(), first);
+
+    known.insert("::other::read");
+    EXPECT_EQ(directives(), first);
+
+    lookup.clearCache();
+    EXPECT_EQ(directives(), both);
+    EXPECT_TRUE(lookup.resolve(scope_lookup::WrittenName{"read"}, ScopeName{""}, {.file = "x.cpp"}, isKnown).ambiguous);
+}
+
+TEST(SymbolResolverTest, FailedLookupsDoNotRetryEveryRepeatedDirective)
+{
+    // `read` exists, but none of the directives reaches it. Trying each repetition at every level would take
+    // 200^4 lookups.
+    std::string source = "namespace hidden { void read(); } namespace a { void f(); } namespace b { void g(); }\n";
+    for (auto const index : std::views::iota(0, 100))
+        source += std::format("using namespace a; using namespace b; void user{}();\n", index);
+
+    auto context = parse::extractContext(SourceText{source}, "probe.cpp").value();
+    auto const index = symbol_resolution::buildTargetIndex(context, true, {});
+    auto const resolution = [&](std::string const& target) {
+        return symbol_resolution::findSymbol(
+                   index, symbol_resolution::SymbolSelector{target}, ScopeName{""}, SourceFile{"probe.cpp"}
+        )
+            .resolution;
+    };
+
+    EXPECT_EQ(index.scopes.directives.size(), 200);
+    EXPECT_EQ(index.scopes.distinctDirectives.size(), 2);
+    EXPECT_EQ(resolution("read()"), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("absent()"), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("f()"), symbol_resolution::Resolution::Found);
+    EXPECT_EQ(resolution("g"), symbol_resolution::Resolution::Found);
 }
 
 TEST(NodeKeyTest, DistinguishesTreesAndFindsTheSameNodeAgain)

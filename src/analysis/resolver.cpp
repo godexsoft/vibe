@@ -666,15 +666,12 @@ Resolver::resolveName(TypeRef const& written, Scope const& scope, int depth)
 
     // Namespace aliases, using-declarations and -directives, and inline namespaces, including `vector` through
     // `using namespace std;` when a type rule describes `std::vector`.
-    auto const isRuleName = [&](std::string_view name) {
-        return rules_.contains(std::string(name.starts_with(kScopeSeparator) ? name.substr(2) : name));
-    };
     auto const bound =
         throughBindings(result.global ? kScopeSeparator + head : head, scope, [&](std::string const& name) {
             return index_.alias(name) != nullptr
                 || index_.record(name) != nullptr
                 || index_.isEnum(name)
-                || isRuleName(name);
+                || hasTypeRule(rules_, name);
         });
     if (bound.ambiguous)
         return result;

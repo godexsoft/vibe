@@ -3,6 +3,7 @@
 #include "context/detail/documentation_resolver_types.hpp"
 #include "context/symbol_resolver.hpp"
 #include "core/constants.hpp"
+#include "core/profile.hpp"
 #include "core/types.hpp"
 #include "parse/detail/function.hpp"
 #include "parse/detail/grammar.hpp"
@@ -879,16 +880,28 @@ resolveDocumentation(Context& context)
         return;
 
     // Resolve names against the complete merged context before attaching detached comments.
-    auto const index = buildTargetIndex(context, requiresSymbolIndex, requested);
-    attachExplicitDocumentation(context, index);
-    if (hasReferencesToResolve)
+    auto const index = [&] {
+        core::profile::Timer const timer("doc: target index");
+        return buildTargetIndex(context, requiresSymbolIndex, requested);
+    }();
+    {
+        core::profile::Timer const timer("doc: explicit attachment");
+        attachExplicitDocumentation(context, index);
+    }
+    if (hasReferencesToResolve) {
+        core::profile::Timer const timer("doc: resolve links");
         resolveDocumentLinks(context, index, pages, anchors, markdown);
+    }
 
-    if (hasIncludesToResolve)
+    if (hasIncludesToResolve) {
+        core::profile::Timer const timer("doc: included code");
         resolveIncludedCode(context);
+    }
 
-    if (hasCopiesToResolve)
+    if (hasCopiesToResolve) {
+        core::profile::Timer const timer("doc: copies");
         resolveCopies(context, index, pages);
+    }
 }
 
 }  // namespace vibe

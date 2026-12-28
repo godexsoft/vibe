@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <shared_mutex>
 #include <string>
@@ -87,11 +88,20 @@ struct Resolution {
 class ScopeLookup {
 public:
     /**
+     * @brief Tells whether a qualified name, such as `::api::read`, names a declaration.
+     */
+    using NamePredicate = std::function<bool(std::string const&)>;
+
+    /**
      * @brief Indexes bindings, such as a merged context's `scopeBindings`.
      *
+     * Large projects repeat the same using-directives in many files, so most candidate names lead nowhere. Names
+     * that @p known rejects are left out of every expansion, which keeps the caches small.
+     *
      * @param bindings The bindings; they must outlive the lookup
+     * @param known Whether a name can name a declaration of any kind; empty to keep every name
      */
-    explicit ScopeLookup(std::vector<Context::ScopeBinding> const& bindings);
+    explicit ScopeLookup(std::vector<Context::ScopeBinding> const& bindings, NamePredicate known = {});
 
     /**
      * @brief The names @p name may refer to through bindings visible from @p scope.
@@ -112,51 +122,108 @@ public:
      * @param name The name as written
      * @param scope The qualified scope in which the name is written
      * @param position Where the name is written
-     * @param exists Whether a qualified name, such as `::api::read`, names a declaration of the wanted kind
+     * @param exists Whether a qualified name, such as `::api::read`, names a declaration of the wanted kind; it must
+     * reject every name the lookup's own predicate rejects
      * @return The single declaration found, or why there is none
      */
     [[nodiscard]] Resolution
-    resolve(
-        WrittenName name,
-        ScopeName scope,
-        Position const& position,
-        std::function<bool(std::string const&)> const& exists
-    ) const;
+    resolve(WrittenName name, ScopeName scope, Position const& position, NamePredicate const& exists) const;
+
+    /**
+     * @brief Drops cached expansions after the names accepted by the lookup's predicate changed.
+     *
+     * No other thread may use the lookup meanwhile.
+     */
+    void
+    clearCache();
 
 private:
     /**
-     * @brief The group one binding contributes to a name, before the name's position selects bindings.
+     * @brief Where the bindings behind a contribution are written.
+     */
+    struct Sites {
+        /**
+         * @brief Positions in `bindings_`, ordered by file and then by position.
+         */
+        std::vector<std::size_t> byFile;
+
+        /**
+         * @brief The first binding.
+         */
+        std::size_t first{};
+
+        /**
+         * @brief The first binding outside the first binding's file, if any.
+         */
+        std::optional<std::size_t> firstElsewhere;
+    };
+
+    /**
+     * @brief A using-directive, however many times the sources repeat it in the same scope.
+     */
+    struct Directive {
+        std::size_t binding{};
+        std::shared_ptr<Sites const> sites;
+    };
+
+    /**
+     * @brief The group that bindings contribute to a name, before the name's position selects bindings.
      */
     struct Contribution {
-        std::size_t binding{};
+        std::shared_ptr<Sites const> sites;
         bool directive{};
         std::vector<std::string> group;
     };
 
+    /**
+     * @brief Contributions that apply at a position, from its own file and then from other files.
+     */
+    using Applicable = std::array<std::vector<Contribution const*>, 2>;
+
+    /**
+     * @brief The names one binding stands for, before and after following the bindings those names meet.
+     */
+    struct Targets {
+        std::vector<std::string> spelled;
+        std::vector<Contribution> const* nested{};
+    };
+
+    [[nodiscard]] std::shared_ptr<Sites const>
+    sitesOf(std::vector<std::size_t> bindings) const;
+
     [[nodiscard]] std::vector<Contribution> const&
     contributions(std::string_view name, std::string_view scope, unsigned depth) const;
+
+    void
+    addDirective(
+        Directive const& directive,
+        std::string_view name,
+        std::string_view scope,
+        unsigned depth,
+        std::vector<Contribution>& result
+    ) const;
 
     [[nodiscard]] std::array<Expansion, 2> const&
     cachedExpansion(std::string_view name, std::string_view scope, Position const& position) const;
 
-    void
-    collect(
-        std::string_view name,
-        std::string_view scope,
-        Position const& position,
-        unsigned depth,
-        std::array<Expansion, 2>& result
-    ) const;
+    [[nodiscard]] Applicable
+    applicableAt(std::vector<Contribution> const& contributions, Position const& position) const;
 
-    [[nodiscard]] std::vector<std::string>
+    [[nodiscard]] Targets
     targetsOf(Context::ScopeBinding const& binding, std::string_view rest, unsigned depth) const;
 
+    void
+    appendTargets(std::vector<std::string>& group, Targets const& targets, Applicable const& nested) const;
+
     std::vector<Context::ScopeBinding> const& bindings_;
+    NamePredicate known_;
     std::unordered_map<std::string, std::vector<std::size_t>, util::StringHash, std::equal_to<>> byName_;
     std::vector<std::size_t> inlineNamespaces_;
-    std::vector<std::size_t> directives_;
+    std::vector<Directive> directives_;
     std::unordered_set<std::string, util::StringHash, std::equal_to<>> nestedScopes_;
     std::unordered_map<std::string, std::vector<std::size_t>> positionsByFile_;
+    std::unordered_map<std::string, std::size_t> fileIds_;
+    std::vector<std::size_t> fileOfBinding_;
     // Lookups from several threads share these caches; an entry never changes once inserted.
     mutable std::shared_mutex cacheMutex_;
 
