@@ -13,6 +13,7 @@
 #include <fn/inspect.hpp>
 #include <fn/transform.hpp>
 #include <fn/transform_error.hpp>
+#include <sol/object.hpp>
 #include <sol/property.hpp>
 #include <sol/protected_function.hpp>
 #include <sol/protected_function_result.hpp>
@@ -343,15 +344,14 @@ registerTreeSitterTypes(sol::state_view lua)
         }};
     };
     node[kEachAncestor] = [](LuaNode const& self) {
-        auto const current = std::make_shared<std::optional<ts::Node>>(self.node.parent());
-        return LuaIterator{[self, current](sol::this_state state) -> sol::object {
-            if (not(*current).has_value())
+        auto const ancestors = std::make_shared<std::vector<ts::Node>>(self.node.ancestors());
+        auto const index = std::make_shared<std::size_t>(0);
+
+        return LuaIterator{[self, ancestors, index](sol::this_state state) -> sol::object {
+            if (*index >= ancestors->size())
                 return sol::make_object(state, sol::lua_nil);
 
-            auto const result = LuaNode{.node = **current, .tree = self.tree};
-            *current = (*current)->parent();
-
-            return sol::make_object(state, result);
+            return sol::make_object(state, LuaNode{.node = (*ancestors)[(*index)++], .tree = self.tree});
         }};
     };
 

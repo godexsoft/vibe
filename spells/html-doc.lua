@@ -2556,22 +2556,19 @@ for _, file in ipairs(files) do
             local caller = callerAt(absolute, match.call:startByte())
             if caller then
                 if not source then source = project:source(file) end
-                local site = callSite(file, match.call, source)
                 local resolved = project:callTargets(match.call)
                 local linked = false
                 if not resolved.ambiguous and #resolved.candidates == 1 then
                     local candidate = resolved.candidates[1]
                     local target = callableByIdentity[candidate.identityKey]
                     if target then
-                        addPathEdge(caller, target, site)
+                        addPathEdge(caller, target, callSite(file, match.call, source))
                         linked = true
                     end
                 end
                 if not linked then
-                    local callee = match.call:childByFieldName("function")
-                    local label = callee and callee:text(source) or "unknown call"
-                    local id = "unresolved:" .. caller.id .. ":" .. match.call:startByte()
-                    unresolvedCalls[#unresolvedCalls + 1] = { caller = caller, id = id, label = label, site = site }
+                    -- Most of these are never drawn, so describe them once the reachable callers are known.
+                    unresolvedCalls[#unresolvedCalls + 1] = { caller = caller, file = file, call = match.call }
                 end
             end
         end
@@ -2628,16 +2625,25 @@ while cursor <= #queue do
     end
     cursor = cursor + 1
 end
-for _, pending in ipairs(unresolvedCalls) do
-    if reachable[pending.caller.id] then
-        pathLines[#pathLines + 1] = "{data:{id:"
-            .. jsString(pending.id)
-            .. ",label:"
-            .. jsString(pending.label)
-            .. ",name:"
-            .. jsString(pending.label)
-            .. ",unresolved:true}},"
-        addPathEdge(pending.caller, { id = pending.id }, pending.site)
+do
+    local sourceFile, source
+    for _, pending in ipairs(unresolvedCalls) do
+        if reachable[pending.caller.id] then
+            if pending.file ~= sourceFile then
+                sourceFile, source = pending.file, project:source(pending.file)
+            end
+            local callee = pending.call:childByFieldName("function")
+            local label = callee and callee:text(source) or "unknown call"
+            local id = "unresolved:" .. pending.caller.id .. ":" .. pending.call:startByte()
+            pathLines[#pathLines + 1] = "{data:{id:"
+                .. jsString(id)
+                .. ",label:"
+                .. jsString(label)
+                .. ",name:"
+                .. jsString(label)
+                .. ",unresolved:true}},"
+            addPathEdge(pending.caller, { id = id }, callSite(pending.file, pending.call, source))
+        end
     end
 end
 local usageKeys = {}

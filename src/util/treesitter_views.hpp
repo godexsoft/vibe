@@ -712,13 +712,16 @@ iterate(std::optional<Node> first, Step step)
 /**
  * @brief Views the ancestors of a node, nearest first.
  *
+ * Tree-sitter nodes do not store their parent, so `Node::parent()` searches down from the root on every call.
+ * This collects the whole chain in one such search. Prefer it to calling `parent()` in a loop.
+ *
  * @param node The starting node, which is not included
- * @return The parent, grandparent, and so on up to the root
+ * @return An owning view of the parent, grandparent, and so on up to the root
  */
 [[nodiscard]] inline auto
 ancestors(Node const& node)
 {
-    return iterate(node.parent(), parentOf);
+    return std::views::all(node.ancestors());
 }
 
 /**

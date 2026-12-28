@@ -2,6 +2,7 @@
 
 #include <tree_sitter/api.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -10,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 /**
  * @brief C++ wrappers for the Tree-sitter C API.
@@ -301,6 +303,29 @@ public:
     parent() const
     {
         return optionalNode(ts_node_parent(node_));
+    }
+
+    /**
+     * @brief Collects the ancestors in a single search down from the root.
+     *
+     * Gives the same nodes as calling `parent()` repeatedly, which would search from the root for each of them.
+     *
+     * @return The parent, grandparent, and so on up to the root; empty for the root
+     */
+    [[nodiscard]] std::vector<Node>
+    ancestors() const
+    {
+        std::vector<Node> chain;
+        auto current = ts_tree_root_node(node_.tree);
+
+        while (not ts_node_is_null(current) && current.id != node_.id) {
+            chain.emplace_back(current);
+            current = ts_node_child_with_descendant(current, node_);
+        }
+
+        std::ranges::reverse(chain);
+
+        return chain;
     }
 
     /**
