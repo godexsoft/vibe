@@ -215,6 +215,15 @@ public:
     isEnum(std::string_view name) const;
 
     /**
+     * @brief Whether a qualified name is a record, alias, enumeration, namespace, function, or global variable.
+     *
+     * @param name The qualified name
+     * @return Whether anything has that name
+     */
+    [[nodiscard]] bool
+    isDeclared(std::string_view name) const;
+
+    /**
      * @brief The qualified names of the records with an unqualified name.
      *
      * @param name The unqualified name
@@ -380,5 +389,15 @@ struct TypeRule {
  */
 std::unordered_map<std::string, TypeRule>
 defaultTypeRules();
+
+/**
+ * @brief Whether a rule describes a type, whether or not the name starts with `::`.
+ *
+ * @param rules The rules by name
+ * @param name The qualified type name, such as `std::vector` or `::std::vector`
+ * @return Whether there is a rule for the type
+ */
+bool
+hasTypeRule(std::unordered_map<std::string, TypeRule> const& rules, std::string_view name);
 
 }  // namespace vibe::analysis

@@ -237,6 +237,17 @@ ModelIndex::isEnum(std::string_view name) const
     return enums_.contains(name);
 }
 
+bool
+ModelIndex::isDeclared(std::string_view name) const
+{
+    return record(name) != nullptr
+        || alias(name) != nullptr
+        || isEnum(name)
+        || isNamespace(name)
+        || functions(name) != nullptr
+        || global(name) != nullptr;
+}
+
 std::vector<std::string> const&
 ModelIndex::recordsNamed(std::string_view name) const
 {
@@ -527,6 +538,17 @@ defaultTypeRules()
     add({.name = kStdTuple, .indexedGet = true});
 
     return rules;
+}
+
+bool
+hasTypeRule(std::unordered_map<std::string, TypeRule> const& rules, std::string_view name)
+{
+    static constexpr std::string_view kScopeSeparator = "::";
+
+    if (name.starts_with(kScopeSeparator))
+        name.remove_prefix(kScopeSeparator.size());
+
+    return rules.contains(std::string(name));
 }
 
 }  // namespace vibe::analysis

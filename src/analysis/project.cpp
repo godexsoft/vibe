@@ -154,7 +154,11 @@ Project::resolver(File& file)
 {
     if (!file.resolver) {
         std::call_once(lookupOnce_, [this] {
-            scopeLookup_ = std::make_unique<scope_lookup::ScopeLookup>(context_.scopeBindings);
+            scopeLookup_ = std::make_unique<scope_lookup::ScopeLookup>(
+                context_.scopeBindings, [this, &index = index()](std::string const& name) {
+                    return index.isDeclared(name) || hasTypeRule(rules_, name);
+                }
+            );
             normalizer_ = std::make_unique<type_identity::TypeNormalizer>(context_);
         });
 
@@ -262,6 +266,8 @@ Project::addTypeRule(TypeRule rule)
     rules_.insert_or_assign(std::move(name), std::move(rule));
     clearFlows();
     resetResolvers();
+    if (scopeLookup_)
+        scopeLookup_->clearCache();
 }
 
 void

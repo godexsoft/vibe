@@ -2046,7 +2046,7 @@ for _, category in ipairs(categories) do
     local html = render(category.key == "classes" and "classes" or rows and "hierarchy" or "listing", listing)
     write(category.key .. ".html", rewriteLinks(html))
 end
-timedStatus("Building indexes and graphs")
+timedStatus("Building search indexes")
 local symbolCategories = {
     { title = "Functions", kind = "function", key = "functions" },
     { title = "Variables", kind = "variable", key = "variables" },
@@ -2233,6 +2233,7 @@ for _, entry in ipairs(searchEntries) do
 end
 searchLines[#searchLines + 1] = "];"
 write("search-index.js", table.concat(searchLines, "\n"))
+timedStatus("Building inheritance graph")
 -- Inheritance graph: documented records and their documented bases.
 local graphLines = { "window.VIBE_RELATIONSHIPS = {nodes:[" }
 local graphRecords = {}
@@ -2281,6 +2282,7 @@ end
 graphLines[#graphLines + 1] = "]};"
 write("relationships-data.js", table.concat(graphLines, "\n"))
 -- Store only direct links. The browser expands paths to the chosen depth.
+timedStatus("Building type usage graph")
 -- Usage graph: a record uses another when its fields, member signatures, or member calls name it.
 local usageLines = { "window.VIBE_USAGE = {nodes:[" }
 for _, record in ipairs(graphRecords) do
@@ -2348,6 +2350,7 @@ for _, member in ipairs(context.memberFunctions) do
         )
     end
 end
+timedStatus("Building call graph")
 -- Call graph: every documented function and member function is a node; calls are resolved to edges.
 local callableNodes = {}
 local constructorsByRecord = {}
@@ -2695,6 +2698,7 @@ for _, edge in ipairs(pathEdges) do
 end
 pathLines[#pathLines + 1] = "]};"
 write("function-paths-data.js", table.concat(pathLines, "\n"))
+timedStatus("Building namespace graph")
 local namespaceGraph = { "window.VIBE_NAMESPACE_MAP = {nodes:[" }
 
 -- Add an entity to the namespace map, nested under owner.
@@ -2822,6 +2826,7 @@ for index, item in ipairs(context.typeAliases) do
 end
 namespaceGraph[#namespaceGraph + 1] = "]};"
 write("namespace-map-data.js", table.concat(namespaceGraph, "\n"))
+timedStatus("Building symbol listings")
 -- Listing pages for symbols without a page of their own: functions, variables, aliases, enums, macros, files, modules.
 write("site.js", vibe.readFile(templateDir .. "site.js"):value())
 for _, category in ipairs(symbolCategories) do

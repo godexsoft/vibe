@@ -247,6 +247,16 @@ enclosingScope(std::string_view name)
     return separator == std::string_view::npos ? std::string_view{} : name.substr(0, separator);
 }
 
+std::vector<std::string_view>
+enclosingScopes(std::string_view scope)
+{
+    std::vector scopes{scope};
+    while (!scopes.back().empty())
+        scopes.push_back(enclosingScope(scopes.back()));
+
+    return scopes;
+}
+
 std::string_view
 baseName(std::string_view name)
 {

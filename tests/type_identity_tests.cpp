@@ -191,6 +191,16 @@ TEST(TypeIdentityTest, SplitsNamesOutsideTemplateArguments)
     );
 }
 
+TEST(TypeIdentityTest, ListsEnclosingScopesInnermostFirst)
+{
+    using Scopes = std::vector<std::string_view>;
+    EXPECT_EQ(
+        type_identity::enclosingScopes("::api::Box<a::T>::Inner"),
+        (Scopes{"::api::Box<a::T>::Inner", "::api::Box<a::T>", "::api", ""})
+    );
+    EXPECT_EQ(type_identity::enclosingScopes(""), Scopes{""});
+}
+
 TEST(TypeIdentityTest, RenamesTemplateParametersInExpressions)
 {
     auto const parameters = typeParameters({"T", "U"});

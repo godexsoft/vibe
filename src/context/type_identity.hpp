@@ -55,6 +55,15 @@ std::string_view
 enclosingScope(std::string_view name);
 
 /**
+ * @brief A scope and every scope around it, in the order C++ searches them.
+ *
+ * @param scope A qualified scope, such as `::api::Box`
+ * @return The scopes, such as `::api::Box`, `::api`, and the empty global scope
+ */
+std::vector<std::string_view>
+enclosingScopes(std::string_view scope);
+
+/**
  * @brief The last component of a qualified name, without template arguments.
  *
  * @param name A name such as `::api::Box<T*>`

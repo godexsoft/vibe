@@ -101,6 +101,11 @@ struct ScopeBindingIndex {
      * @brief Positions in `bindings` of `using namespace` directives, which apply only when ordinary lookup fails.
      */
     std::vector<std::size_t> directives;
+
+    /**
+     * @brief The first position in `directives` of every distinct scope and target; large projects repeat many.
+     */
+    std::vector<std::size_t> distinctDirectives;
 };
 
 /**
@@ -111,6 +116,11 @@ struct TargetIndex {
      * @brief Candidates by target kind.
      */
     std::unordered_map<DocumentationTarget, NameIndex> names;
+
+    /**
+     * @brief The last component of every name in `names`.
+     */
+    std::unordered_set<std::string, util::StringHash, std::equal_to<>> lastComponents;
 
     /**
      * @brief Bindings that make names visible in other scopes.

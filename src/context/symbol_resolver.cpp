@@ -17,6 +17,7 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -339,9 +340,110 @@ bindingsFor(ScopeBindingIndex const& scopes, std::string_view selector)
     return positions;
 }
 
+/**
+ * @brief How many bindings of any kind one lookup follows in a row, which ends alias cycles.
+ */
+constexpr auto kMaxBindingDepth = 16u;
+
+/**
+ * @brief The depth at which a lookup stops trying using-directives.
+ *
+ * Directives can nominate each other in cycles, and every level may try all of them.
+ */
+constexpr auto kMaxDirectiveDepth = 4u;
+
+/**
+ * @brief The text after the last `::`, even inside template arguments; prepending a scope never changes it.
+ */
+std::string_view
+lastSpelledComponent(std::string_view name)
+{
+    auto const separator = name.rfind(kScopeDelimiter);
+    return separator == std::string_view::npos ? name : name.substr(separator + kScopeDelimiter.size());
+}
+
+/**
+ * @brief Tells which names one lookup can skip because no path through the bindings reaches a declaration.
+ *
+ * It ignores what a lookup is for and where bindings are written, so it may accept a name the lookup then fails to
+ * find, but never rejects one it could find. That lets it treat repeated directives as one.
+ */
+class Reachability {
+public:
+    explicit Reachability(TargetIndex const& index)
+        : index_(index)
+    {
+    }
+
+    [[nodiscard]] bool
+    contains(std::string_view selector, std::string_view scope, unsigned depth)
+    {
+        if (selector.empty())
+            return true;  // An invalid selector is an answer of its own.
+
+        // Bindings only rewrite what precedes the last component, unless one introduces that component.
+        auto const last = lastSpelledComponent(selector);
+        if (!index_.lastComponents.contains(last) && !index_.scopes.byName.contains(last))
+            return false;
+
+        auto key = std::format("{}{}{}{}{}", selector, '\0', scope, '\0', depth);
+        if (auto const known = known_.find(key); known != known_.end())
+            return known->second;
+
+        auto const reachable = isDeclared(selector, scope)
+            || (depth < kMaxBindingDepth
+                && isReachableThrough(bindingsFor(index_.scopes, selector), selector, scope, depth))
+            || (depth < kMaxDirectiveDepth
+                && isReachableThrough(index_.scopes.distinctDirectives, selector, scope, depth));
+        known_.emplace(std::move(key), reachable);
+
+        return reachable;
+    }
+
+private:
+    [[nodiscard]] bool
+    isDeclared(std::string_view selector, std::string_view scope) const
+    {
+        auto const isIndexed = [&](std::string_view name) {
+            return std::ranges::any_of(index_.names | std::views::values, [&](NameIndex const& names) {
+                return names.contains(name);
+            });
+        };
+        if (isIndexed(selector))
+            return true;
+
+        if (selector.starts_with(kScopeDelimiter))
+            return false;
+
+        return std::ranges::any_of(type_identity::enclosingScopes(scope), [&](std::string_view enclosing) {
+            return isIndexed(std::format("{}{}{}", enclosing, kScopeDelimiter, selector));
+        });
+    }
+
+    [[nodiscard]] bool
+    isReachableThrough(
+        std::vector<std::size_t> const& positions,
+        std::string_view selector,
+        std::string_view scope,
+        unsigned depth
+    )
+    {
+        return std::ranges::any_of(positions, [&](std::size_t position) {
+            auto const& binding = index_.scopes.bindings[position];
+            auto const target = bindingTarget(index_, binding, selector, scope);
+
+            return target.has_value() && contains(*target, binding.scope, depth + 1);
+        });
+    }
+
+    TargetIndex const& index_;
+    std::unordered_map<std::string, bool> known_;
+};
+
 Match
 findNamedThroughBindings(
     TargetIndex const& index,
+    Reachability& reachability,
     std::string_view selector,
     std::string_view scope,
     std::filesystem::path const& file,
@@ -352,9 +454,6 @@ findNamedThroughBindings(
     std::optional<std::size_t> atByte
 )
 {
-    static constexpr auto kMaxBindingDepth = 16u;
-    // Directives can nominate each other in cycles, and every level may try all of them.
-    static constexpr auto kMaxDirectiveDepth = 4u;
     auto direct = findNamedDirect(index, selector, scope, file, kind, signature, preferRecordName);
     if (direct.resolution == Resolution::Ambiguous
         || direct.resolution == Resolution::Invalid
@@ -375,7 +474,7 @@ findNamedThroughBindings(
                     continue;
 
                 auto const target = bindingTarget(index, binding, selector, scope);
-                if (!target.has_value())
+                if (!target.has_value() || !reachability.contains(*target, binding.scope, depth + 1))
                     continue;
 
                 // A binding sees only what precedes it; an inline namespace sees all its members.
@@ -383,6 +482,7 @@ findNamedThroughBindings(
                     binding.inlineNamespace ? std::nullopt : std::optional<std::size_t>(binding.location.start.byte);
                 auto const match = findNamedThroughBindings(
                     index,
+                    reachability,
                     *target,
                     binding.scope,
                     binding.location.file,
@@ -532,7 +632,10 @@ findNamed(
     std::optional<std::size_t> atByte
 )
 {
-    auto match = findNamedThroughBindings(index, selector, scope, file, kind, signature, preferRecordName, 0, atByte);
+    Reachability reachability(index);
+    auto match = findNamedThroughBindings(
+        index, reachability, selector, scope, file, kind, signature, preferRecordName, 0, atByte
+    );
     if (match.resolution != Resolution::Missing)
         return match;
 
@@ -541,7 +644,7 @@ findNamed(
         return match;
 
     return findNamedThroughBindings(
-        index, rewritten->selector, scope, file, kind, rewritten->signature, preferRecordName, 0, atByte
+        index, reachability, rewritten->selector, scope, file, kind, rewritten->signature, preferRecordName, 0, atByte
     );
 }
 
@@ -634,9 +737,12 @@ buildTargetIndex(Context& context, bool allSymbols, std::unordered_set<Documenta
     addRecordKeys(context.structs);
     addRecordKeys(context.unions);
     index.scopes.bindings = context.scopeBindings;
+    std::unordered_set<std::string> seenDirectives;
     for (auto const [position, binding] : std::views::enumerate(index.scopes.bindings)) {
         if (binding.namespaceDirective) {
             index.scopes.directives.push_back(position);
+            if (seenDirectives.insert(std::format("{}{}{}", binding.scope, '\0', binding.target)).second)
+                index.scopes.distinctDirectives.push_back(position);
         } else if (binding.inlineNamespace) {
             index.scopes.inlineNamespaces.push_back(position);
         } else {
@@ -709,6 +815,11 @@ buildTargetIndex(Context& context, bool allSymbols, std::unordered_set<Documenta
 
         for (auto& member : context.memberFunctions)
             addFunction(std::format("{}{}{}", member.className, kScopeDelimiter, member.name), member);
+    }
+
+    for (auto const& names : index.names | std::views::values) {
+        for (auto const& name : names | std::views::keys)
+            index.lastComponents.emplace(lastSpelledComponent(name));
     }
 
     return index;
