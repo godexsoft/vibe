@@ -300,12 +300,42 @@
           if self ? shortRev then self.shortRev
           else if self ? dirtyShortRev then self.dirtyShortRev
           else null;
+        tagVersion =
+          if builtins.getEnv "VIBE_LOOKUP_RELEASE_TAG" != "1" || !(self ? rev) then
+            ""
+          else
+            let
+              matchingTags = page:
+                let
+                  response = builtins.fromJSON (builtins.readFile (builtins.fetchurl {
+                    url = "https://api.github.com/repos/godexsoft/vibe/tags?per_page=100&page=${toString page}&rev=${self.rev}";
+                    name = "vibe-release-tags-${self.rev}-page-${toString page}.json";
+                  }));
+                  tags = if builtins.isList response then response else
+                    throw "Could not read GitHub release tags; check the API response or rate limit";
+                  matches = builtins.filter (tag:
+                    tag.commit.sha == self.rev
+                    && builtins.match "v[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?" tag.name != null
+                  ) tags;
+                in
+                if matches != [ ] then matches
+                else if builtins.length tags == 100 then matchingTags (page + 1)
+                else [ ];
+              matches = matchingTags 1;
+              stable = builtins.filter (tag:
+                builtins.match "v[0-9]+\\.[0-9]+\\.[0-9]+" tag.name != null
+              ) matches;
+              name = if stable != [ ] then (builtins.head stable).name
+                else if matches != [ ] then (builtins.head matches).name else "";
+            in
+            if name == "" then "" else builtins.substring 1 (builtins.stringLength name - 1) name;
+        selectedReleaseVersion = if releaseVersion != "" then releaseVersion else tagVersion;
         packageVersion =
-          if releaseVersion != "" then
-            if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?" releaseVersion != null then
-              releaseVersion
+          if selectedReleaseVersion != "" then
+            if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?" selectedReleaseVersion != null then
+              selectedReleaseVersion
             else
-              throw "VIBE_RELEASE_VERSION must be X.Y.Z, X.Y.Z-bN, or X.Y.Z-rcN"
+              throw "Release version must be X.Y.Z, X.Y.Z-bN, or X.Y.Z-rcN"
           else if sourceRevision != null then
             "dev-${sourceRevision}"
           else
@@ -331,7 +361,7 @@
           CMAKE_PREFIX_PATH =
             "${pkgs.lib.makeSearchPath "lib/cmake" packageBuildInputs}:${pkgs.lib.makeSearchPath "" packageBuildInputs}";
           cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" ]
-            ++ pkgs.lib.optional (releaseVersion != "" || sourceRevision != null)
+            ++ pkgs.lib.optional (selectedReleaseVersion != "" || sourceRevision != null)
               "-DVIBE_BUILD_VERSION=${packageVersion}";
           buildPhase = ''
             runHook preBuild

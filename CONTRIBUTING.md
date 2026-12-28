@@ -37,3 +37,14 @@ update the `dev` Docker image.
 Beta (`vX.Y.Z-bN`) and release candidate (`vX.Y.Z-rcN`) tags create draft
 GitHub Releases with release notes. They do not publish Docker images or update
 the documentation site.
+
+For a tagged Nix install to report the release version, opt into GitHub tag
+lookup during evaluation:
+
+```sh
+VIBE_LOOKUP_RELEASE_TAG=1 nix run --impure github:godexsoft/vibe/v0.1.0 -- --version
+```
+
+The flake matches release tags to its commit through the GitHub tags API. A
+plain, pure `nix run` remains revision-versioned. The lookup needs network
+access and can be limited by GitHub's unauthenticated API rate limit.

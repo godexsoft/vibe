@@ -40,7 +40,7 @@ jobs:
   github-release:
     name: Create GitHub Release
     needs: [validate, docker]
-    if: ${{ always() && needs.validate.result == 'success' && (needs.docker.result == 'success' || needs.docker.result == 'skipped') }}
+    if: ${{ always() && needs.validate.result == 'success' && ((needs.validate.outputs.stable == 'true' && needs.docker.result == 'success') || (needs.validate.outputs.stable == 'false' && needs.docker.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -74,11 +74,18 @@ jobs:
                 git-cliff --config cliff.toml --tag-pattern "${stable_tags}" \
                   --output "${RUNNER_TEMP}/release-notes.md"
             fi
-            printf '\n## Docker image\n\n%s\n' \
-              "\`docker pull godexsoft/vibe:${GITHUB_REF_NAME#v}\`" >> "${RUNNER_TEMP}/release-notes.md"
           else
             nix shell --inputs-from . nixpkgs#git-cliff --command \
               git-cliff --config cliff.toml --current --output "${RUNNER_TEMP}/release-notes.md"
+          fi
+          # The Markdown examples intentionally contain literal backticks and $PWD.
+          # shellcheck disable=SC2016
+          printf '\n## Nix\n\nRun without installing:\n\n```sh\nVIBE_LOOKUP_RELEASE_TAG=1 nix run --impure github:godexsoft/vibe/%s -- spells\n```\n\nInstall into your profile:\n\n```sh\nVIBE_LOOKUP_RELEASE_TAG=1 nix profile install --impure github:godexsoft/vibe/%s\n```\n' \
+            "${GITHUB_REF_NAME}" "${GITHUB_REF_NAME}" >> "${RUNNER_TEMP}/release-notes.md"
+          if [[ "${STABLE}" == true ]]; then
+            # shellcheck disable=SC2016
+            printf '\n## Docker image\n\nRun a lint check in the current project:\n\n```sh\ndocker run --rm -v "$PWD:/src:ro" godexsoft/vibe:%s cast lint paths=src\n```\n' \
+              "${GITHUB_REF_NAME#v}" >> "${RUNNER_TEMP}/release-notes.md"
           fi
           test -s "${RUNNER_TEMP}/release-notes.md"
           cat "${RUNNER_TEMP}/release-notes.md"
