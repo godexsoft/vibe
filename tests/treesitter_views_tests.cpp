@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -46,7 +47,7 @@ protected:
     std::vector<std::string>
     types(auto&& nodes) const
     {
-        return nodes
+        return std::forward<decltype(nodes)>(nodes)
             | std::views::transform([](ts::Node const& node) { return std::string(node.type()); })
             | std::ranges::to<std::vector>();
     }
@@ -135,6 +136,21 @@ TEST_F(TreeSitterViewsTest, AncestorsClimbToTheRoot)
             "translation_unit"
         })
     );
+}
+
+TEST_F(TreeSitterViewsTest, AncestorsMatchRepeatedParentLookups)
+{
+    auto const check = [](auto const& self, ts::Node const& node) -> void {
+        auto const repeated = views::iterate(node.parent(), ts::parentOf) | std::ranges::to<std::vector>();
+
+        EXPECT_EQ(node.ancestors(), repeated) << node.type() << " at " << node.startByte();
+
+        for (auto const& child : views::children(node))
+            self(self, child);
+    };
+
+    check(check, root_);
+    EXPECT_TRUE(root_.ancestors().empty());
 }
 
 TEST_F(TreeSitterViewsTest, SiblingsWalkInBothDirections)

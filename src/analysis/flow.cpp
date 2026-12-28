@@ -655,14 +655,19 @@ Flow::finish()
 std::optional<std::size_t>
 Flow::elementOf(ts::Node const& node) const
 {
-    for (auto current = std::optional<ts::Node>(node); current; current = current->parent()) {
-        if (auto const found = byNode_.find(nodeId(*current)); found != byNode_.end())
+    if (auto const found = byNode_.find(nodeId(node)); found != byNode_.end())
+        return found->second;
+
+    if (node == function_)
+        return std::nullopt;
+
+    for (auto const& ancestor : ts::views::ancestors(node)) {
+        if (auto const found = byNode_.find(nodeId(ancestor)); found != byNode_.end())
             return found->second;
 
         // A lambda asked about itself sits in this flow, and so do its captures; a lambda met on the way up
         // owns the node only when the node runs inside it.
-        if (*current == function_
-            || (*current != node && syntax::isFunctionLike(*current) && syntax::isEvaluatedByCall(*current, node)))
+        if (ancestor == function_ || (syntax::isFunctionLike(ancestor) && syntax::isEvaluatedByCall(ancestor, node)))
             return std::nullopt;
     }
 
@@ -807,44 +812,44 @@ Flow::conditionsAt(ts::Node const& node) const
 
     std::vector<Condition> conditions;
     auto current = node;
-    for (auto parent = current.parent(); parent; current = *parent, parent = parent->parent()) {
-        if (*parent == function_ || (syntax::isFunctionLike(*parent) && syntax::isEvaluatedByCall(*parent, node)))
+    for (auto const& parent : ts::views::ancestors(node)) {
+        if (parent == function_ || (syntax::isFunctionLike(parent) && syntax::isEvaluatedByCall(parent, node)))
             break;
 
-        auto const type = parent->type();
+        auto const type = parent.type();
         auto const is = [&](std::string_view field) {
-            auto const child = syntax::field(*parent, field);
+            auto const child = syntax::field(parent, field);
             return child && *child == current;
         };
         if (type == kBinaryExpression && is(kRight)) {
-            auto const op = syntax::operatorOf(*parent, source_);
-            auto const left = syntax::field(*parent, kLeft);
+            auto const op = syntax::operatorOf(parent, source_);
+            auto const left = syntax::field(parent, kLeft);
             if (left && (op == kLogicalAndOperator || op == kAnd)) {
                 conditions.push_back({.node = *left, .value = true, .kind = kLogicalAndOperator});
             } else if (left && (op == kLogicalOrOperator || op == kOr)) {
                 conditions.push_back({.node = *left, .value = false, .kind = kLogicalOrOperator});
             }
         } else if (type == kConditionalExpression) {
-            auto const condition = syntax::field(*parent, kCondition);
+            auto const condition = syntax::field(parent, kCondition);
             if (condition && is(kConsequence)) {
                 conditions.push_back({.node = *condition, .value = true, .kind = kConditionalOperator});
             } else if (condition && is(kAlternative)) {
                 conditions.push_back({.node = *condition, .value = false, .kind = kConditionalOperator});
             }
         } else if (type == kIfStatement) {
-            auto const condition = syntax::field(*parent, kCondition);
+            auto const condition = syntax::field(parent, kCondition);
             if (condition && is(kConsequence)) {
                 conditions.push_back({.node = conditionValue(*condition), .value = true, .kind = kIf});
             } else if (condition && is(kAlternative)) {
                 conditions.push_back({.node = conditionValue(*condition), .value = false, .kind = kElse});
             }
         } else if (type == kElseClause) {
-            if (auto const owner = parent->parent(); owner && owner->type() == kIfStatement) {
+            if (auto const owner = parent.parent(); owner && owner->type() == kIfStatement) {
                 if (auto const condition = syntax::field(*owner, kCondition))
                     conditions.push_back({.node = conditionValue(*condition), .value = false, .kind = kElse});
             }
         } else if ((type == kWhileStatement || type == kForStatement) && is(kBody)) {
-            if (auto const condition = syntax::field(*parent, kCondition)) {
+            if (auto const condition = syntax::field(parent, kCondition)) {
                 conditions.push_back({
                     .node = conditionValue(*condition),
                     .value = true,
@@ -852,7 +857,7 @@ Flow::conditionsAt(ts::Node const& node) const
                 });
             }
         } else if (type == kCompoundStatement || type == kCaseStatement) {
-            auto const earlier = ts::views::namedChildren(*parent)
+            auto const earlier = ts::views::namedChildren(parent)
                 | std::views::take_while([&](ts::Node const& sibling) { return sibling != current; })
                 | std::ranges::to<std::vector>();
 
@@ -866,6 +871,8 @@ Flow::conditionsAt(ts::Node const& node) const
                     conditions.push_back({.node = conditionValue(*condition), .value = false, .kind = kUnderscoreExit});
             }
         }
+
+        current = parent;
     }
 
     return conditions;
