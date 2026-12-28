@@ -9,10 +9,8 @@
 #include <cstddef>
 #include <format>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <ranges>
-#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -125,7 +123,6 @@ ScopeLookup::ScopeLookup(std::vector<Context::ScopeBinding> const& bindings, Nam
 void
 ScopeLookup::clearCache()
 {
-    std::unique_lock const lock(cacheMutex_);
     expansionCache_.clear();
     contributionCache_.clear();
 }
@@ -329,11 +326,8 @@ std::vector<ScopeLookup::Contribution> const&
 ScopeLookup::contributions(std::string_view name, std::string_view scope, unsigned depth) const
 {
     auto key = std::format("{}{}{}{}{}", name, '\0', scope, '\0', depth);
-    {
-        std::shared_lock const lock(cacheMutex_);
-        if (auto const hit = contributionCache_.find(key); hit != contributionCache_.end())
-            return hit->second;
-    }
+    if (auto const* hit = contributionCache_.find(key); hit != nullptr)
+        return *hit;
 
     // An alias or using-declaration applies only when the name it introduces is part of the written name.
     std::vector<std::size_t> candidates = inlineNamespaces_;
@@ -396,9 +390,7 @@ ScopeLookup::contributions(std::string_view name, std::string_view scope, unsign
         }
     }
 
-    std::unique_lock const lock(cacheMutex_);
-
-    return contributionCache_.try_emplace(std::move(key), std::move(result)).first->second;
+    return contributionCache_.insert(std::move(key), std::move(result));
 }
 
 std::array<Expansion, 2>
@@ -426,11 +418,8 @@ ScopeLookup::cachedExpansion(std::string_view name, std::string_view scope, Posi
     key += file;
     key += '\0';
     key += std::to_string(ordinal);
-    {
-        std::shared_lock const lock(cacheMutex_);
-        if (auto const hit = expansionCache_.find(key); hit != expansionCache_.end())
-            return hit->second;
-    }
+    if (auto const* hit = expansionCache_.find(key); hit != nullptr)
+        return *hit;
 
     std::array<Expansion, 2> result;
     if (!bindings_.empty()) {
@@ -444,9 +433,7 @@ ScopeLookup::cachedExpansion(std::string_view name, std::string_view scope, Posi
         }
     }
 
-    std::unique_lock const lock(cacheMutex_);
-
-    return expansionCache_.try_emplace(std::move(key), std::move(result)).first->second;
+    return expansionCache_.insert(std::move(key), std::move(result));
 }
 
 Resolution

@@ -1,5 +1,6 @@
 #include "lua/detail/plain_value.hpp"
 
+#include <lauxlib.h>
 #include <lua.h>
 #include <sol/object.hpp>
 #include <sol/stack.hpp>
@@ -75,6 +76,46 @@ copy(sol::object const& object, std::size_t depth)
     }
 }
 
+/**
+ * @brief Pushes plain data onto the Lua stack.
+ *
+ * Tables are filled in place on the stack. A `sol::object` for every key and value would register a reference each,
+ * which dominates large results.
+ *
+ * @param lua The Lua state whose stack receives the value
+ * @param value The value to push
+ */
+void
+push(lua_State* lua, PlainValue const& value)
+{
+    // Room for a table with one key and value; nested values check for their own.
+    static constexpr auto kSlots = 3;
+
+    luaL_checkstack(lua, kSlots, nullptr);
+    std::visit(
+        [&](auto const& held) {
+            using Held = std::decay_t<decltype(held)>;
+            if constexpr (std::is_same_v<Held, std::monostate>) {
+                lua_pushnil(lua);
+            } else if constexpr (std::is_same_v<Held, PlainTable>) {
+                // Lists are the common large tables; their first key is 1.
+                auto const* first = held.keys.empty() ? nullptr : std::get_if<std::int64_t>(&held.keys.front().value);
+                auto const isList = first != nullptr && *first == 1;
+                auto const size = static_cast<int>(held.keys.size());
+                lua_createtable(lua, isList ? size : 0, isList ? 0 : size);
+                for (auto const& [key, entry] : std::views::zip(held.keys, held.values)) {
+                    push(lua, key);
+                    push(lua, entry);
+                    lua_rawset(lua, -3);
+                }
+            } else {
+                sol::stack::push(lua, held);
+            }
+        },
+        value.value
+    );
+}
+
 }  // namespace
 
 std::expected<PlainValue, std::string>
@@ -86,23 +127,9 @@ toPlain(sol::object const& object)
 sol::object
 fromPlain(sol::state_view lua, PlainValue const& value)
 {
-    return std::visit(
-        [&](auto const& held) -> sol::object {
-            using Held = std::decay_t<decltype(held)>;
-            if constexpr (std::is_same_v<Held, std::monostate>) {
-                return sol::make_object(lua, sol::lua_nil);
-            } else if constexpr (std::is_same_v<Held, PlainTable>) {
-                auto table = lua.create_table(0, static_cast<int>(held.keys.size()));
-                for (auto const& [key, entry] : std::views::zip(held.keys, held.values))
-                    table.set(fromPlain(lua, key), fromPlain(lua, entry));
+    push(lua.lua_state(), value);
 
-                return table;
-            } else {
-                return sol::make_object(lua, held);
-            }
-        },
-        value.value
-    );
+    return sol::stack::pop<sol::object>(lua.lua_state());
 }
 
 }  // namespace vibe::lua::detail

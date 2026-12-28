@@ -2,6 +2,7 @@
 
 #include "core/string_view_type.hpp"
 #include "core/types.hpp"
+#include "util/sharded_cache.hpp"
 #include "util/string_hash.hpp"
 
 #include <strong_type/implicitly_convertible_to.hpp>
@@ -12,7 +13,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -225,10 +225,9 @@ private:
     std::unordered_map<std::string, std::size_t> fileIds_;
     std::vector<std::size_t> fileOfBinding_;
     // Lookups from several threads share these caches; an entry never changes once inserted.
-    mutable std::shared_mutex cacheMutex_;
+    mutable util::ShardedCache<std::array<Expansion, 2>> expansionCache_;
 
-    mutable std::unordered_map<std::string, std::array<Expansion, 2>> expansionCache_;
-    mutable std::unordered_map<std::string, std::vector<Contribution>> contributionCache_;
+    mutable util::ShardedCache<std::vector<Contribution>> contributionCache_;
 };
 
 }  // namespace vibe::scope_lookup

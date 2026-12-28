@@ -1,7 +1,9 @@
+#include "core/execution.hpp"
 #include "temp_directory.hpp"
 #include "util/file_io.hpp"
 #include "util/markdown.hpp"
 #include "util/monadic_pipe.hpp"
+#include "util/sharded_cache.hpp"
 #include "util/util.hpp"
 
 #include <fn/and_then.hpp>
@@ -10,16 +12,51 @@
 #include <fn/transform_error.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace {
+
+TEST(ShardedCacheTest, KeepsTheFirstValueOfAKey)
+{
+    vibe::util::ShardedCache<int> cache;
+    EXPECT_EQ(cache.find("key"), nullptr);
+    auto const& first = cache.insert("key", 1);
+    EXPECT_EQ(&cache.insert("key", 2), &first);
+    EXPECT_EQ(cache.find("key"), &first);
+    EXPECT_EQ(first, 1);
+
+    cache.clear();
+    EXPECT_EQ(cache.find("key"), nullptr);
+}
+
+TEST(ShardedCacheTest, GivesEveryThreadTheSameEntry)
+{
+    static constexpr auto kKeys = 100uz;
+    static constexpr auto kTasks = 10'000uz;
+
+    vibe::util::ShardedCache<std::size_t> cache;
+    std::vector<std::size_t const*> entries(kTasks);
+    vibe::core::parallelFor(kTasks, [&](std::size_t task) {
+        auto const key = std::to_string(task % kKeys);
+        auto const* found = cache.find(key);
+        entries[task] = found == nullptr ? &cache.insert(key, task) : found;
+    });
+
+    EXPECT_TRUE(std::ranges::all_of(std::views::iota(0uz, kTasks), [&](std::size_t task) {
+        auto const* entry = entries[task];
+        return entry == cache.find(std::to_string(task % kKeys)) && *entry % kKeys == task % kKeys;
+    }));
+}
 
 TEST(MarkdownTest, RendersPipeTableWithInlineMarkupAndResolvedLinks)
 {
