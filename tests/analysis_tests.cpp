@@ -528,12 +528,109 @@ TEST(SymbolResolverTest, FailedLookupsDoNotRetryEveryRepeatedDirective)
             .resolution;
     };
 
-    EXPECT_EQ(index.scopes.directives.size(), 200);
-    EXPECT_EQ(index.scopes.distinctDirectives.size(), 2);
+    ASSERT_EQ(index.scopes.distinctDirectives.size(), 2);
+    ASSERT_EQ(index.scopes.directiveGroups.size(), 2);
+    EXPECT_EQ(index.scopes.directiveGroups[0].size(), 100);
+    EXPECT_EQ(index.scopes.directiveGroups[1].size(), 100);
     EXPECT_EQ(resolution("read()"), symbol_resolution::Resolution::Missing);
     EXPECT_EQ(resolution("absent()"), symbol_resolution::Resolution::Missing);
     EXPECT_EQ(resolution("f()"), symbol_resolution::Resolution::Found);
     EXPECT_EQ(resolution("g"), symbol_resolution::Resolution::Found);
+}
+
+TEST(SymbolResolverTest, FailedLookupsDoNotCombineDistinctDirectives)
+{
+    // Every directive can put its namespace in front of a name, so trying all combinations takes 300^4 lookups.
+    std::string source = "namespace hidden { void read(); }\n";
+    source.append_range(
+        std::views::iota(0uz, 300uz)
+        | std::views::transform([](std::size_t index) {
+              return std::format("namespace n{0} {{ void f{0}(); }} using namespace n{0};\n", index);
+          })
+        | std::views::join
+    );
+    source += "namespace outer { namespace inner { void deep(); } using namespace inner; } namespace o = outer;\n";
+    source += "namespace user { using namespace o; }\n";
+    auto context = parse::extractContext(SourceText{source}, "probe.cpp").value();
+    auto const index = symbol_resolution::buildTargetIndex(context, true, {});
+    auto const resolution = [&](std::string const& target, std::string const& scope) {
+        return symbol_resolution::findSymbol(
+                   index, symbol_resolution::SymbolSelector{target}, ScopeName{scope}, SourceFile{"probe.cpp"}
+        )
+            .resolution;
+    };
+
+    EXPECT_EQ(resolution("read", ""), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("n7::read", ""), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("f299", ""), symbol_resolution::Resolution::Found);
+    // Reached by replacing an alias, then a directive's namespace, and by a directive that names the alias.
+    EXPECT_EQ(resolution("o::deep", ""), symbol_resolution::Resolution::Found);
+    EXPECT_EQ(resolution("outer::deep", ""), symbol_resolution::Resolution::Found);
+    EXPECT_EQ(resolution("deep", "::user"), symbol_resolution::Resolution::Found);
+    EXPECT_EQ(resolution("user::deep", ""), symbol_resolution::Resolution::Found);
+}
+
+TEST(SymbolResolverTest, FailedLookupsDoNotStackNamespacesThatHoldDirectives)
+{
+    // `read` exists out of reach, and every namespace put in front of it is one whose directive could replace it.
+    std::string source = "namespace hidden { void read(); }\n";
+    source.append_range(
+        std::views::iota(0uz, 100uz)
+        | std::views::transform([](std::size_t index) {
+              return std::format(
+                  "namespace n{0} {{ void f{0}(); }} namespace n{0} {{ using namespace n{1}; }} using namespace "
+                  "n{0};\n",
+                  index,
+                  (index + 1) % 100
+              );
+          })
+        | std::views::join
+    );
+    auto context = parse::extractContext(SourceText{source}, "probe.cpp").value();
+    auto const index = symbol_resolution::buildTargetIndex(context, true, {});
+    auto const resolution = [&](std::string const& target) {
+        return symbol_resolution::findSymbol(
+                   index, symbol_resolution::SymbolSelector{target}, ScopeName{""}, SourceFile{"probe.cpp"}
+        )
+            .resolution;
+    };
+
+    EXPECT_EQ(resolution("read"), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("n7::read"), symbol_resolution::Resolution::Missing);
+    EXPECT_EQ(resolution("f42"), symbol_resolution::Resolution::Found);
+    EXPECT_EQ(resolution("n41::f42"), symbol_resolution::Resolution::Found);
+}
+
+TEST(SymbolResolverTest, RepeatedDirectivesFollowTheAliasesOfTheirOwnFile)
+{
+    auto context = parse::extractContext(
+                       SourceText{"namespace a { void read(); void only(); } namespace b { void read(); }"}, "api.hpp"
+    )
+                       .value();
+    auto const include = [&](std::string const& text, std::string const& file) {
+        auto const other = parse::extractContext(SourceText{text}, file).value();
+        context.scopeBindings.append_range(other.scopeBindings);
+    };
+    include("namespace chosen = a;\nusing namespace chosen;", "first.cpp");
+    include("namespace chosen = b;\nusing namespace chosen;", "second.cpp");
+    auto const index = symbol_resolution::buildTargetIndex(context, true, {});
+    ASSERT_EQ(index.scopes.distinctDirectives.size(), 1);
+
+    using symbol_resolution::Resolution;
+    auto const find = [&](std::string const& target, std::string const& file) {
+        return symbol_resolution::findSymbol(
+            index, symbol_resolution::SymbolSelector{target}, ScopeName{""}, SourceFile{file}
+        );
+    };
+    auto const first = find("read", "first.cpp");
+    auto const second = find("read", "second.cpp");
+    ASSERT_EQ(first.resolution, Resolution::Found);
+    ASSERT_EQ(second.resolution, Resolution::Found);
+    EXPECT_EQ(first.candidate->identityKey, "::a::read()");
+    EXPECT_EQ(second.candidate->identityKey, "::b::read()");
+    // Elsewhere, both files' directives count, and each still follows its own alias.
+    EXPECT_EQ(find("read", "third.cpp").resolution, Resolution::Ambiguous);
+    EXPECT_EQ(find("only", "third.cpp").resolution, Resolution::Found);
 }
 
 TEST(NodeKeyTest, DistinguishesTreesAndFindsTheSameNodeAgain)
