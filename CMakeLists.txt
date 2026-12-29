@@ -150,6 +150,7 @@ add_library(
   src/context/context_merger.cpp
   src/context/documentation_resolver.cpp
   src/context/include_resolver.cpp
+  src/context/detail/documentation_file_index.cpp
   src/context/detail/include_file_index.cpp
   src/context/detail/record_owners.cpp
   src/context/detail/binding_lookup.cpp

@@ -1,8 +1,10 @@
 #include "context/documentation_resolver.hpp"
 
+#include "context/detail/documentation_file_index.hpp"
 #include "context/detail/documentation_resolver_types.hpp"
 #include "context/symbol_resolver.hpp"
 #include "core/constants.hpp"
+#include "core/execution.hpp"
 #include "core/profile.hpp"
 #include "core/types.hpp"
 #include "parse/detail/function.hpp"
@@ -38,6 +40,7 @@ namespace {
 
 constexpr auto kScopeDelimiter = constants::kNamespaceDelimiter;
 using namespace symbol_resolution;
+using detail::DocumentationFileIndex;
 
 std::optional<std::string>
 readVariableSelector(std::string const& selector)
@@ -80,50 +83,13 @@ attach(Comment& comment, Candidate const& owner)
     comment.is_assigned = true;
 }
 
-std::pair<Resolution, FileInfo*>
-findFile(
-    std::filesystem::path const& target,
-    std::filesystem::path const& origin,
-    std::vector<FileInfo>& files,
-    bool allowRelativeSuffix
-)
-{
-    auto const path = target.empty() ? origin : origin.parent_path() / target;
-    auto const normalized = path.lexically_normal();
-    auto const exact = std::ranges::find_if(files, [&](FileInfo const& file) {
-        return std::filesystem::path(file.name).lexically_normal() == normalized;
-    });
-    if (exact != files.end())
-        return {Resolution::Found, &*exact};
-
-    if (target.empty() || target.is_absolute() || (target.has_parent_path() && !allowRelativeSuffix))
-        return {Resolution::Missing, nullptr};
-
-    // The caller attaches documentation through the returned file pointer.
-    FileInfo* owner = nullptr;  // NOLINT(misc-const-correctness)
-    auto const suffix = target.lexically_normal().generic_string();
-    for (auto& file : files) {
-        auto const candidate = std::filesystem::path(file.name).lexically_normal().generic_string();
-        if (!candidate.ends_with(suffix)
-            || (candidate.size() > suffix.size() && candidate[candidate.size() - suffix.size() - 1] != '/'))
-            continue;
-
-        if (owner != nullptr)
-            return {Resolution::Ambiguous, nullptr};
-
-        owner = &file;
-    }
-
-    return {owner == nullptr ? Resolution::Missing : Resolution::Found, owner};
-}
-
 Resolution
-attachFile(Comment& comment, std::vector<FileInfo>& files)
+attachFile(Comment& comment, DocumentationFileIndex const& files)
 {
     if (!comment.explicitDocumentation.has_value())
         return Resolution::Invalid;
 
-    auto const [result, owner] = findFile(comment.explicitDocumentation->target, comment.location.file, files, false);
+    auto const [result, owner] = files.find(comment.explicitDocumentation->target, comment.location.file, false);
     if (owner != nullptr)
         attach(comment, {.locations = &owner->locations, .doc = &owner->doc});
 
@@ -187,7 +153,7 @@ resolveReference(
     PageIndex const& pages,
     AnchorIndex const& anchors,
     MarkdownIndex const& markdown,
-    std::vector<FileInfo>& files,
+    DocumentationFileIndex const& files,
     std::string_view scope
 )
 {
@@ -246,7 +212,7 @@ resolveReference(
     }
 
     if (!target.contains('(') && target.find_first_of(kRelativePathPrefix) != std::string::npos) {
-        auto const [result, file] = findFile(target, reference.location.file, files, true);
+        auto const [result, file] = files.find(target, reference.location.file, true);
         if (file != nullptr && !file->locations.empty()) {
             reference.targetLocation = file->locations.front();
             if (auto const article = markdown.find(reference.targetLocation->file.lexically_normal());
@@ -426,7 +392,7 @@ trimIncludedIndent(std::string& code)
 }
 
 void
-resolveIncludedCode(Context& context)
+resolveIncludedCode(Context& context, DocumentationFileIndex const& files)
 {
     std::unordered_map<std::filesystem::path, std::expected<std::string, std::string>> sources;
     visitDocumentation(context, [&](Document& doc, std::string_view) {
@@ -438,7 +404,7 @@ resolveIncludedCode(Context& context)
             include.targetLocation.reset();
             include.diagnostic.reset();
             auto const target = include.file == "this" ? std::filesystem::path{} : std::filesystem::path(include.file);
-            auto const [result, file] = findFile(target, include.location.file, context.files, true);
+            auto const [result, file] = files.find(target, include.location.file, true);
             if (file == nullptr) {
                 include.diagnostic = result == Resolution::Ambiguous
                     ? std::format("Ambiguous included source '{}'", include.file)
@@ -555,7 +521,7 @@ appendCopiedTags(Document& effective, Document const& source)
 }
 
 void
-resolveCopies(Context& context, TargetIndex const& index, PageIndex const& pages)
+resolveCopies(Context& context, TargetIndex const& index, PageIndex const& pages, DocumentationFileIndex const& files)
 {
     static constexpr auto kDocumentationCopyTargetNotFound = "Documentation copy target not found";
     static constexpr auto kAmbiguousDocumentationCopyTarget = "Ambiguous documentation copy target";
@@ -580,6 +546,7 @@ resolveCopies(Context& context, TargetIndex const& index, PageIndex const& pages
             false,
             copy.location.start.byte
         );
+
         // Copy resolution recurses through the mutable source document.
         Document* source = nullptr;  // NOLINT(misc-const-correctness)
         auto result = match.resolution;
@@ -593,7 +560,7 @@ resolveCopies(Context& context, TargetIndex const& index, PageIndex const& pages
                 if (result == Resolution::Found)
                     source = &found->second.front()->doc;
             } else if (target.find_first_of(kRelativePathPrefix) != std::string::npos && !target.contains('(')) {
-                auto const [status, file] = findFile(target, copy.location.file, context.files, true);
+                auto const [status, file] = files.find(target, copy.location.file, true);
                 result = status;
                 if (file != nullptr && file->doc.has_value())
                     source = &*file->doc;
@@ -720,7 +687,7 @@ resolveSubpages(std::vector<AuthoredPage>& allPages, PageIndex const& pages)
 }
 
 void
-attachExplicitDocumentation(Context& context, TargetIndex const& index)
+attachExplicitDocumentation(Context& context, TargetIndex const& index, DocumentationFileIndex const& files)
 {
     static constexpr auto kDocumentationTargetNotFound = "Documentation target not found";
     static constexpr auto kAmbiguousDocumentationTarget = "Ambiguous documentation target";
@@ -732,7 +699,7 @@ attachExplicitDocumentation(Context& context, TargetIndex const& index)
 
         auto const& target = *comment.explicitDocumentation;
         auto const result =
-            target.kind == DocumentationTarget::File ? attachFile(comment, context.files) : attachNamed(comment, index);
+            target.kind == DocumentationTarget::File ? attachFile(comment, files) : attachNamed(comment, index);
         if (result == Resolution::Found) {
             comment.attachmentDiagnostic.reset();
         } else {
@@ -754,27 +721,31 @@ resolveDocumentLinks(
     TargetIndex const& index,
     PageIndex const& pages,
     AnchorIndex const& anchors,
-    MarkdownIndex const& markdown
+    MarkdownIndex const& markdown,
+    DocumentationFileIndex const& files
 )
 {
+    std::vector<std::pair<DocumentationReference*, std::string_view>> pending;
+    auto const add = [&](std::ranges::input_range auto&& references, std::string_view scope) {
+        pending.append_range(
+            std::forward<decltype(references)>(references)
+            | std::views::transform([scope](DocumentationReference& reference) { return std::pair{&reference, scope}; })
+        );
+    };
     visitDocumentation(context, [&](Document& doc, std::string_view scope) {
-        for (auto* references : {&doc.briefReferences, &doc.descriptionReferences, &doc.seeAlso}) {
-            for (auto& reference : *references)
-                resolveReference(reference, index, pages, anchors, markdown, context.files, scope);
-        }
+        for (auto* references : {&doc.briefReferences, &doc.descriptionReferences, &doc.seeAlso})
+            add(*references, scope);
 
-        for (auto* descriptions : {&doc.paramReferences, &doc.templateParamReferences}) {
-            for (auto& [name, references] : *descriptions) {
-                for (auto& reference : references) {
-                    resolveReference(reference, index, pages, anchors, markdown, context.files, scope);
-                }
-            }
-        }
+        for (auto* descriptions : {&doc.paramReferences, &doc.templateParamReferences})
+            add(*descriptions | std::views::values | std::views::join, scope);
 
-        for (auto& references : doc.tagReferences) {
-            for (auto& reference : references)
-                resolveReference(reference, index, pages, anchors, markdown, context.files, scope);
-        }
+        add(doc.tagReferences | std::views::join, scope);
+    });
+
+    // Resolving writes only the reference itself, and reads nothing that another reference writes.
+    core::parallelFor(pending.size(), [&](std::size_t position) {
+        auto const& [reference, scope] = pending[position];
+        resolveReference(*reference, index, pages, anchors, markdown, files, scope);
     });
     resolveSubpages(context.pages, pages);
 }
@@ -879,6 +850,8 @@ resolveDocumentation(Context& context)
     if (requested.empty() && !requiresSymbolIndex && !hasIncludesToResolve)
         return;
 
+    DocumentationFileIndex const files(context.files);
+
     // Resolve names against the complete merged context before attaching detached comments.
     auto const index = [&] {
         core::profile::Timer const timer("doc: target index");
@@ -886,21 +859,21 @@ resolveDocumentation(Context& context)
     }();
     {
         core::profile::Timer const timer("doc: explicit attachment");
-        attachExplicitDocumentation(context, index);
+        attachExplicitDocumentation(context, index, files);
     }
     if (hasReferencesToResolve) {
         core::profile::Timer const timer("doc: resolve links");
-        resolveDocumentLinks(context, index, pages, anchors, markdown);
+        resolveDocumentLinks(context, index, pages, anchors, markdown, files);
     }
 
     if (hasIncludesToResolve) {
         core::profile::Timer const timer("doc: included code");
-        resolveIncludedCode(context);
+        resolveIncludedCode(context, files);
     }
 
     if (hasCopiesToResolve) {
         core::profile::Timer const timer("doc: copies");
-        resolveCopies(context, index, pages);
+        resolveCopies(context, index, pages, files);
     }
 }
 
