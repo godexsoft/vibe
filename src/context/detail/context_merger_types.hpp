@@ -8,6 +8,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace vibe::detail {
@@ -51,6 +52,41 @@ struct CallableEntry {
 };
 
 using CallableIndex = std::unordered_map<std::string, CallableEntry>;
+
+/**
+ * @brief The callables of one source file with the keys they are merged under.
+ */
+struct KeyedCallables {
+    /**
+     * @brief A member function with its key.
+     */
+    struct Member {
+        /**
+         * @brief The member function with canonical names.
+         */
+        MemberFunction member;
+
+        /**
+         * @brief The key that all declarations of the function share.
+         */
+        std::string key;
+
+        /**
+         * @brief Whether this declaration is inside its class.
+         */
+        bool inClass{};
+    };
+
+    /**
+     * @brief The free functions, each with its key.
+     */
+    std::vector<std::pair<Function, std::string>> functions;
+
+    /**
+     * @brief The member functions, starting with those defined outside their class.
+     */
+    std::vector<Member> members;
+};
 
 /**
  * @brief The merged context and, per entity kind, where each canonical key is stored in it.

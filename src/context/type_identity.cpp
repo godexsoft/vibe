@@ -3,6 +3,7 @@
 #include "analysis/type_ref.hpp"
 #include "core/constants.hpp"
 #include "core/types.hpp"
+#include "util/ranges.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -45,6 +46,20 @@ collapseSpaces(std::string_view text)
         result.pop_back();
 
     return result;
+}
+
+/**
+ * @brief The text after the last `::`, even inside template arguments; rewriting what precedes a name keeps it.
+ *
+ * @param name A name, qualified or not
+ * @return The part of @p name after its last `::`, or all of it
+ */
+std::string_view
+lastSpelledComponent(std::string_view name)
+{
+    auto const separator = name.rfind(kScopeDelimiter);
+
+    return separator == std::string_view::npos ? name : name.substr(separator + kScopeDelimiter.size());
 }
 
 std::string
@@ -346,20 +361,17 @@ struct TypeNormalizer::Impl {
     [[nodiscard]] Lookup
     lookupThroughDirectives(std::string_view head, std::string_view scope, TypeRef const& written, unsigned depth) const
     {
+        auto const isVisible = [&](Directive const& directive) {
+            return directive.scope.empty()
+                || scope == directive.scope
+                || (scope.starts_with(directive.scope)
+                    && scope.substr(directive.scope.size()).starts_with(kScopeDelimiter));
+        };
+
         std::optional<TypeRef> result;
-        for (auto const* binding : self.directives_) {
-            auto const visible = binding->scope.empty()
-                || scope == binding->scope
-                || (scope.starts_with(binding->scope)
-                    && scope.substr(binding->scope.size()).starts_with(kScopeDelimiter));
-            if (!visible)
-                continue;
-
-            auto const nominated = namespaceNamed(binding->target, binding->scope);
-            if (!nominated.has_value())
-                continue;
-
-            auto const name = withoutNamespaceAliases(std::format("{}{}{}", *nominated, kScopeDelimiter, head));
+        for (auto const& directive : self.nominations_ | std::views::filter(isVisible)) {
+            auto const name =
+                withoutNamespaceAliases(std::format("{}{}{}", directive.nominated, kScopeDelimiter, head));
             auto found = lookupWithInlineNamespaces(name, written, scope, depth);
             if (!found.found)
                 continue;
@@ -713,6 +725,9 @@ struct TypeNormalizer::Impl {
         }
 
         auto const head = type.head();
+        if (!self.lastComponents_.contains(lastSpelledComponent(head)))
+            return unresolved(std::move(type));
+
         if (type.global) {
             auto const name = withoutNamespaceAliases(std::format("{}{}", kScopeDelimiter, head));
             if (auto result = lookupWithInlineNamespaces(name, type, scope, depth); result.found)
@@ -740,11 +755,33 @@ TypeNormalizer::TypeNormalizer(std::span<Context const> contexts)
 {
     for (auto const& context : contexts)
         add(context);
+
+    finishIndex();
 }
 
 TypeNormalizer::TypeNormalizer(Context const& context)
 {
     add(context);
+    finishIndex();
+}
+
+void
+TypeNormalizer::finishIndex()
+{
+    auto const index = [&](std::string const& name) { lastComponents_.emplace(lastSpelledComponent(name)); };
+    std::ranges::for_each(types_, index);
+    std::ranges::for_each(aliases_ | std::views::keys, index);
+    std::ranges::for_each(usingDeclarations_ | std::views::keys, index);
+
+    nominations_ = directives_
+        | util::ranges::filterMap([&](Context::ScopeBinding const* binding) {
+                       return Impl{.self = *this}
+                           .namespaceNamed(binding->target, binding->scope)
+                           .transform([&](std::string nominated) {
+                               return Directive{.scope = binding->scope, .nominated = std::move(nominated)};
+                           });
+                   })
+        | std::ranges::to<std::vector>();
 }
 
 void
@@ -784,10 +821,12 @@ TypeNormalizer::add(Context const& context)
 
     for (auto const& binding : context.scopeBindings) {
         auto name = std::format("{}{}{}", binding.scope, kScopeDelimiter, binding.name);
-        if (binding.namespaceDirective) {
-            directives_.push_back(&binding);
-        } else if (binding.inlineNamespace) {
-            inlineNamespaces_.push_back(&binding);
+        if (binding.namespaceDirective || binding.inlineNamespace) {
+            if (!indexedNamespaces_.insert(std::format("{} {} {}", binding.inlineNamespace, name, binding.target))
+                     .second)
+                continue;
+
+            (binding.namespaceDirective ? directives_ : inlineNamespaces_).push_back(&binding);
         } else if (binding.namespaceAlias) {
             namespaceAliases_[std::move(name)].push_back(&binding);
         } else {
