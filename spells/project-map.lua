@@ -22,7 +22,7 @@ local function short(name) return name:match("([^:]+)$") or name end
 local function parentName(name) return name:match("^(.*)::[^:]+$") end
 
 local files = codebase.files(args.paths or "src")
-vibe.status("Project map", string.format("Parsing %d files", #files))
+vibe.status("Project map", string.format("Loading %d files", #files))
 local processed = vibe.processSources(files)
 if processed:has_error() then vibe.fatal(processed:error()) end
 local context = processed:value()

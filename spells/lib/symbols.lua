@@ -20,6 +20,18 @@ M.categories = {
 -- Keep a value on one line, as a TSV field must be.
 local function oneLine(value) return (tostring(value or ""):gsub("[\t\r\n]", " ")) end
 
+-- Scan files for collect(). It needs only names and locations, so documentation is not resolved.
+function M.load(files)
+    local project = vibe.project(files, { documentation = false })
+    if project:has_error() then vibe.fatal(project:error()) end
+    local categories, fields = {}, {}
+    for _, category in ipairs(M.categories) do
+        categories[#categories + 1] = category[2]
+        fields[category[2]] = { "name", "className", "location", "locations" }
+    end
+    return project:value():context({ categories = categories, fields = fields })
+end
+
 -- Return { name, kind, file, line } entries, one per location, so declarations and definitions are
 -- separate choices. Entries are sorted by their TSV spelling, which keeps symbol-jump's output stable.
 function M.collect(context)

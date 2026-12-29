@@ -14,10 +14,25 @@ local display = names.displayer(names.root(args.root_namespace or ""))
 
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = codebase.files(args.paths or "src")
-vibe.status("Project browser", string.format("Parsing %d files", #files))
-local processed = vibe.processSources(files, true)
-if processed:has_error() then vibe.fatal(processed:error()) end
-local context = processed:value()
+vibe.status("Project browser", string.format("Loading %d files", #files))
+local project = vibe.project(files, { distributeGroupDocs = true })
+if project:has_error() then vibe.fatal(project:error()) end
+-- Only what the browser shows; converting the rest to Lua takes longer than loading a cached project.
+local context = project:value():context({
+    categories = {
+        "namespaces",
+        "classes",
+        "structs",
+        "unions",
+        "functions",
+        "concepts",
+        "memberFunctions",
+        "variables",
+        "enums",
+        "typeAliases",
+        "macros",
+    },
+})
 vibe.status("Project browser", "Building the outline")
 
 -- Shared helpers ---------------------------------------------------------------------------

@@ -5,12 +5,9 @@ assert(vibe, "Vibe Lua API is unavailable")
 
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = codebase.files((vibe.args or {}).paths or "src")
-vibe.status("Symbol jump", string.format("Parsing %d files", #files))
-local processed = vibe.processSources(files)
-if processed:has_error() then vibe.fatal(processed:error()) end
-local context = processed:value()
-
-local entries = dofile(vibe.spellDir .. "/lib/symbols.lua").collect(context)
+vibe.status("Symbol jump", string.format("Loading %d files", #files))
+local symbols = dofile(vibe.spellDir .. "/lib/symbols.lua")
+local entries = symbols.collect(symbols.load(files))
 for _, entry in ipairs(entries) do
     io.write(entry.tsv, "\n")
 end
