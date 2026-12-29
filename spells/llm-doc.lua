@@ -125,7 +125,7 @@ for _, path in ipairs(markdown) do
 end
 table.sort(inputsList)
 if #inputsList == 0 then vibe.fatal("No source files found") end
-vibe.status("LLM context", string.format("Parsing %d files", #inputsList))
+vibe.status("LLM context", string.format("Loading %d files", #inputsList))
 local processed = vibe.processSources(inputsList, true)
 if processed:has_error() then vibe.fatal(processed:error()) end
 local context = processed:value()
