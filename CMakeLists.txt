@@ -152,6 +152,10 @@ add_library(
   src/context/include_resolver.cpp
   src/context/detail/include_file_index.cpp
   src/context/detail/record_owners.cpp
+  src/context/detail/binding_lookup.cpp
+  src/context/detail/direct_lookup.cpp
+  src/context/detail/reachability.cpp
+  src/context/detail/scope_bindings.cpp
   src/context/scope_lookup.cpp
   src/context/specializations.cpp
   src/context/symbol_resolver.cpp

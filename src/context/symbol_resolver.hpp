@@ -98,14 +98,55 @@ struct ScopeBindingIndex {
     std::vector<std::size_t> inlineNamespaces;
 
     /**
-     * @brief Positions in `bindings` of `using namespace` directives, which apply only when ordinary lookup fails.
-     */
-    std::vector<std::size_t> directives;
-
-    /**
-     * @brief The first position in `directives` of every distinct scope and target; large projects repeat many.
+     * @brief The first position in `bindings` of every distinct `using namespace` directive.
+     *
+     * Directives are distinct when their scope or target differs; large projects repeat many. They apply only when
+     * ordinary lookup fails.
      */
     std::vector<std::size_t> distinctDirectives;
+
+    /**
+     * @brief For every entry of `distinctDirectives`, the positions of all its repetitions, ordered by file.
+     */
+    std::vector<std::vector<std::size_t>> directiveGroups;
+
+    /**
+     * @brief Numbers the files that contain bindings.
+     */
+    std::unordered_map<std::filesystem::path, std::size_t> files;
+
+    /**
+     * @brief For every entry of `bindings`, the number of its file.
+     */
+    std::vector<std::size_t> fileIds;
+};
+
+/**
+ * @brief What a binding puts in place of its scope, or of the name it introduces.
+ */
+struct BindingRewrite {
+    /**
+     * @brief The name that takes the replaced one's place.
+     */
+    std::string target;
+
+    /**
+     * @brief Whether the binding is a `using namespace` directive.
+     */
+    bool isDirective{};
+
+    /**
+     * @brief Whether the binding introduces a name, rather than opening its scope to another namespace.
+     */
+    bool introducesName{};
+
+    /**
+     * @brief Compares all fields.
+     *
+     * @return Whether both rewrites are the same
+     */
+    bool
+    operator==(BindingRewrite const&) const = default;
 };
 
 /**
@@ -118,9 +159,19 @@ struct TargetIndex {
     std::unordered_map<DocumentationTarget, NameIndex> names;
 
     /**
-     * @brief The last component of every name in `names`.
+     * @brief The names in `names` by their last component.
      */
-    std::unordered_set<std::string, util::StringHash, std::equal_to<>> lastComponents;
+    std::unordered_map<std::string, std::unordered_set<std::string>, util::StringHash, std::equal_to<>> lastComponents;
+
+    /**
+     * @brief Hashes of every name in `names`, and of what remains of it after dropping leading components.
+     */
+    std::unordered_set<std::size_t> nameSuffixes;
+
+    /**
+     * @brief Distinct rewrites, by the same hashes of every scope or name that a binding replaces.
+     */
+    std::unordered_map<std::size_t, std::vector<BindingRewrite>> rewrites;
 
     /**
      * @brief Bindings that make names visible in other scopes.
