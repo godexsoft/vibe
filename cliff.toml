@@ -1,7 +1,19 @@
 [changelog]
 header = ""
 body = """
-## Vibe {{ version | trim_start_matches(pat="v") }}
+## Release notes
+
+[Notes here]
+
+Install commands are at the end of these notes.
+
+Vibe reads source on a best-effort basis and is not a compiler, so check the \
+[scope and limitations](https://github.com/godexsoft/vibe/blob/{{ version }}/docs/limitations.md). Spells are \
+executable Lua, so review them before running code you don't trust.
+
+[Documentation](https://godexsoft.github.io/vibe/) · \
+[Spells guide](https://github.com/godexsoft/vibe/blob/{{ version }}/docs/spells.md) · \
+[Lua API](https://github.com/godexsoft/vibe/blob/{{ version }}/docs/lua_api.md)
 
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group }}
