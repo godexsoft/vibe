@@ -200,6 +200,21 @@ public:
 private:
     struct Impl;
 
+    /**
+     * @brief A using-directive whose target is a scanned namespace or namespace alias.
+     */
+    struct Directive {
+        /**
+         * @brief The scope that contains the directive.
+         */
+        std::string_view scope;
+
+        /**
+         * @brief The qualified name of the namespace it nominates.
+         */
+        std::string nominated;
+    };
+
     using AliasIndex =
         std::unordered_map<std::string, std::vector<TypeAlias const*>, util::StringHash, std::equal_to<>>;
     using BindingIndex =
@@ -208,14 +223,28 @@ private:
     using RecordParams =
         std::unordered_map<std::string, std::vector<TemplateParameter> const*, util::StringHash, std::equal_to<>>;
 
+    /**
+     * @brief Indexes the declarations and bindings of a context.
+     *
+     * @param context The context to index; it must outlive this object
+     */
     void
     add(Context const& context);
+
+    /**
+     * @brief Prepares what depends on all contexts, after the last one was added.
+     */
+    void
+    finishIndex();
 
     AliasIndex aliases_;
     BindingIndex namespaceAliases_;
     BindingIndex usingDeclarations_;
     std::vector<Context::ScopeBinding const*> inlineNamespaces_;
     std::vector<Context::ScopeBinding const*> directives_;
+    std::vector<Directive> nominations_;
+    NameSet indexedNamespaces_;
+    NameSet lastComponents_;
     NameSet types_;
     NameSet namespaces_;
     NameSet specialized_;

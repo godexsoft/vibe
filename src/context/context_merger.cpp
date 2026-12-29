@@ -8,6 +8,7 @@
 #include "context/specializations.hpp"
 #include "context/type_identity.hpp"
 #include "core/constants.hpp"
+#include "core/execution.hpp"
 #include "core/profile.hpp"
 #include "core/types.hpp"
 
@@ -490,6 +491,7 @@ asMemberFunction(Function function, std::string className)
 
 using detail::CallableEntry;
 using detail::CallableIndex;
+using detail::KeyedCallables;
 
 /**
  * @brief Whether occurrence @p lhs should provide the displayed spelling instead of @p rhs.
@@ -661,6 +663,49 @@ mergeCallable(Callable source, std::vector<Callable>& target, CallableIndex& ind
     existing.writtenNames.append_range(source.writtenNames);
 }
 
+/**
+ * @brief Computes the keys of all callables of one source file.
+ *
+ * @param source The context of the file
+ * @param aliases The namespace aliases of all files
+ * @param owners The records of all files, which tell member functions from free ones
+ * @param types The types of all files
+ * @return The callables with canonical names and their keys
+ */
+KeyedCallables
+keyedCallables(
+    Context const& source,
+    NamespaceAliases const& aliases,
+    RecordOwners const& owners,
+    type_identity::TypeNormalizer const& types
+)
+{
+    KeyedCallables result;
+    result.functions.reserve(source.functions.size());
+    for (auto const& function : source.functions) {
+        auto canonical = canonicalFunction(function, aliases);
+        if (auto owner = owners.recordOf(canonical)) {
+            auto member = asMemberFunction(std::move(canonical), std::move(*owner));
+            auto key = callable_identity::canonicalKey(member, types);
+            result.members.push_back({.member = std::move(member), .key = std::move(key)});
+        } else {
+            auto key = callable_identity::canonicalKey(canonical, types);
+            result.functions.emplace_back(std::move(canonical), std::move(key));
+        }
+    }
+
+    result.members.append_range(
+        source.memberFunctions | std::views::transform([&](MemberFunction const& original) {
+            auto member = canonicalMember(original, aliases);
+            auto key = callable_identity::canonicalKey(member, types);
+            auto const inClass = isDeclaredInClass(member, source.namedTypes);
+            return KeyedCallables::Member{.member = std::move(member), .key = std::move(key), .inClass = inClass};
+        })
+    );
+
+    return result;
+}
+
 void
 mergeComments(Context const& source, Context& target)
 {
@@ -795,8 +840,11 @@ ContextMerger::resolveRecordRelationships(Context& context)
 
         if (auto const found = members.find(name); found != members.end()) {
             std::unordered_map<std::string, bool> declared;
+
+            // With nothing inherited to override, only the class's own pure functions matter.
+            auto const inheritsPure = !unresolved.empty();
             for (auto const* member : found->second) {
-                if (!member->isConstructor && !member->isStatic) {
+                if (!member->isConstructor && !member->isStatic && (inheritsPure || member->isPureVirtual)) {
                     declared[callable_identity::canonicalKey(*member, types, false)] |= member->isPureVirtual;
                 }
             }
@@ -859,7 +907,17 @@ try {
     combined.memberFunctions.reserve(memberCount);
     combined.context.comments.reserve(commentCount);
     combined.context.pages.reserve(pageCount);
-    for (auto const& source : contexts) {
+
+    // Keys depend only on the declarations of all inputs, so files need not wait for each other.
+    std::vector<KeyedCallables> callables(contexts.size());
+    {
+        core::profile::Timer const timer("merge: callable keys");
+        core::parallelFor(contexts.size(), [&](std::size_t index) {
+            callables[index] = keyedCallables(contexts[index], aliases, owners, types);
+        });
+    }
+
+    for (auto const& [source, keyed] : std::views::zip(contexts, callables)) {
         combined.context.namedTypes.insert(source.namedTypes.begin(), source.namedTypes.end());
         combined.context.scopeBindings.append_range(source.scopeBindings);
         mergeNamespaces(source, combined.context, combined.namespaces);
@@ -877,26 +935,11 @@ try {
         mergeNamedEntities(source.modules, combined.context.modules, combined.modules);
         combined.context.imports.append_range(source.imports);
         combined.context.compileTimeConstructs.append_range(source.compileTimeConstructs);
-        for (auto const& function : source.functions) {
-            auto canonical = canonicalFunction(function, aliases);
-            if (auto owner = owners.recordOf(canonical)) {
-                auto member = asMemberFunction(std::move(canonical), std::move(*owner));
-                auto key = callable_identity::canonicalKey(member, types);
-                mergeCallable(
-                    std::move(member), combined.context.memberFunctions, combined.memberFunctions, std::move(key), false
-                );
-            } else {
-                auto key = callable_identity::canonicalKey(canonical, types);
-                mergeCallable(
-                    std::move(canonical), combined.context.functions, combined.functions, std::move(key), false
-                );
-            }
-        }
 
-        for (auto const& original : source.memberFunctions) {
-            auto member = canonicalMember(original, aliases);
-            auto key = callable_identity::canonicalKey(member, types);
-            auto const inClass = isDeclaredInClass(member, source.namedTypes);
+        for (auto& [function, key] : keyed.functions)
+            mergeCallable(std::move(function), combined.context.functions, combined.functions, std::move(key), false);
+
+        for (auto& [member, key, inClass] : keyed.members) {
             mergeCallable(
                 std::move(member), combined.context.memberFunctions, combined.memberFunctions, std::move(key), inClass
             );

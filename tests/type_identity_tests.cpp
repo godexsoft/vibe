@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -109,6 +110,24 @@ TEST(TypeIdentityTest, FindsTypesThroughInlineNamespaces)
     auto const types = type_identity::TypeNormalizer(context);
     EXPECT_EQ(types.type(type_identity::TypeSpelling{"api::Widget"}, ScopeName{""}, {}), "::api::v1::Widget");
     EXPECT_EQ(types.type(type_identity::TypeSpelling{"Widget"}, ScopeName{"::api::v1"}, {}), "::api::v1::Widget");
+}
+
+TEST(TypeIdentityTest, RepeatedUsingDirectivesAreTriedOnce)
+{
+    // Each alias is found only through a directive. Trying every repetition at each level would take 200^4 lookups.
+    std::string source = R"CPP(
+        namespace a { struct First {}; }
+        namespace b { using Second = First; }
+        namespace c { using Third = Second; }
+        namespace d { using Fourth = Third; }
+    )CPP";
+    static constexpr std::string_view kDirectives =
+        "using namespace a; using namespace b; using namespace c; using namespace d;\n";
+    source.append_range(std::views::repeat(kDirectives, 200) | std::views::join);
+
+    auto const context = extract(source);
+    auto const types = type_identity::TypeNormalizer(context);
+    EXPECT_EQ(types.type(type_identity::TypeSpelling{"Fourth&"}, ScopeName{""}, {}), "::a::First&");
 }
 
 TEST(TypeIdentityTest, FindsTypesThroughUsingDirectives)
