@@ -143,7 +143,9 @@ add_library(
   src/analysis/resolver.cpp
   src/analysis/flow.cpp
   src/analysis/project.cpp
+  src/relic/scan_key.cpp
   src/relic/detail/context_codec.cpp
+  src/relic/detail/relic_file.cpp
   src/analysis/discovery.cpp
   src/analysis/compilation_database.cpp
   src/analysis/branch_states.cpp
@@ -261,6 +263,7 @@ add_executable(
   tests/declaration_comparison_tests.cpp
   tests/file_state_tests.cpp
   tests/relic_codec_tests.cpp
+  tests/relic_file_tests.cpp
   tests/warnings_tests.cpp
   tests/output_tests.cpp)
 
