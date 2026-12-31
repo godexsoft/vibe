@@ -1,6 +1,7 @@
 #include "parse/detail/doc_extractor.hpp"
 
 #include "core/types.hpp"
+#include "core/warnings.hpp"
 #include "parse/detail/doc_extractor_types.hpp"
 #include "util/monadic_pipe.hpp"
 #include "util/ranges.hpp"
@@ -865,12 +866,14 @@ struct DocExtractor::Impl {
                     || commands.front().name == "name"
                     || commands.front().name == "nosubgrouping");
             if (warnOnEmpty && !isGroupMetadata) {
-                spdlog::warn(
-                    kDocCommentAt,
-                    comment_.file.empty() ? kMemory : comment_.file.string(),
-                    comment_.start.line,
-                    comment_.start.column,
-                    reason
+                core::warn(
+                    std::format(
+                        kDocCommentAt,
+                        comment_.file.empty() ? kMemory : comment_.file.string(),
+                        comment_.start.line,
+                        comment_.start.column,
+                        reason
+                    )
                 );
             }
         }

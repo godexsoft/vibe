@@ -135,6 +135,7 @@ add_library(
   vibe_lib
   src/core/execution.cpp
   src/core/profile.cpp
+  src/core/warnings.cpp
   src/analysis/type_ref.cpp
   src/analysis/detail/type_parser.cpp
   src/analysis/syntax.cpp
@@ -256,6 +257,7 @@ add_executable(
   tests/execution_tests.cpp
   tests/analysis_tests.cpp
   tests/file_state_tests.cpp
+  tests/warnings_tests.cpp
   tests/output_tests.cpp)
 
 # Link tests against system/Nix-provided GTest
