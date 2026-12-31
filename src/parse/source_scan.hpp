@@ -42,7 +42,7 @@ public:
     /**
      * @brief Starts without files.
      *
-     * @param options What to resolve and which trees to keep
+     * @param options What to resolve and which trees to keep; the relics are not used
      */
     explicit SourceScan(SourceProcessingOptions options);
 
