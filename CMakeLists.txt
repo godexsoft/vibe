@@ -187,6 +187,7 @@ add_library(
   src/parse/detail/doc_extractor.cpp
   src/parse/scanner.cpp
   src/parse/source_processing.cpp
+  src/parse/detail/context_extraction.cpp
   src/util/executable.cpp
   src/util/file_io.cpp
   src/util/file_pattern.cpp
