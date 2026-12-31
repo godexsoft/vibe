@@ -1,12 +1,17 @@
 #include "util/file_io.hpp"
 
+#include <unistd.h>
+
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <ios>
+#include <random>
+#include <span>
 #include <string>
 #include <system_error>
 
@@ -24,9 +29,21 @@ constexpr auto kCreateDirectoryError = "Failed to create directory: {} ({})";
 constexpr auto kOpenOutputError = "Failed to open file for writing: {}";
 constexpr auto kWriteContentError = "Error writing content to file: {}";
 constexpr auto kReplaceFileError = "Failed to replace file: {} ({})";
-constexpr auto kTemporarySuffix = ".vibe-tmp";
+constexpr auto kTemporaryExtension = ".vibe-tmp";
 constexpr auto kWriteFileError = "Error writing file: {}";
 constexpr auto kUnknownWriteFileError = "Unknown error writing file";
+
+fs::path
+temporarySibling(fs::path const& target)
+{
+    // Containers that share a directory can have equal process IDs, so the name also holds a random number.
+    static auto const kProcess = std::format("{}-{:08x}", ::getpid(), std::random_device{}());
+    static std::atomic_uint64_t nextId{};
+    auto temporary = target;
+    temporary += std::format(".{}-{}{}", kProcess, nextId.fetch_add(1, std::memory_order_relaxed), kTemporaryExtension);
+
+    return temporary;
+}
 
 }  // namespace
 
@@ -58,6 +75,12 @@ readFileContents(std::filesystem::path const& filePath)
 std::expected<void, std::string>
 writeFileContents(OutputFile const& path, FileContents const& content)
 {
+    return writeFileContents(path, std::span(&content.value_of(), 1));
+}
+
+std::expected<void, std::string>
+writeFileContents(OutputFile const& path, std::span<std::string const> pieces)
+{
     auto const& target = path.value_of();
     try {
         if (target.has_parent_path()) {
@@ -77,13 +100,14 @@ writeFileContents(OutputFile const& path, FileContents const& content)
         if (fs::is_directory(target, error))
             return std::unexpected(std::format(kOpenOutputError, target.string()));
 
-        auto temporary = target;
-        temporary += kTemporarySuffix;
+        auto const temporary = temporarySibling(target);
         std::ofstream file(temporary, std::ios::binary);
         if (!file)
             return std::unexpected(std::format(kOpenOutputError, target.string()));
 
-        file << content.value_of();
+        for (auto const& piece : pieces)
+            file.write(piece.data(), static_cast<std::streamsize>(piece.size()));
+
         file.close();
         if (!file) {
             fs::remove(temporary, error);
@@ -119,6 +143,12 @@ writeFileContents(OutputFile const& path, FileContents const& content)
     } catch (...) {
         return std::unexpected(kUnknownWriteFileError);
     }
+}
+
+bool
+isTemporaryFile(fs::path const& path)
+{
+    return path.extension() == kTemporaryExtension;
 }
 
 }  // namespace vibe::util

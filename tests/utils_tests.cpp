@@ -353,6 +353,26 @@ TEST(WriteFileTest, ReplacesExistingFileWithoutLeavingTemporaryFiles)
     EXPECT_EQ(std::distance(std::filesystem::directory_iterator(path.parent_path()), {}), 1);
 }
 
+TEST(WriteFileTest, KeepsConcurrentWritersOfOneFileApart)
+{
+    TempDirectory const temp{"vibe_write_file_race_test"};
+    auto const path = temp.root() / "page.html";
+    auto const contents = std::views::iota(0uz, 64uz)
+        | std::views::transform([](std::size_t index) { return std::string(100'000 + index, 'a'); })
+        | std::ranges::to<std::vector>();
+
+    std::vector<std::string> errors(contents.size());
+    vibe::core::parallelFor(contents.size(), [&](std::size_t index) {
+        auto const written = util::writeFileContents(util::OutputFile{path}, util::FileContents{contents[index]});
+        if (!written.has_value())
+            errors[index] = written.error();
+    });
+
+    EXPECT_EQ(errors, std::vector<std::string>(contents.size()));
+    EXPECT_TRUE(std::ranges::contains(contents, util::readFileContents(path).value()));
+    EXPECT_EQ(std::distance(std::filesystem::directory_iterator(temp.root()), {}), 1);
+}
+
 TEST(WriteFileTest, RefusesTargetThatIsADirectory)
 {
     TempDirectory const temp{"vibe_write_file_dir_test"};

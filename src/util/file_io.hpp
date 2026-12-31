@@ -4,6 +4,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 
 namespace vibe::util {
@@ -32,7 +33,8 @@ readFileContents(std::filesystem::path const& filePath);
  * @brief Writes a whole file, creating missing parent directories and replacing existing content.
  *
  * The content goes to a temporary sibling file that is then renamed over @p path, so an
- * existing file is replaced in one step rather than truncated and rewritten.
+ * existing file is replaced in one step rather than truncated and rewritten. Each call uses its
+ * own temporary file, so of several processes that write @p path at once, one wins completely.
  *
  * @param path The file to write
  * @param content The content to write
@@ -40,5 +42,24 @@ readFileContents(std::filesystem::path const& filePath);
  */
 std::expected<void, std::string>
 writeFileContents(OutputFile const& path, FileContents const& content);
+
+/**
+ * @brief Writes a whole file from consecutive pieces, like the overload for one piece.
+ *
+ * @param path The file to write
+ * @param pieces The content to write, in order
+ * @return Nothing on success, or why the file could not be written
+ */
+std::expected<void, std::string>
+writeFileContents(OutputFile const& path, std::span<std::string const> pieces);
+
+/**
+ * @brief Whether a file is the temporary one of a `writeFileContents` call that has not finished.
+ *
+ * @param path The file to check; only its name matters
+ * @return Whether the name is one that `writeFileContents` gives
+ */
+bool
+isTemporaryFile(std::filesystem::path const& path);
 
 }  // namespace vibe::util

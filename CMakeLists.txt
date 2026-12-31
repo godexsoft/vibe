@@ -180,8 +180,10 @@ add_library(
   src/parse/detail/doc_extractor.cpp
   src/parse/scanner.cpp
   src/parse/source_processing.cpp
+  src/util/executable.cpp
   src/util/file_io.cpp
   src/util/file_pattern.cpp
+  src/util/file_state.cpp
   src/util/detail/message_format.cpp
   src/util/util.cpp
   src/util/markdown.cpp
@@ -253,6 +255,7 @@ add_executable(
   tests/message_format_tests.cpp
   tests/execution_tests.cpp
   tests/analysis_tests.cpp
+  tests/file_state_tests.cpp
   tests/output_tests.cpp)
 
 # Link tests against system/Nix-provided GTest
