@@ -3360,6 +3360,87 @@ TEST_F(LuaApiTest, SavesRelicsForTheCurrentDirectoryUnlessAProjectRootIsNamed)
     EXPECT_TRUE(outcome.has_value() && *outcome == lua::ScriptOutcome::Passed);
 }
 
+TEST_F(LuaApiTest, SelectsEntitiesByFile)
+{
+    lua_["apiFile"] = tempFs_.createFile("api.hpp", "enum class Mode { ready };\nint add(int a);\n").string();
+    lua_["moduleFile"] = tempFs_.createFile("net.cpp", "import dependency;\nint pick();\n").string();
+    auto const docs = tempFs_.createFile("docs.hpp", R"CPP(
+/** @fn int add(int a)
+ * @brief Adds.
+ * @see missing::thing */
+/** @fn int gone()
+ * @brief Documents nothing. */
+/** @page guide Guide
+ * @ref missing::page */
+/** @page guide Again */
+)CPP");
+    lua_["docsFile"] = docs.string();
+    auto const result = lua_.safe_script(
+        R"LUA(
+        local project = vibe.project({ apiFile, docsFile, moduleFile }):value()
+        local names = { "enums", "functions", "imports", "comments", "documentationDiagnostics" }
+        local function select(file)
+            local context = project:context({ categories = names, files = { file } })
+            local counts = {}
+            for index, name in ipairs(names) do counts[index] = #context[name] end
+            return table.concat(counts, " "), context
+        end
+
+        -- The function is declared in one file and documented in another, so both select it.
+        assert(select(apiFile) == "1 1 0 0 0", select(apiFile))
+        assert(select(moduleFile) == "0 1 1 0 0", select(moduleFile))
+        local counts, context = select(docsFile)
+        assert(counts:match("^0 1 0 "), counts)
+        assert(context.functions[1].name == "::add")
+
+        local text = {}
+        for _, item in ipairs(context.documentationDiagnostics) do
+            assert(item.location.file == docsFile)
+            text[#text + 1] = item.message
+        end
+        text = table.concat(text, "\n")
+        for _, expected in ipairs({ "missing::thing", "int gone()", "missing::page", "guide" }) do
+            assert(text:find(expected, 1, true), expected .. " is not in:\n" .. text)
+        end
+
+        local everywhere = project:context({ categories = { "documentationDiagnostics" } })
+        assert(#everywhere.documentationDiagnostics == #context.documentationDiagnostics)
+        assert(#project:context().documentationDiagnostics == #context.documentationDiagnostics)
+        )LUA",
+        sol::script_pass_on_error
+    );
+    ASSERT_TRUE(result.valid()) << sol::error(result).what();
+}
+
+TEST_F(LuaApiTest, WaitsForChangedFiles)
+{
+    auto const watched = tempFs_.createDir("watched");
+    lua_["watched"] = watched.string();
+    lua_["added"] = (watched / "added.hpp").string();
+    auto const result = lua_.safe_script(
+        R"LUA(
+        local function fails(options, message)
+            local events = vibe.events(options)
+            assert(events:has_error() and events:error():find(message, 1, true), message)
+        end
+        fails({}, "needs messages = true or paths")
+        fails({ paths = watched, patterns = {} }, "must be lists of strings")
+        fails({ paths = { watched } }, "must be lists of strings")
+        fails({ paths = { watched }, patterns = { {} } }, "must be lists of strings")
+        fails({ paths = { watched .. "/missing" }, patterns = { ".*" } }, "missing")
+
+        local events = vibe.events({ paths = { watched }, patterns = { ".*\\.hpp$" } }):value()
+        assert(events:next(0) == nil)
+        assert(not vibe.writeFile(added, "int added();"):has_error())
+        local event = events:next(10)
+        assert(event.kind == "changed" and #event.files == 1 and event.files[1]:match("added%.hpp$"))
+        assert(events:next(0) == nil)
+        )LUA",
+        sol::script_pass_on_error
+    );
+    ASSERT_TRUE(result.valid()) << sol::error(result).what();
+}
+
 TEST_F(LuaApiTest, ScriptRunnerExposesNamedArguments)
 {
     auto const script = tempFs_.createFile(

@@ -101,6 +101,10 @@ TEST(CommandLineTest, ReadsRelicsCommands)
     ASSERT_TRUE(rootedPurge) << rootedPurge.error();
     EXPECT_TRUE(std::holds_alternative<RelicsPurgeCommand>(rootedPurge->command));
 
+    auto const rootAlone = parse({root.c_str()});
+    ASSERT_FALSE(rootAlone);
+    EXPECT_TRUE(rootAlone.error().value_of().contains("'relics'")) << rootAlone.error();
+
     EXPECT_FALSE(parse({"relics", "prune"}));
     EXPECT_FALSE(parse({"relics", "purge", "extra"}));
 }

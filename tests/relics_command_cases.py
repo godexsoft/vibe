@@ -111,6 +111,8 @@ def main():
 
         check(scanned(), "a relic of another executable was used")
         check(not scanned(), "the copied executable does not use its own relic")
+        output = run(project, "relics", relics=relics)
+        check("saved by another build of Vibe" in output, output)
         state = build.stat()
         os.utime(build, ns=(state.st_atime_ns, state.st_mtime_ns))
         check(scanned(), "a relic of an older build was used")
@@ -118,6 +120,8 @@ def main():
         # An empty VIBE_RELIC_DIR turns relics off.
         check(cast(VIBE_RELIC_DIR="") == changed, "scans differ without relics")
         output = run(project, "relics", relics="", expected=2)
+        check("turned off" in output, output)
+        output = run(project, "relics", "purge", relics="", expected=2)
         check("turned off" in output, output)
         run(project, "relics", "unknown", relics=relics, expected=2)
 
