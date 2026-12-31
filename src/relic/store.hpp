@@ -1,0 +1,145 @@
+#pragma once
+
+#include "core/types.hpp"
+#include "relic/saved_scan.hpp"
+#include "relic/scan_key.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace vibe::relic {
+
+/**
+ * @brief The project root used when none is named.
+ */
+inline constexpr auto kDefaultProjectRoot = ".";
+
+/**
+ * @brief How much one project may keep.
+ */
+struct Limits {
+    /**
+     * @brief The default for `count`.
+     */
+    static constexpr auto kDefaultCount = 8uz;
+
+    /**
+     * @brief The default for `bytes`, one gigabyte.
+     */
+    static constexpr std::uintmax_t kDefaultBytes = 1'000'000'000;
+
+    /**
+     * @brief The number of relics.
+     */
+    std::size_t count{kDefaultCount};
+
+    /**
+     * @brief Their total size in bytes.
+     */
+    std::uintmax_t bytes{kDefaultBytes};
+};
+
+/**
+ * @brief The relics of one project, one file for each request.
+ *
+ * Any number of processes can use the same relics at once: a relic is replaced in one step, and the last one saved wins.
+ * A store holds no open files.
+ */
+class Store {
+public:
+    /**
+     * @brief Finds the relics of a project, without creating directories or files.
+     *
+     * `VIBE_RELIC_DIR` replaces the user's cache directory; setting it to nothing turns relics off.
+     *
+     * @param root The project root; the current directory unless one is named
+     * @return The store, or why the project has none
+     */
+    static std::expected<Store, std::string>
+    open(std::filesystem::path const& root = kDefaultProjectRoot);
+
+    /**
+     * @brief Uses a given directory.
+     *
+     * @param root The canonical project root
+     * @param directory The directory for the relics; it is created by the first `save`
+     */
+    Store(std::filesystem::path root, std::filesystem::path directory);
+
+    /**
+     * @brief The project root.
+     *
+     * @return The canonical path
+     */
+    [[nodiscard]] std::filesystem::path const&
+    root() const;
+
+    /**
+     * @brief Where the relics are.
+     *
+     * @return The directory, which may not exist yet
+     */
+    [[nodiscard]] std::filesystem::path const&
+    directory() const;
+
+    /**
+     * @brief Whether a file belongs to the project, after following symbolic links.
+     *
+     * @param file The path of the file
+     * @return Whether it lies below the project root
+     */
+    [[nodiscard]] bool
+    contains(std::filesystem::path const& file) const;
+
+    /**
+     * @brief Loads the result of a scan.
+     *
+     * @param key Identifies the scan
+     * @return The result, or nothing when there is no usable relic with exactly this key
+     */
+    [[nodiscard]] std::optional<SavedScan>
+    load(ScanKey const& key) const;
+
+    /**
+     * @brief Whether a relic with exactly this key exists, without loading its context.
+     *
+     * @param key Identifies the scan
+     * @return Whether `load` would find it, unless its context is damaged
+     */
+    [[nodiscard]] bool
+    has(ScanKey const& key) const;
+
+    /**
+     * @brief Saves the result of a scan, then drops the least recently used relics beyond the limits.
+     *
+     * @param key Identifies the scan
+     * @param context The merged context
+     * @param warnings The warnings the scan gave, in file order
+     * @param limits How much to keep; the new relic always stays
+     * @return Nothing on success, or why the relic could not be saved
+     */
+    [[nodiscard]] std::expected<void, std::string>
+    save(
+        ScanKey const& key,
+        Context const& context,
+        std::vector<std::string> const& warnings,
+        Limits const& limits = {}
+    ) const;
+
+private:
+    [[nodiscard]] std::filesystem::path
+    pathOf(ScanRequest const& request) const;
+
+    void
+    dropExcess(std::filesystem::path const& saved, Limits const& limits) const;
+
+    std::filesystem::path root_;
+    std::filesystem::path directory_;
+};
+
+}  // namespace vibe::relic
