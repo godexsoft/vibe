@@ -280,8 +280,9 @@ for _, file in ipairs(markdownFiles) do
         seen[key] = true
     end
 end
-timedStatus(string.format("Parsing %d files", #files))
-local project = vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute })
+timedStatus(string.format("Loading %d files", #files))
+local project =
+    vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute, root = rootDir })
 if project:has_error() then vibe.fatal(project:error()) end
 project = project:value()
 local context = project:context()

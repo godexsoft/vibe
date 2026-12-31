@@ -55,15 +55,7 @@ Project::load(std::vector<SourceFile> const& files, Options const& options)
             unique.push_back(file);
     }
 
-    auto processed = parse::processSources(
-        unique,
-        {
-            .distributeGroupDocs = options.distributeGroupDocs,
-            .resolveDocumentation = options.resolveDocumentation,
-            .markdownRoot = options.markdownRoot,
-            .keepTree = options.keepTree,
-        }
-    );
+    auto processed = parse::processSources(unique, options);
     if (not processed.has_value())
         return std::unexpected(std::move(processed).error());
 
