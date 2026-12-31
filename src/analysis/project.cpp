@@ -34,11 +34,14 @@ std::string
 fileKey(std::filesystem::path const& path)
 {
     std::error_code error;
-    auto absolute = std::filesystem::absolute(path, error);
-    if (error)
-        absolute = path;
 
-    return absolute.lexically_normal().string();
+    return fileKey(path, std::filesystem::current_path(error));
+}
+
+std::string
+fileKey(std::filesystem::path const& path, std::filesystem::path const& directory)
+{
+    return (directory / path).lexically_normal().string();
 }
 
 std::expected<std::shared_ptr<Project>, std::string>

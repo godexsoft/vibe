@@ -9,7 +9,7 @@ function M.run(env)
         prefixes[#prefixes + 1] = prefix
     end
     local findings = {}
-    for _, finding in ipairs(check.check(env.project:context(), prefixes)) do
+    for _, finding in ipairs(check.check((env.declarations()), prefixes)) do
         if env.targetSet[finding.file] then findings[#findings + 1] = finding end
     end
     return findings

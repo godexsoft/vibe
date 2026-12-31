@@ -289,4 +289,15 @@ private:
 std::string
 fileKey(std::filesystem::path const& path);
 
+/**
+ * @brief The key of a path that is relative to a given directory; use it for many paths, since asking for the working
+ * directory takes longer than making a key.
+ *
+ * @param path The path
+ * @param directory The absolute directory that a relative path starts from
+ * @return The key
+ */
+std::string
+fileKey(std::filesystem::path const& path, std::filesystem::path const& directory);
+
 }  // namespace vibe::analysis

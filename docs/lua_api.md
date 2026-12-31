@@ -457,8 +457,9 @@ The selected result contains only the listed categories. Categories without a
 scan and converts the selected C++ entities directly to Lua tables. `processSources`
 and `extractContext` also convert directly to Lua; rendering with Inja still
 converts the returned Lua data to JSON.
-`files = { path, ... }` further selects entities with at least one location in those
-files, before conversion. Merged entities retain all their locations in the result.
+`files = { path, ... }` further selects entities whose declaration or documentation has
+at least one location in those files, before conversion. The category
+`documentationDiagnostics` lists the problems found in documentation. Merged entities retain all their locations in the result.
 Paths may be relative or absolute. An empty `files` list selects no entities.
 `project:query(path, pattern, { limit = n })` similarly stops after `n` matches;
 `limit = 0` returns an empty list.

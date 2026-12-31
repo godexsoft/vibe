@@ -4,7 +4,7 @@ local M = { name = "doc-coverage", documentation = true, groupDocs = true }
 function M.run(env)
     local args = env.args
     local files = env.targets
-    local context = env.project:context()
+    local context, records = env.declarations()
     local publicInputs = args.public_paths or (args.paths or "src"):match("^[^:]+")
     -- A missing public directory only means it has no headers, so diff-review can lint any repository.
     local publicFiles = {}
@@ -50,13 +50,6 @@ function M.run(env)
             end
         end
         return nil
-    end
-
-    local records = {}
-    for _, category in ipairs({ "classes", "structs", "unions" }) do
-        for _, record in ipairs(context[category] or {}) do
-            if record.name ~= "" then records[record.name] = record end
-        end
     end
 
     -- A record is public when it and every enclosing record are publicly accessible.
