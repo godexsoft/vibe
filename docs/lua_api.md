@@ -37,6 +37,7 @@ covers templates and their callbacks.
 | `vibe.message(level, text)`                         | Nothing (not a Result)                                                                       |
 | `vibe.fatal(text)`                                  | Reports an error and stops the spell with a failed outcome                                   |
 | `vibe.monotonicSeconds()`                           | Seconds on a monotonic clock (not a Result)                                                  |
+| `vibe.events(options)`                              | Editor messages and file changes; see [Waiting for events](#waiting-for-events)              |
 | `vibe.isInteractive()`                              | Whether stdin and stdout are a terminal (not a Result)                                       |
 | `vibe.tui.run(app)`                                 | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)          |
 
@@ -903,6 +904,41 @@ vibe.status("scan", #files .. " files")
 local context = vibe.processSources(files):value()
 vibe.message("info", ("scanned in %.2fs"):format(vibe.monotonicSeconds() - started))
 ```
+
+## Waiting for events
+
+`vibe.events(options)` lets a spell keep running and react to an editor or to changed files. It returns a Result:
+
+```lua
+local events = vibe.events({ messages = true, paths = { "src" }, patterns = { ".*\\.(hpp|cpp)$" } }):value()
+while true do
+    local event = events:next()
+    if event.kind == "changed" then
+        project:update(event.files):value()
+    elseif event.kind == "message" then
+        local request = vibe.decodeJson(event.text):value()
+    elseif event.kind == "closed" then
+        return true
+    end
+end
+```
+
+| Option              | Meaning                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `messages`          | Read messages of the Language Server Protocol from standard input; do not use `io.read` too |
+| `paths`, `patterns` | The directories to watch, and what their files are called, as for `vibe.findFiles`          |
+
+`events:next([seconds])` waits for the next event, at most for the given time, and returns `nil` when that is over.
+`events:next(0)` only returns what is already there, so a spell can check for newer work between two steps.
+
+| Event                               | Meaning                                                         |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `{ kind = "message", text = ... }`  | One message, without its header                                 |
+| `{ kind = "changed", files = ... }` | The absolute paths of files that were edited, added, or removed |
+| `{ kind = "closed" }`               | Standard input ended; every later call returns this event again |
+
+Files are compared every second, or up to every five seconds in huge projects, by size and time, and only during `next`. Changes made in the meantime are found by
+the next call. Input that is not a message raises an error.
 
 ## Terminal interfaces
 

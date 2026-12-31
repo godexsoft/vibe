@@ -6,6 +6,7 @@
 #include "core/execution.hpp"
 #include "core/types.hpp"
 #include "lua/detail/conversions.hpp"
+#include "lua/detail/event_bindings.hpp"
 #include "lua/detail/lua_api_types.hpp"
 #include "lua/detail/project_bindings.hpp"
 #include "lua/detail/tui_bindings.hpp"
@@ -91,6 +92,7 @@ constexpr auto kStatusFunction = "status";
 constexpr auto kMessageFunction = "message";
 constexpr auto kFatalFunction = "fatal";
 constexpr auto kErrorLevel = "error";
+constexpr auto kEventsFunction = "events";
 constexpr auto kMonotonicSecondsFunction = "monotonicSeconds";
 constexpr auto kRegisteredApiLog = "Registered 'vibe' Lua API table and types";
 
@@ -488,6 +490,7 @@ registerVibeApi(sol::state_view lua)
 
     registerAllLuaTypes(lua);
     detail::registerProjectTypes(lua);
+    detail::registerEventTypes(lua);
     sol::table vibe = lua.create_table(kApiTable);
 
     vibe[kParseCppFunction] = parseCpp;
@@ -515,6 +518,7 @@ registerVibeApi(sol::state_view lua)
     vibe[kMessageFunction] = reportMessage;
     vibe[kFatalFunction] = reportFatal;
     vibe[kMonotonicSecondsFunction] = monotonicSeconds;
+    vibe[kEventsFunction] = detail::openEvents;
     vibe[kIsInteractiveFunction] = output::isInteractive;
     vibe[kTuiTable] = detail::createTuiTable(lua);
 
