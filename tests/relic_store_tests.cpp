@@ -57,7 +57,7 @@ TEST(RelicStoreTest, KeepsOneRelicForEachRequest)
     EXPECT_FALSE(storeIn(fixture.root()).load(key).has_value());
 }
 
-TEST(RelicStoreTest, SurvivesConcurrentWritersAndReaders)
+TEST(RelicStoreTest, SurvivesConcurrentWritersReadersAndPurges)
 {
     TempDirectory const fixture{"vibe_relic_race"};
     auto const directory = fixture.root() / "cache";
@@ -68,6 +68,8 @@ TEST(RelicStoreTest, SurvivesConcurrentWritersAndReaders)
         auto const key = keyOf("a.cpp", version);
         if (round % 2 == 0) {
             std::ignore = storeIn(directory).save(key, contextNamed(std::format("::version{}", version)), {});
+        } else if (round % 81 == 0) {
+            std::ignore = storeIn(directory).purge();
         } else if (auto const saved = storeIn(directory).load(key); saved.has_value()) {
             ++loaded;
             if (saved->context.functions.front().name != std::format("::version{}", version))
@@ -125,6 +127,35 @@ TEST(RelicStoreTest, RemovesFilesOfWritersThatWereKilled)
     EXPECT_FALSE(fs::exists(abandoned));
     EXPECT_TRUE(fs::exists(active));
     EXPECT_EQ(relicFiles(fixture.root()).size(), 1);
+}
+
+TEST(RelicStoreTest, PurgesOnlyRelics)
+{
+    TempDirectory const fixture{"vibe_relic_purge"};
+    auto const directory = fixture.root() / "project";
+    auto const absent = storeIn(directory).purge();
+    ASSERT_TRUE(absent.has_value()) << absent.error();
+    EXPECT_EQ(absent->count, 0);
+    EXPECT_FALSE(fs::exists(directory));
+
+    ASSERT_TRUE(storeIn(directory).save(keyOf("a"), {}, {}).has_value());
+    ASSERT_TRUE(storeIn(directory).save(keyOf("b"), {}, {}).has_value());
+    ASSERT_TRUE(storeIn(fixture.root() / "other").save(keyOf("a"), {}, {}).has_value());
+    fixture.createFile("project/a.relic.1-2-3.vibe-tmp", "partial");
+    auto const note = fixture.createFile("project/note.txt", "mine");
+    auto const size = fs::file_size(relicFiles(directory).front());
+
+    auto const purged = storeIn(directory).purge();
+    ASSERT_TRUE(purged.has_value()) << purged.error();
+    EXPECT_EQ(purged->count, 2);
+    EXPECT_EQ(purged->bytes, 2 * size);
+    EXPECT_TRUE(fs::exists(note));
+    EXPECT_EQ(std::ranges::distance(fs::directory_iterator(directory), fs::directory_iterator()), 1);
+    EXPECT_EQ(storeIn(fixture.root() / "other").list().size(), 1);
+
+    fs::remove(note);
+    ASSERT_TRUE(storeIn(directory).purge().has_value());
+    EXPECT_FALSE(fs::exists(directory));
 }
 
 TEST(RelicStoreTest, FindsOneDirectoryPerProject)

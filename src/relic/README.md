@@ -2,7 +2,7 @@
 
 This directory saves the merged `Context` of a scan, so an unchanged project loads without reading its files. A saved scan is called a relic. [The relic Doxygen topic](../core/topics.hpp) is `vibe_relic`.
 
-`store.*` is the entry point: a `Store` holds the relics of one project, and loads and saves them. `scan_key.*` defines what identifies a scan: the request (files, options, working directory) and the state it was answered in (the build of Vibe and the state of each file). `detail/` chooses the cache directory and holds the file format.
+`store.*` is the entry point: a `Store` holds the relics of one project, and loads, saves, lists, and purges them. `scan_key.*` defines what identifies a scan: the request (files, options, working directory) and the state it was answered in (the build of Vibe and the state of each file). `detail/` chooses the cache directory and holds the file format.
 
 This component knows the model, but not how files are scanned. Relics are never changed in place: each is written to a temporary file and renamed, so several processes can share a directory, and the last one to save the same request wins. The order of the files is part of the request; sort them, or the same files get several relics. These rules keep a relic from giving a wrong answer:
 
