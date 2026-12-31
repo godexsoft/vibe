@@ -149,6 +149,7 @@ add_library(
   src/relic/detail/cache_directory.cpp
   src/relic/detail/context_codec.cpp
   src/relic/detail/relic_file.cpp
+  src/live/event_source.cpp
   src/live/file_watch.cpp
   src/live/message_reader.cpp
   src/analysis/discovery.cpp
@@ -207,6 +208,7 @@ add_library(
   src/lua/detail/treesitter_bindings.cpp
   src/lua/detail/plain_value.cpp
   src/lua/detail/project_bindings.cpp
+  src/lua/detail/event_bindings.cpp
   src/lua/detail/tui_bindings.cpp
   src/lua/lua_api.cpp
   src/lua/fixit.cpp
@@ -279,6 +281,7 @@ add_executable(
   tests/warnings_tests.cpp
   tests/project_update_tests.cpp
   tests/source_scan_tests.cpp
+  tests/event_source_tests.cpp
   tests/file_watch_tests.cpp
   tests/message_reader_tests.cpp
   tests/output_tests.cpp)
