@@ -6,6 +6,7 @@
 #include <strong_type/type.hpp>
 
 #include <expected>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,17 @@ public:
         DistributeGroupDocs distributeGroupDocs = DistributeGroupDocs{false},
         ResolveDocs resolveDocs = ResolveDocs{true}
     );
+
+    /**
+     * @brief Merges contexts that are in `sourcePath` order already, without taking them over.
+     *
+     * @param contexts The contexts, those without a path first
+     * @param distributeGroupDocs Copy the first documented callable's documentation to undocumented group members
+     * @param resolveDocs Resolve documentation references; skip it when only declarations are needed
+     * @return The merged context or an error describing the failure
+     */
+    static std::expected<Context, std::string>
+    mergeSorted(std::span<Context const> contexts, DistributeGroupDocs distributeGroupDocs, ResolveDocs resolveDocs);
 };
 
 }  // namespace vibe

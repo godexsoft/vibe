@@ -187,7 +187,9 @@ add_library(
   src/parse/detail/doc_extractor.cpp
   src/parse/scanner.cpp
   src/parse/source_processing.cpp
+  src/parse/source_scan.cpp
   src/parse/detail/context_extraction.cpp
+  src/parse/detail/scanned_file.cpp
   src/util/executable.cpp
   src/util/file_io.cpp
   src/util/file_pattern.cpp
@@ -269,6 +271,7 @@ add_executable(
   tests/relic_file_tests.cpp
   tests/relic_store_tests.cpp
   tests/warnings_tests.cpp
+  tests/source_scan_tests.cpp
   tests/output_tests.cpp)
 
 # Link tests against system/Nix-provided GTest
