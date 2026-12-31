@@ -42,7 +42,7 @@ public:
     /**
      * @brief Starts without files.
      *
-     * @param options What to resolve and which trees to keep; the relics are not used
+     * @param options What to resolve and which trees to keep; a relic is only written by `save`
      */
     explicit SourceScan(SourceProcessingOptions options);
 
@@ -57,6 +57,19 @@ public:
      */
     std::expected<std::optional<SourceUpdate>, std::string>
     update(std::vector<SourceFile> const& files, std::vector<std::filesystem::path> const& touched);
+
+    /**
+     * @brief Saves the result of the last update as a relic, so that a later scan of the same files can load it.
+     *
+     * Reads all files to be sure that they still have the scanned text.
+     *
+     * @param files The files of the last update
+     * @param context The merged context of that update
+     * @return Nothing when there is a relic for these files now, or why there is none, for example because a file changed
+     * since the update or a moment ago
+     */
+    [[nodiscard]] std::expected<void, std::string>
+    save(std::vector<SourceFile> const& files, Context const& context) const;
 
     /**
      * @brief Whether the last update saw this text in a file.

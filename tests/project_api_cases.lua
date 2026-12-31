@@ -154,5 +154,39 @@ assert(typeText("*box") == "nil", "an undeclared template without a rule has no 
 project:addTypeRule({ template = "ext::Box", deref = "$1&" })
 assert(typeText("*box") == "::api::Widget&", typeText("*box"))
 
+-- An update changes the project in place; nodes and flows taken before it keep the text they came from.
+local oldTotal, oldSource = find("total"), source
+local oldContext = project:context()
+assert(project:context() == oldContext, "an unchanged project keeps its context table")
+local same = project:update({ user }):value()
+assert(#same.changed == 1 and same.changed[1] == user and #same.removed == 0)
+same = project:update({ user, header }):value()
+assert(#same.changed == 0 and #same.removed == 0 and not same.declarationsChanged)
+
+local edited = source:gsub("use%(total%);", "/* longer */ use(total);")
+assert(not vibe.writeFile(user, edited):has_error())
+local update = project:update({ user }):value()
+assert(#update.changed == 1 and update.changed[1] == user)
+assert(not update.declarationsChanged, "a function body declares nothing for other files")
+assert(project:source(user) == edited)
+assert(project:context() ~= oldContext, "the context table is made anew")
+assert(oldTotal:text(oldSource) == "total")
+source = project:source(user)
+assert(typeText("total") == "long")
+assert(typeText("*box") == "::api::Widget&", "type rules stay")
+
+assert(os.remove(header))
+update = project:update({ header }):value()
+assert(#update.changed == 0 and #update.removed == 1 and update.removed[1] == header)
+assert(update.declarationsChanged)
+assert(typeText("total") == "nil", "the variable is gone with its file")
+assert(#project:files() == 1)
+
+assert(os.remove(user))
+assert(project:update({ user }):has_error(), "a project needs a file")
+assert(project:source(user) == edited, "a failed update leaves the project as it was")
+assert(project:update({ 42, {} }):has_error())
+assert(project:save():has_error(), "files that are gone cannot be saved")
+
 vibe.message("info", "project API cases pass")
 return true

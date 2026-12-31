@@ -151,6 +151,17 @@ Project::keep(parse::ProcessedFile file)
         byTree_.emplace(kept->second->tree.get(), kept->second.get());
 }
 
+std::expected<void, std::string>
+Project::save() const
+{
+    static constexpr auto kNotUpdated = "the project was not updated since it was loaded";
+
+    if (scan_ == nullptr)
+        return std::unexpected(kNotUpdated);
+
+    return scan_->save(sourceFiles(inputs_), context_);
+}
+
 Context const&
 Project::context() const
 {
