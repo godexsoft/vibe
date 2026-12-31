@@ -35,6 +35,13 @@
  */
 
 /**
+ * @defgroup vibe_relic Saved scans
+ * Saves the merged context of a scan in the user's cache directory, and restores it while no file changed. It knows the
+ * model, but not how files are scanned.
+ * @ingroup vibe_layers
+ */
+
+/**
  * @defgroup vibe_context Cross-file context
  * Merges declarations and definitions, normalizes type and callable identities, and resolves names,
  * relationships, and documentation references across scanned files.

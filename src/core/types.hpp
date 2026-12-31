@@ -1394,7 +1394,7 @@ struct ExplicitDocumentation {
     /**
      * @brief The kind of entity the block documents.
      */
-    DocumentationTarget kind;
+    DocumentationTarget kind{};
 
     /**
      * @brief The target name or selector as written, such as a function signature for `@fn`.
