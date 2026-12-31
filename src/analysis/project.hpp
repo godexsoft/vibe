@@ -170,6 +170,17 @@ public:
     update(std::vector<std::filesystem::path> const& files);
 
     /**
+     * @brief Saves the project as a relic, so that loading the same files later needs no scan.
+     *
+     * `load` does this itself; this is for a project that was updated since.
+     *
+     * @return Nothing when there is a relic for the current files now, or why there is none, for example because no
+     * update made this project, or a file changed since the update or a moment ago
+     */
+    [[nodiscard]] std::expected<void, std::string>
+    save() const;
+
+    /**
      * @brief The merged model.
      *
      * @return The context

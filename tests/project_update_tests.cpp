@@ -1,18 +1,23 @@
 #include "analysis/project.hpp"
 #include "core/types.hpp"
+#include "relic/store.hpp"
+#include "relic_files.hpp"
 #include "render/serialization.hpp"  // IWYU pragma: keep
 #include "temp_directory.hpp"
+#include "wait.hpp"
 
 #include <gtest/gtest.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <format>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <string>
@@ -24,7 +29,11 @@ namespace {
 namespace fs = std::filesystem;
 
 using vibe::analysis::Project;
+using vibe::testing::storeIn;
 using vibe::testing::TempDirectory;
+
+// File times only identify content that is older than the steps the file system clock advances in.
+constexpr auto kSettleTime = std::chrono::milliseconds(150);
 
 constexpr auto kBox = "namespace api { struct Box { int size() const; void clear(); }; }\n";
 constexpr auto kUser = "#include \"box.hpp\"\nint count(api::Box const& box) { return box.size(); }\n";
@@ -364,6 +373,45 @@ TEST_F(ProjectUpdateTest, FailsWhileTheProjectIsQueriedInParallel)
     }
 
     EXPECT_TRUE(project->update({box_}).has_value());
+}
+
+TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
+{
+    auto const relics = directory_.root() / "relics";
+    options_.relics = storeIn(relics);
+    vibe::testing::waitFor(kSettleTime);
+    auto const loaded = load({box_, user_});
+    EXPECT_FALSE(loaded->save().has_value()) << "no update made this project";
+    auto const live = loadLive();
+    directory_.createFile("box.hpp", "");
+    auto const lid = directory_.createFile("lid.hpp", "/** @brief A lid. @see */\nstruct Lid {};\n");
+    auto const update = live->update({box_, lid});
+    ASSERT_TRUE(update.has_value() && update->project != nullptr);
+    EXPECT_FALSE(update->project->save().has_value()) << "the files changed a moment ago";
+    vibe::testing::waitFor(kSettleTime);
+    EXPECT_FALSE(live->save().has_value()) << "this project is not the current one";
+    EXPECT_TRUE(update->project->save().has_value());
+
+    // The key a new scan of the same files makes finds the relic, which holds what the scan would find.
+    auto const summaries = options_.relics->list();
+    ASSERT_EQ(summaries.size(), 2);
+    auto const restored = load({box_, lid, user_});
+    EXPECT_EQ(options_.relics->list().size(), 2) << "the scan was not repeated under another key";
+    EXPECT_EQ(jsonOf(*restored), jsonOf(*update->project));
+    auto const key = summaries.front().key;
+    ASSERT_TRUE(key.has_value());
+    auto const saved = options_.relics->load(*key);
+    ASSERT_TRUE(saved.has_value());
+    EXPECT_EQ(saved->warnings.size(), 1) << "the empty file gives a warning";
+
+    // Saving again leaves the relic alone, and an unnoticed edit is never saved with the old result.
+    auto const written = [&] { return fs::last_write_time(*fs::directory_iterator(relics)); };
+    auto const before = written();
+    EXPECT_TRUE(update->project->save().has_value());
+    EXPECT_EQ(written(), before);
+    directory_.createFile("user.cpp", "int changed();\n");
+    vibe::testing::waitFor(kSettleTime);
+    EXPECT_FALSE(update->project->save().has_value());
 }
 
 TEST_F(ProjectUpdateTest, ReportsAFileThatCannotBeRead)

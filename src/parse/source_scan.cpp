@@ -4,12 +4,14 @@
 #include "core/execution.hpp"
 #include "core/profile.hpp"
 #include "core/types.hpp"
+#include "parse/detail/scan_relic.hpp"
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <exception>
 #include <expected>
@@ -29,6 +31,7 @@ namespace vibe::parse {
 namespace {
 
 constexpr auto kNoContextsError = "No valid contexts extracted from provided files";
+constexpr auto kOutdatedError = "a file changed since the last update";
 constexpr auto kTextFormat = "{}";
 
 std::size_t
@@ -123,6 +126,36 @@ SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesyst
     update.sources.context = std::move(*merged);
 
     return update;
+}
+
+std::expected<void, std::string>
+SourceScan::save(std::vector<SourceFile> const& files, Context const& context) const
+{
+    auto const relic = detail::ScanRelic::identify(files, options_);
+    if (!relic.has_value())
+        return std::unexpected(relic.error());
+
+    if (relic->isSaved())
+        return {};
+
+    std::atomic_bool isCurrent{true};
+    core::parallelFor(files.size(), [&](std::size_t index) {
+        auto const& path = files[index].value_of();
+        auto const source = detail::readSource(path);
+        if (!source.has_value() || !hasText(path, *source))
+            isCurrent = false;
+    });
+    if (!isCurrent)
+        return std::unexpected(kOutdatedError);
+
+    auto const warnings = files
+        | std::views::transform([&](SourceFile const& file) -> auto const& {
+                              return scanned_.at(file.value_of().string()).warnings;
+                          })
+        | std::views::join
+        | std::ranges::to<std::vector>();
+
+    return relic->save(context, warnings);
 }
 
 bool

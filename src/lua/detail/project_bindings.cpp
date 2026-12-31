@@ -83,11 +83,13 @@ constexpr auto kSpellDirKey = "spellDir";
 constexpr auto kCandidatesKey = "candidates";
 constexpr auto kCaptureKey = "capture";
 constexpr auto kCategoriesKey = "categories";
+constexpr auto kChangedKey = "changed";
 constexpr auto kConditionElementKind = "condition";
 constexpr auto kConstructsKey = "constructs";
 constexpr auto kConditionsAtKey = "conditionsAt";
 constexpr auto kContextFieldSelectionError = "context field selection requires categories";
 constexpr auto kContextKey = "context";
+constexpr auto kDeclarationsChangedKey = "declarationsChanged";
 constexpr auto kDeclarationOfKey = "declarationOf";
 constexpr auto kDerefKey = "deref";
 constexpr auto kDiscoverKey = "discover";
@@ -179,6 +181,7 @@ constexpr auto kRValueReference = "&&";
 constexpr auto kReachingKey = "reaching";
 constexpr auto kReasonKey = "reason";
 constexpr auto kRecordKey = "record";
+constexpr auto kRemovedKey = "removed";
 constexpr auto kReferenceKey = "reference";
 constexpr auto kResolveTypeKey = "resolveType";
 constexpr auto kReturnTypeKey = "returnType";
@@ -209,6 +212,10 @@ constexpr auto kTypesKey = "types";
 constexpr auto kUnguardedStatus = "unguarded";
 constexpr auto kUnknownDeclarationKind = "unknown";
 constexpr auto kUnknownDiscoveryModeError = "vibe.project: unknown discover mode: ";
+constexpr auto kUpdateKey = "update";
+constexpr auto kUpdateProfileStage = "project:update (wall)";
+constexpr auto kUpdateProfileTitle = "project:update";
+constexpr auto kUpdateFilesTypeError = "project:update: files must be a list of paths";
 constexpr auto kUnreachableKey = "unreachable";
 constexpr auto kUnreachableStatus = "unreachable";
 constexpr auto kValueKey = "value";
@@ -650,6 +657,54 @@ runParallel(std::shared_ptr<Project> const& project, sol::table const& spec, sol
     return table;
 }
 
+sol::table
+pathTable(sol::state_view lua, std::vector<std::filesystem::path> const& paths)
+{
+    auto table = lua.create_table(static_cast<int>(paths.size()), 0);
+    for (auto const& path : paths)
+        table.add(path.string());
+
+    return table;
+}
+
+LuaResult
+updateProject(LuaProject& self, sol::table const& files, sol::this_state state)
+{
+    sol::state_view lua(state);
+    std::vector<std::filesystem::path> paths;
+    for (auto const& [key, value] : files) {
+        if (!value.is<std::string>())
+            return LuaResult(lua, std::string(kUpdateFilesTypeError));
+
+        paths.emplace_back(value.as<std::string>());
+    }
+
+    auto update = [&] {
+        core::profile::Timer const timer(kUpdateProfileStage);
+        return self.project->update(paths);
+    }();
+    core::profile::report(kUpdateProfileTitle);
+    if (!update.has_value())
+        return LuaResult(lua, std::move(update).error());
+
+    if (update->project != nullptr) {
+        // Nodes and flows that the spell holds keep the old project alive.
+        self.project = std::move(update->project);
+        self.context = sol::reference();
+    }
+
+    auto result = lua.create_table_with(
+        kChangedKey,
+        pathTable(lua, update->changed),
+        kRemovedKey,
+        pathTable(lua, update->removed),
+        kDeclarationsChangedKey,
+        update->declarationsChanged
+    );
+
+    return LuaResult(lua, sol::object(std::move(result)));
+}
+
 }  // namespace
 
 void
@@ -854,6 +909,12 @@ registerProjectTypes(sol::state_view lua)
             }
 
             return sol::object(self.context);
+        },
+        kUpdateKey,
+        updateProject,
+        kSaveKey,
+        [](LuaProject const& self, sol::this_state state) {
+            return expectedToLuaResult(sol::state_view(state), self.project->save());
         },
         kFilesKey,
         [](LuaProject const& self, sol::this_state state) {

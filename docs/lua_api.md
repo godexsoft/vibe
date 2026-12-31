@@ -276,6 +276,8 @@ end
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `context([options])`                    | The full `processSources` table, or selected entity arrays with `categories`, optional per-category `fields`, and optional `files`                                                                                                        |
 | `files()`, `tree(path)`, `source(path)` | The scanned files, and a file's tree and text; other files are read and parsed on request                                                                                                                                                 |
+| `update(files)`                         | A Result with `{ changed, removed, declarationsChanged }`; see [Updating a project](#updating-a-project)                                                                                                                                  |
+| `save()`                                | A Result without a value once a relic holds the project as it is now; see [Updating a project](#updating-a-project)                                                                                                                       |
 | `typeOf(node[, { byName = true }])`     | The expression's Type, or `nil` when the rules cannot tell                                                                                                                                                                                |
 | `declarationOf(identifier)`             | `{ kind, name, node, initializer, type, record, identityKey, specializationOf }`; callable identity fields appear when a direct call resolves to one candidate; kind is `local`, `parameter`, `capture`, `field`, `global`, or `function` |
 | `callTargets(call)`                     | `{ candidates, ambiguous, member, constructs }`, the overloads left after filtering by arguments and receiver; each candidate has `qualifiedName`, `identityKey`, optional `specializationOf`, `parameterTypes`, and `locations`          |
@@ -344,6 +346,35 @@ be last before `node`; unordered events can both appear in the answer.
 `latest(events)` returns the events that could be last at the end of their statement.
 
 The bundled `check-optional-access` spell is built on `holds`, and `check-use-after-move` on `reaching`.
+
+### Updating a project
+
+`project:update(files)` brings a project up to date after files were edited, added, or removed. It scans only those whose
+text differs, and the project then answers as a newly loaded one. Naming an unchanged file costs little.
+
+```lua
+local update = project:update({ "src/box.hpp", "src/new.cpp" }):value()
+for _, path in ipairs(update.changed) do print("scanned", path) end
+if update.declarationsChanged then print("results in other files can differ") end
+```
+
+`changed` lists the new files and those with another text, and `removed` the files that no longer exist.
+`declarationsChanged` is `false` when only function bodies or plain comments changed, or nothing did. Code that a
+`@snippet` or `@include` shows counts as documentation.
+
+The first update scans every file, because a loaded project only has the merged result. Its `changed` lists every named
+file that exists, and `declarationsChanged` tells whether anything differs from the loaded project. Call `project:update({})` early to
+have this work done before the first change.
+
+Type rules and flow policy stay. Nodes and flows taken before the update keep describing the old text, and `project:context()`
+makes a new table. When an update fails, for example because a file cannot be read, the project stays as it was.
+
+New files keep a sorted list of files sorted, and are added at the end otherwise.
+
+`vibe.project` saves a [relic](../README.md#relics) after a scan, but updates only change the project in memory. Call
+`project:save()` when the spell has time or ends, so that the next `vibe.project` with the same files, in the same order,
+needs no scan. The Result tells why nothing was saved: relics are off, the project was never updated, a file changed since the
+update or a moment ago, or the relic cannot be written.
 
 ### Query lifetime and unknown answers
 
