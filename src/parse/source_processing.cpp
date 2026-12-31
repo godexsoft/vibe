@@ -5,6 +5,7 @@
 #include "core/execution.hpp"
 #include "core/profile.hpp"
 #include "core/types.hpp"
+#include "core/warnings.hpp"
 #include "parse/scanner.hpp"
 #include "util/file_io.hpp"
 #include "util/markdown.hpp"
@@ -368,7 +369,7 @@ processSourceFile(SourceFile const& file, SourceProcessingOptions const& options
     };
     auto parseSource = [&](std::string&& source) -> std::expected<std::optional<Context>, std::string> {
         if (source.empty()) {
-            spdlog::warn(kSkippingEmptySourceLog, path.string());
+            core::warn(std::format(kSkippingEmptySourceLog, path.string()));
             return std::nullopt;
         }
 

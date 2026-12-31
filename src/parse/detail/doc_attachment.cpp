@@ -1,6 +1,7 @@
 #include "parse/detail/doc_attachment.hpp"
 
 #include "core/types.hpp"
+#include "core/warnings.hpp"
 #include "parse/detail/comment.hpp"
 #include "parse/detail/doc_extractor.hpp"
 
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -102,12 +104,14 @@ DocAttachment::parseDocument(std::string const& source, SourceRange const& comme
         );
     } else {
         auto const firstLine = std::string_view(source).substr(0, source.find_first_of(kLineEndings));
-        spdlog::warn(
-            kCannotExtractDocComment,
-            comment.file.empty() ? kMemory : comment.file.string(),
-            comment.start.line,
-            comment.start.column,
-            firstLine.substr(0, kDiagnosticExcerptLength)
+        core::warn(
+            std::format(
+                kCannotExtractDocComment,
+                comment.file.empty() ? kMemory : comment.file.string(),
+                comment.start.line,
+                comment.start.column,
+                firstLine.substr(0, kDiagnosticExcerptLength)
+            )
         );
     }
 
