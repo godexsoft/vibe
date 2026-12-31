@@ -866,11 +866,21 @@ ContextMerger::resolveRecordRelationships(Context& context)
 
 std::expected<Context, std::string>
 ContextMerger::merge(std::vector<Context> contexts, DistributeGroupDocs distributeGroupDocs, ResolveDocs resolveDocs)
-try {
+{
     // Merging in path order makes every first-come choice independent of scan order; sources without a path keep
     // their relative order.
     std::ranges::stable_sort(contexts, {}, &Context::sourcePath);
 
+    return mergeSorted(contexts, distributeGroupDocs, resolveDocs);
+}
+
+std::expected<Context, std::string>
+ContextMerger::mergeSorted(
+    std::span<Context const> contexts,
+    DistributeGroupDocs distributeGroupDocs,
+    ResolveDocs resolveDocs
+)
+try {
     RecordNames records;
     NamespaceAliases aliases;
     for (auto const& context : contexts)
@@ -887,7 +897,7 @@ try {
         }
     }
 
-    auto const types = type_identity::TypeNormalizer(std::span(contexts));
+    auto const types = type_identity::TypeNormalizer(contexts);
     auto const owners = RecordOwners(records, types);
     detail::MergeState combined;
     std::size_t functionCount = 0;
