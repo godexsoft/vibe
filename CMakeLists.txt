@@ -214,6 +214,7 @@ add_library(
   src/app/application.cpp
   src/app/cast_command.cpp
   src/app/command_line.cpp
+  src/app/relics_command.cpp
   src/app/spells_command.cpp
   src/app/spell_catalog.cpp)
 
@@ -393,6 +394,11 @@ if(Python3_Interpreter_FOUND)
   add_test(
     NAME spell_input_cases
     COMMAND ${Python3_EXECUTABLE} -I tests/spell_input_cases.py
+            $<TARGET_FILE:vibe>
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(
+    NAME relics_command_cases
+    COMMAND ${Python3_EXECUTABLE} -I tests/relics_command_cases.py
             $<TARGET_FILE:vibe>
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(

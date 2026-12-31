@@ -35,6 +35,8 @@ namespace {
 constexpr auto kProgramName = "vibe";
 constexpr auto kCastCommand = "cast";
 constexpr auto kSpellsCommand = "spells";
+constexpr auto kRelicsCommand = "relics";
+constexpr auto kPurgeCommand = "purge";
 constexpr auto kHelpCommand = "help";
 constexpr auto kSpellArguments = "spell";
 constexpr auto kSpellOption = "--spell";
@@ -123,7 +125,7 @@ takeSpellRoot(std::vector<std::string>& arguments)
         if (word->starts_with('-'))
             continue;
 
-        if (*word == kCastCommand || *word == kSpellsCommand || *word == kHelpCommand)
+        if (*word == kCastCommand || *word == kSpellsCommand || *word == kRelicsCommand || *word == kHelpCommand)
             return std::nullopt;
 
         auto root = std::move(*word);
@@ -208,7 +210,10 @@ parseCommandLine(std::span<char* const> argv)
         "to .\n"
         "  vibe cast --spell <path> [key=value...]   runs the Lua file at <path>\n"
         "  vibe [root] spells                        lists the spells a cast can name\n"
+        "  vibe relics                               lists the saved scans of the project\n"
+        "  vibe relics purge                         removes the saved scans of the project\n"
         "  vibe [root] help <spell>                  shows a spell's usage and parameters\n"
+        "The root only selects where spells are searched for; the project is the current directory.\n"
         "A named spell is searched for in <root>/spells/, <root>/.spells/, "
         "~/.config/vibe/spells/\n"
         "~/.vibe/spells/, $VIBE_BUNDLED_SPELLS, and installed share/vibe/spells, in that order.";
@@ -220,6 +225,8 @@ parseCommandLine(std::span<char* const> argv)
     static constexpr auto kAppendStatusAndMessagesToALog = "Append status and messages to a log file";
     static constexpr auto kListTheSpellsACastCanName =
         "List the spells a cast can name, nearest first where names repeat";
+    static constexpr auto kListRelics = "List the saved scans of the project in the current directory";
+    static constexpr auto kPurgeRelics = "Remove the saved scans of the project in the current directory";
     static constexpr auto kShowSpellHelp = "Show the usage and parameters from a spell's header comments";
     static constexpr auto kSpellMetavar = "spell";
     static constexpr auto kVerboseShortOption = "-v";
@@ -248,6 +255,12 @@ parseCommandLine(std::span<char* const> argv)
     argparse::ArgumentParser catalog(kSpellsCommand);
     catalog.add_description(kListTheSpellsACastCanName);
     program.add_subparser(catalog);
+    argparse::ArgumentParser relics(kRelicsCommand);
+    relics.add_description(kListRelics);
+    argparse::ArgumentParser purge(kPurgeCommand);
+    purge.add_description(kPurgeRelics);
+    relics.add_subparser(purge);
+    program.add_subparser(relics);
 
     argparse::ArgumentParser help(kHelpCommand);
     help.add_description(kShowSpellHelp);
@@ -289,12 +302,14 @@ parseCommandLine(std::span<char* const> argv)
     if (program.get<bool>(kVersionOption))
         return commandLine;
 
-    auto const commandUsed =
-        program.is_subcommand_used(cast) || program.is_subcommand_used(catalog) || program.is_subcommand_used(help);
+    auto const commandUsed = program.is_subcommand_used(cast)
+        || program.is_subcommand_used(catalog)
+        || program.is_subcommand_used(relics)
+        || program.is_subcommand_used(help);
     if (root.has_value() && !std::filesystem::is_directory(*root)) {
         if (!commandUsed) {
             return std::unexpected(
-                AppError{std::format("Unknown command '{}'; use 'cast', 'spells', or 'help'.", *root)}
+                AppError{std::format("Unknown command '{}'; use 'cast', 'spells', 'relics', or 'help'.", *root)}
             );
         }
 
@@ -303,6 +318,16 @@ parseCommandLine(std::span<char* const> argv)
 
     if (program.is_subcommand_used(catalog)) {
         commandLine.command = SpellsCommand{.root = root.value_or(kCurrentDirectory)};
+        return commandLine;
+    }
+
+    if (program.is_subcommand_used(relics)) {
+        if (relics.is_subcommand_used(purge)) {
+            commandLine.command = RelicsPurgeCommand{};
+            return commandLine;
+        }
+
+        commandLine.command = RelicsCommand{};
         return commandLine;
     }
 
@@ -318,7 +343,9 @@ parseCommandLine(std::span<char* const> argv)
     if (!program.is_subcommand_used(cast)) {
         if (root.has_value()) {
             return std::unexpected(
-                AppError{std::format("Expected 'cast', 'spells', or 'help' after the spell root '{}'.", *root)}
+                AppError{
+                    std::format("Expected 'cast', 'spells', 'relics', or 'help' after the spell root '{}'.", *root)
+                }
             );
         }
 

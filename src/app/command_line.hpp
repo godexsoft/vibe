@@ -59,6 +59,16 @@ struct SpellsCommand {
 };
 
 /**
+ * @brief `vibe relics`: lists the relics, which are saved scans, of the project in the current directory.
+ */
+struct RelicsCommand {};
+
+/**
+ * @brief `vibe relics purge`: removes the relics of the project in the current directory.
+ */
+struct RelicsPurgeCommand {};
+
+/**
  * @brief `vibe [root] help <spell>`: prints a spell's header documentation.
  */
 struct HelpCommand {
@@ -81,7 +91,8 @@ struct VersionCommand {};
 /**
  * @brief One of the commands `vibe` runs.
  */
-using Command = std::variant<CastCommand, SpellsCommand, HelpCommand, VersionCommand>;
+using Command =
+    std::variant<CastCommand, SpellsCommand, RelicsCommand, RelicsPurgeCommand, HelpCommand, VersionCommand>;
 
 /**
  * @brief A parsed command line: the command and the options shared by every command.
