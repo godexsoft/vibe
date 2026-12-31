@@ -12,9 +12,15 @@ function M.run(env)
         local found = vibe.findFiles({ directory }, { ".*\\.(h|hh|hpp|hxx|ipp)$" })
         if not found:has_error() then
             for _, file in ipairs(found:value()) do
-                publicFiles[file] = true
+                publicFiles[vibe.absolutePath(file)] = true
             end
         end
+    end
+    -- The scan may spell a file differently, for example relative to the current directory.
+    local isPublic = {}
+    local function public(file)
+        if isPublic[file] == nil then isPublic[file] = publicFiles[vibe.absolutePath(file)] == true end
+        return isPublic[file]
     end
     local function header(path)
         if type(path) ~= "string" then return false end
@@ -36,7 +42,7 @@ function M.run(env)
         for _, location in ipairs(entity.locations or {}) do
             if
                 header(location.file)
-                and publicFiles[location.file]
+                and public(location.file)
                 and env.targetSet[location.file]
                 and not location.file:match("/detail/")
             then
@@ -100,7 +106,7 @@ function M.run(env)
         -- A compact namespace declaration creates prefix entries at the same source location.
         -- Only its final namespace is actually declared there.
         for _, location in ipairs(entity.locations or {}) do
-            if header(location.file) and publicFiles[location.file] then
+            if header(location.file) and public(location.file) then
                 local source = sourceCache[location.file]
                 if not source then
                     source = vibe.readFile(location.file):value()

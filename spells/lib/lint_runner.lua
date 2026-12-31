@@ -293,16 +293,27 @@ function M.run(options)
     if needs.flow and args.discover == "includes" then
         sources = { targets = used, discover = "includes" }
     else
+        sources = table.move(used, 1, #used, 1, {})
         if args.symbols then
-            sources, scanError = findFiles(args.symbols)
-            if not sources then vibe.fatal(scanError) end
-        else
-            sources = {}
+            local directories = split(args.symbols, ":")
+            for index, directory in ipairs(directories) do
+                directories[index] = vibe.absolutePath(directory)
+            end
+            local symbols, symbolError = findFiles(table.concat(directories, ":"))
+            if not symbols then vibe.fatal(symbolError) end
+            -- Findings must name the files as the caller did, and files are merged in the order of their names.
+            local named = {}
+            for _, file in ipairs(used) do
+                named[vibe.absolutePath(file)] = true
+            end
+            local here = used[1]:sub(1, 1) ~= "/" and vibe.absolutePath(".") .. "/" or ""
+            for _, symbol in ipairs(symbols) do
+                if not named[symbol] then
+                    sources[#sources + 1] = symbol:sub(1, #here) == here and symbol:sub(#here + 1) or symbol
+                end
+            end
+            table.sort(sources)
         end
-        for _, file in ipairs(used) do
-            sources[#sources + 1] = file
-        end
-        sources = sortedUnique(sources)
     end
     local result = vibe.project(sources, {
         documentation = needs.documentation,
