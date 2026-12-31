@@ -779,6 +779,7 @@ registerProjectTypes(sol::state_view lua)
             auto const lock = lockFile(*self.file);
             auto const& flow = flowFor(self);
             auto const element = flow.elementOf(flowNode(self, node));
+
             return element ? nodeObject(state, flow.elements()[*element].node, self.tree)
                            : sol::make_object(state, sol::lua_nil);
         },
@@ -935,6 +936,7 @@ registerProjectTypes(sol::state_view lua)
             auto& file = fileFor(self, node);
             auto const lock = lockFile(file);
             auto const byName = options && options->get_or(kByNameKey, false);
+
             return typeObject(state, self.project->resolver(file).typeOf(node.node, byName));
         },
         kDeclarationOfKey,
@@ -984,6 +986,7 @@ registerProjectTypes(sol::state_view lua)
             table[kAmbiguousKey] = targets.ambiguous;
             table[kMemberKey] = targets.member;
             table[kConstructsKey] = targets.constructs;
+
             return table;
         },
         kMutatesThisKey,
@@ -1015,6 +1018,7 @@ registerProjectTypes(sol::state_view lua)
                     return recurse(recurse, child);
                 });
             };
+
             return visit(visit, statement.node);
         },
         kRecordKey,
@@ -1051,6 +1055,7 @@ registerProjectTypes(sol::state_view lua)
             }
 
             table[kMethodsKey] = methods;
+
             return table;
         },
         kResolveTypeKey,
@@ -1079,6 +1084,7 @@ registerProjectTypes(sol::state_view lua)
             auto& file = fileAt(self, inputs.front().string());
             auto const lock = lockFile(file);
             auto& resolver = self.project->resolver(file);
+
             return typeObject(state, resolver.resolve(*written, resolver.scopeOf(kEmptyString)));
         },
         kAddTypeRuleKey,
@@ -1116,6 +1122,7 @@ registerProjectTypes(sol::state_view lua)
 
             auto& file = fileFor(self, function);
             auto const lock = lockFile(file);
+
             return sol::make_object(
                 state, LuaFlow{.project = self.project, .file = &file, .function = function.node, .tree = function.tree}
             );

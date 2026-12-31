@@ -97,6 +97,7 @@ findNamedDirect(
 
     for (;;) {
         auto const parent = type_identity::lastScopeSeparator(scope);
+
         // A bare injected class name refers to the type, even when constructors share its name.
         if (preferRecordName
             && !kind.has_value()

@@ -440,6 +440,7 @@ Resolution
 ScopeLookup::resolve(WrittenName name, ScopeName scope, Position const& position, NamePredicate const& exists) const
 {
     auto const& expanded = cachedExpansion(name, scope, position);
+
     // A using-directive is a fallback after every visible declaration, including declarations from other files.
     for (auto const directives : {false, true}) {
         for (auto const& tier : expanded) {

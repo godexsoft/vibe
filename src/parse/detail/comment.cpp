@@ -168,6 +168,7 @@ CommentCommand::execute(ts::Node const& node, std::string_view source, Context& 
     static constexpr auto kFieldDeclaration = "field_declaration";
 
     namespace docs = parse::detail;
+
     // The source walk visits each token in a grouped line comment.
     if (!ctx.comments.empty() && node.startByte() < ctx.comments.back().location.end.byte)
         return {};
@@ -188,10 +189,12 @@ CommentCommand::execute(ts::Node const& node, std::string_view source, Context& 
     }
 
     auto const trailing = docs::isTrailingDocComment(startText);
+
     // Consecutive line comments of the same kind form one block.
     auto const continuesBlock = [&](ts::Node const& previous) {
         return [&, previous](ts::Node const& next) {
             auto const nextText = ts::spellingIn(source)(next);
+
             return isComment(next)
                 && next.startPoint().row == previous.endPoint().row + 1
                 && isAdjacent(previous, next, source)
@@ -224,6 +227,7 @@ CommentCommand::execute(ts::Node const& node, std::string_view source, Context& 
                                         && isMemberGroupStart(ts::spellingIn(source)(next));
                                 });
         auto predecessor = groupStart.value_or(last);
+
         // Non-documentation comments can annotate a declaration after its doc comment.
         while (auto next = predecessor.nextNamedSibling()) {
             if (!isComment(*next) || !isAdjacent(predecessor, *next, source))

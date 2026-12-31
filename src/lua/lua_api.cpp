@@ -218,6 +218,7 @@ findFilePaths(sol::table const& dirsTable, sol::table const& patternsTable)
                 std::vector<util::PatternString>(patterns.begin(), patterns.end())
             );
         };
+
         return luaTableToStringVector(patternsTable, kPatternsTableLabel) | fn::and_then(findWithPatterns);
     };
 

@@ -181,6 +181,7 @@ registerTreeSitterTypes(sol::state_view lua)
                 return sol::make_object(state, self.node.text(sourceObj.as<std::string_view>()));
 
             spdlog::warn(kTextSourceRequiredLog, kNodeTypeName);
+
             return sol::make_object(state, sol::lua_nil);
         },
         kChildMethod,
@@ -244,6 +245,7 @@ registerTreeSitterTypes(sol::state_view lua)
                         | ranges::fold(lua.create_table(), [&](sol::table captures, auto const& capture) {
                                captures[query->captureName(capture.index)] =
                                    LuaNode{.node = capture.node, .tree = self.tree};
+
                                return captures;
                            });
                 };
@@ -251,11 +253,13 @@ registerTreeSitterTypes(sol::state_view lua)
                     matches.add(std::move(captures));
                     return matches;
                 };
+
                 return self.node
                     | ts::views::matches(*query)
                     | std::views::transform(toCaptures)
                     | ranges::fold(lua.create_table(), append);
             };
+
             return expectedToLuaResult(
                 lua,
                 compiledQuery(self.node.language(), pattern)
@@ -336,6 +340,7 @@ registerTreeSitterTypes(sol::state_view lua)
         );
 
         auto const index = std::make_shared<std::size_t>(0);
+
         return LuaIterator{[self, children, index](sol::this_state state) -> sol::object {
             if (*index >= children->size())
                 return sol::make_object(state, sol::lua_nil);

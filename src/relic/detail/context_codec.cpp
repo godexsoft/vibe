@@ -72,6 +72,7 @@ decodeParts(std::vector<std::string> parts)
         return std::unexpected(std::move(*error));
 
     auto context = std::move(contexts.front());
+
     // The parts are even slices, the first one being the smallest, which gives a close upper bound for the whole list.
     auto const reserve = [&]<class T>(T& field) {
         if constexpr (util::IsVector<T>::value)

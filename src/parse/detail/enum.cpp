@@ -43,6 +43,7 @@ EnumCommand::execute(ts::Node const& node, std::string_view source, Context& ctx
 
     auto const body = node.childByFieldName(kBody);
     auto const base = node.childByFieldName(kBase);
+
     // An elaborated type specifier such as enum Mode *mode is a reference to Mode.
     if (not body.has_value() && (not name.has_value() || not isFollowedBySemicolon(node)))
         return {};
@@ -62,6 +63,7 @@ EnumCommand::execute(ts::Node const& node, std::string_view source, Context& ctx
     auto const enumerator = [&](ts::Node const& entry) {
         return entry.childByFieldName(grammar::kNameField) | fn::transform([&](ts::Node const& entryName) {
                    auto const range = sourceRange(entry);
+
                    return Enumerator{
                        .locations = {range},
                        .name = entryName.text(source),

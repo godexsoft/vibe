@@ -457,13 +457,14 @@ unit may need a project-specific spell.
 lists check names separated by colons, or `*` followed by `-name` exclusions;
 the default `*` runs every check. Unknown names and malformed selections fail
 before scanning. Bundled checks are `doc`, `doc-coverage`, `optional-access`,
-`use-after-move`, `pragma-once`, and `no-raw-loops`. `pragma-once` requires
+`use-after-move`, `pragma-once`, `no-raw-loops`, and `no-raw-new`. `pragma-once` requires
 `#pragma once` as the exact first line of every header and rejects `#ifndef`
 guards. `no-raw-loops` reports counted collection loops and suffix-trimming
 `while` loops as candidates for ranges or algorithms. It also checks whitespace
 trimming at string ends, one based collection loops, and counted Tree sitter
 C API scans. It keeps stateful parser, worklist, tree traversal, mutable iterator,
-and coupled cursor loops.
+and coupled cursor loops. `no-raw-new` reports every `new` expression except placement
+`new`, because nothing owns the result until it reaches a smart pointer.
 
 All `lint` checks accept `// NOLINT` on the finding's line and
 `// NOLINTNEXTLINE` immediately above it. Use `// NOLINTBEGIN` and
@@ -597,11 +598,13 @@ other directories. Findings give file, line, category, and suggested correction.
 `lint-code-layout` uses the parsed C++ tree to check spacing rules. A
 member with a standalone preceding comment needs a blank line after its
 declaration when another member follows; a trailing inline comment is exempt.
-A function body with more than two nonblank lines and an earlier statement
+A function or lambda body with more than two nonblank lines and an earlier statement
 needs a blank line before its final top-level `return`. A multiline `if`
 statement needs a blank line before the next statement, whether or not it uses
 braces. An `if` that fits entirely on one line is exempt. A `for` or `while`
-loop needs a blank line before the next statement. Findings
+loop needs a blank line before the next statement. Inside a function body, a
+comment on its own line needs a blank line before it, unless it starts the body
+or follows another comment. Findings
 include the file, line, rule, and suggested correction. `paths` accepts
 colon-separated source directories.
 

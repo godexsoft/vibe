@@ -563,6 +563,7 @@ TEST(SymbolResolverTest, FailedLookupsDoNotCombineDistinctDirectives)
     EXPECT_EQ(resolution("read", ""), symbol_resolution::Resolution::Missing);
     EXPECT_EQ(resolution("n7::read", ""), symbol_resolution::Resolution::Missing);
     EXPECT_EQ(resolution("f299", ""), symbol_resolution::Resolution::Found);
+
     // Reached by replacing an alias, then a directive's namespace, and by a directive that names the alias.
     EXPECT_EQ(resolution("o::deep", ""), symbol_resolution::Resolution::Found);
     EXPECT_EQ(resolution("outer::deep", ""), symbol_resolution::Resolution::Found);
@@ -628,6 +629,7 @@ TEST(SymbolResolverTest, RepeatedDirectivesFollowTheAliasesOfTheirOwnFile)
     ASSERT_EQ(second.resolution, Resolution::Found);
     EXPECT_EQ(first.candidate->identityKey, "::a::read()");
     EXPECT_EQ(second.candidate->identityKey, "::b::read()");
+
     // Elsewhere, both files' directives count, and each still follows its own alias.
     EXPECT_EQ(find("read", "third.cpp").resolution, Resolution::Ambiguous);
     EXPECT_EQ(find("only", "third.cpp").resolution, Resolution::Found);
@@ -1128,6 +1130,7 @@ using namespace inner;
         auto const match = symbol_resolution::findSymbol(
             index, symbol_resolution::SymbolSelector{target}, ScopeName{"::api"}, SourceFile{"probe.cpp"}
         );
+
         return match.resolution == Resolution::Found && match.candidate != nullptr
             ? match.candidate->identityKey
             : "<not found>";
@@ -1427,6 +1430,7 @@ template <class T> void f(T t, Unknown u) { use(t.value); use(u.port); use(t.por
 )");
     EXPECT_EQ(typeText("t.value"), "<nil>");
     EXPECT_EQ(typeText("u.port"), "<nil>");
+
     // Every field named `port` agrees, so a by-name answer exists and says so.
     auto const node = find("u.port");
     ASSERT_TRUE(node.has_value());
@@ -1870,6 +1874,7 @@ TEST_F(ResolverTest, ReportsOverloadAmbiguityAndKnownResults)
             return std::string("<no node>");
 
         auto const targets = resolver_->callTargets(*node);
+
         return std::format("{} {} {}", targets.candidates.size(), targets.ambiguous, targets.member);
     };
     EXPECT_EQ(describe("over(1)"), "2 true false");
@@ -2247,6 +2252,7 @@ void f() {
 
         return Flow::Classification{};
     };
+
     // A handler can start after the move, but only by an exception.
     EXPECT_EQ(flow_->reaching(find("use(a)"), classify, {}).gens.size(), 1);
     auto const withoutExceptions = flow_->reaching(find("use(a)"), classify, {.exceptions = false});
@@ -2288,6 +2294,7 @@ void f() {
     use(b);
 }
 )");
+
     // The init-capture runs in `f`, as part of the declaration that creates the lambda.
     auto const capture = flow_->elementOf(find("move(1)"));
     ASSERT_TRUE(capture.has_value());

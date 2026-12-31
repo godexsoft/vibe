@@ -43,6 +43,7 @@ readFieldInitializer(ts::Node const& declarator, Variable& variable, std::string
     static constexpr auto kEqualsSign = "=";
 
     auto const isBitfield = ts::ofType(kBitfieldClause);
+
     // A filter view caches its begin and cannot be iterated as const, so build one per use.
     auto const following = [&] { return views::nextSiblings(declarator) | std::views::filter(notComment); };
     auto const initializerOf = [](ts::Node const& next) -> std::optional<ts::Node> {

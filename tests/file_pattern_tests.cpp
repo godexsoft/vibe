@@ -70,6 +70,7 @@ TEST_F(FilePatternMockTest, SingleDirSinglePattern_FindsCppFiles)
     );
 
     ASSERT_TRUE(result.has_value());
+
     // Order might vary, check content
     auto const expectedPaths = getSortedPaths({
         SourceFile{"./src/main.cpp"},
@@ -268,6 +269,7 @@ TEST_F(FilePatternMockTest, MultiDirMultiPattern_HandlesOverlapAndUniqueness)
     auto result = util::detail::FilePatternBase<MockFSReader>::discover(searchDirs, searchPatterns, reader_);
 
     ASSERT_TRUE(result.has_value());
+
     // Even though c.cpp and d.hpp are found twice by the mocks, the result should be unique
     EXPECT_EQ(result.value().size(), 4);
     auto actualPaths = getSortedPaths(result.value());

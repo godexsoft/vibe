@@ -205,6 +205,7 @@ getLuaValue(sol::object const& obj)
                 throw std::runtime_error("Non-string value found in table expected to be vector<string>");
             }
         }
+
         // Sort for consistent comparison
 
         std::ranges::sort(vec);
@@ -1014,6 +1015,7 @@ TEST_F(LuaApiTest, ScriptExecution)
         return lua_.safe_script(luaScript, [](lua_State*, sol::protected_function_result pfr) {
             sol::error const err = pfr;
             spdlog::error("!! Lua Script Error: {}", err.what());
+
             return pfr;
         });
     }();
@@ -1061,6 +1063,7 @@ TEST_F(LuaApiTest, CppInteraction_WriteFile)
     sol::object const resultSuccessObj = writeFileFunc(testFile.string(), writeContent);
     ASSERT_TRUE(isLuaSuccess(resultSuccessObj));
     EXPECT_EQ(readFileContent(testFile), writeContent);
+
     // Check it's void success (throws on value(), has_value() is true)
     EXPECT_THROW(getLuaValueObject(resultSuccessObj), std::runtime_error);
     ASSERT_THROW(getLuaErrorString(resultSuccessObj), std::runtime_error);
@@ -1214,6 +1217,7 @@ TEST_F(LuaApiTest, CppInteraction_MergeContexts)
     sol::object const mergedCtxObj = getLuaValueObject(resultSuccessObj);
     ASSERT_TRUE(mergedCtxObj.is<sol::table>());
     sol::table mergedCtxTable = mergedCtxObj.as<sol::table>();
+
     // Check if it's the first context (current behavior)
     EXPECT_EQ(mergedCtxTable["name"].get<std::string>(), "ctx1");
     EXPECT_EQ(mergedCtxTable["value"].get<int>(), 1);
@@ -1383,6 +1387,7 @@ TEST_F(LuaApiTest, CppInteraction_ProcessSources)
     sol::object const ctxObj = getLuaValueObject(resultSuccessObj);
     ASSERT_TRUE(ctxObj.is<sol::table>());
     sol::table ctxTable = ctxObj.as<sol::table>();
+
     // Check if context seems merged (e.g., contains functions from both files)
     ASSERT_TRUE(ctxTable["functions"].valid() && ctxTable["functions"].is<sol::table>());
     ASSERT_EQ(ctxTable["functions"].get<sol::table>().size(), 2);  // Expecting f1 and f2
@@ -2310,6 +2315,7 @@ TEST(DocumentationResolverTest, MatchesIncludesAndFileTargetsByPathSuffix)
             return std::string("<none>");
 
         auto const& position = include.targetLocation->end;
+
         return std::format("{}:{}@{}", position.line, position.column, position.byte);
     };
     EXPECT_EQ(end(includes[1]), "2:3@4");
@@ -3330,6 +3336,7 @@ TEST_F(LuaApiTest, SavesRelicsForTheCurrentDirectoryUnlessAProjectRootIsNamed)
         auto const take = [](fs::path const& root) {
             return vibe::relic::Store::open(root).value().purge().value().count;
         };
+
         return std::pair{take(project), take(spellRoot)};
     };
     auto const cast = [&](fs::path const& file, std::string const& call) {

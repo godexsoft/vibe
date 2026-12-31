@@ -208,6 +208,7 @@ isSpecializationOf(
         auto const concrete = types.parameterTypeRef(
             type_identity::TypeSpelling{specializationParameter.type}, ScopeName{specializationScope}, {}
         );
+
         return pattern.has_value() && concrete.has_value() && matchesPattern(*pattern, *concrete, bindings);
     });
 }

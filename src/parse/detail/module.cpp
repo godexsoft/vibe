@@ -73,6 +73,7 @@ ModuleCommand::execute(ts::Node const& node, std::string_view source, Context& c
             .isInterface = isExported(node),
             .doc = DocAttachment::documentationFor(ctx, location),
         };
+
         // The global fragment of this unit precedes it, after any earlier module declaration.
         unit.globalFragment = views::prevNamedSiblings(node)
             | std::views::take_while(ts::notType(kModuleDeclaration))

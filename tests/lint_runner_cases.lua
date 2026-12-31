@@ -73,13 +73,13 @@ local function names(selection)
 end
 
 local all =
-    "doc:doc-coverage:no-raw-loops:optional-access:pragma-once:use-after-move:bool-names:code-layout:doc-style:magic-literals:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
+    "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:use-after-move:bool-names:code-layout:doc-style:magic-literals:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
 assert(names("*") == all, names("*"))
 assert(names("doc-style:code-layout") == "code-layout:doc-style", "selection keeps the registry order")
 assert(names("doc:doc") == "doc", "a repeated name runs once")
 assert(
     names("*:-magic-literals:-use-after-move")
-        == "doc:doc-coverage:no-raw-loops:optional-access:pragma-once:bool-names:code-layout:doc-style:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
+        == "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:bool-names:code-layout:doc-style:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
 )
 
 local function rejects(selection, message)
@@ -97,7 +97,7 @@ rejects("doc:*", "must be the first")
 rejects("*:doc", "only exclusions")
 rejects("doc::code-layout", "empty name")
 rejects(
-    "*:-optional-access:-use-after-move:-pragma-once:-no-raw-loops:-code-layout:-bool-names:-string-format:-magic-literals:-no-cout:-raw-concurrency:-schema-coverage:-doc-style:-doc:-doc-coverage:-prefer-has-value",
+    "*:-optional-access:-use-after-move:-pragma-once:-no-raw-loops:-no-raw-new:-code-layout:-bool-names:-string-format:-magic-literals:-no-cout:-raw-concurrency:-schema-coverage:-doc-style:-doc:-doc-coverage:-prefer-has-value",
     "No checks selected"
 )
 
@@ -140,6 +140,20 @@ assert(#loopFindings == 6 and loopFindings[1].line == 7, "checks return findings
 assert(runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint" }), "NOLINTNEXTLINE hides the finding")
 assert(runner.run({ checks = "optional-access", paths = "tests/fixtures/nolint" }), "direct warnings honor NOLINT")
 assert(not runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint_unmatched" }))
+
+local newFile = "tests/fixtures/lint_runner/raw_new.cpp"
+local newProject = vibe.project({ newFile }, { trees = { newFile } }):value()
+local newFindings = dofile("spells/lib/lint_checks/no_raw_new.lua").run({ project = newProject, targets = { newFile } })
+local newLines = {}
+for line in io.lines(newFile) do
+    newLines[#newLines + 1] = line
+end
+local newFound = {}
+for _, finding in ipairs(newFindings) do
+    newFound[#newFound + 1] = newLines[finding.line]:sub(finding.column):match("^new %w+[%(%[]%d[%)%]]")
+end
+local newText = table.concat(newFound, ", ")
+assert(#newFindings == 4 and newText == "new Item(1), new int[4], new Item(2), new Item(5)", "raw new: " .. newText)
 
 local guardFile = "tests/fixtures/lint_runner/guard.hpp"
 local guardProject = vibe.project({ guardFile }):value()

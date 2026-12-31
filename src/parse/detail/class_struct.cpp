@@ -48,9 +48,11 @@ friendSignature(ts::Node const& declaration, std::string_view source)
                    auto const prefix =
                        source.substr(declaration.startByte(), body.startByte() - declaration.startByte());
                    auto const last = prefix.find_last_not_of(kTRN);
+
                    return std::string(prefix.substr(0, last + 1)) + ';';
                });
     };
+
     // A misread `constexpr friend auto` definition is its own friend declaration.
     if (declaration.type() == kFunctionDefinition)
         return signature(declaration).value_or(declaration.text(source));
@@ -121,6 +123,7 @@ extractRecordDetails(ts::Node const& node, std::string_view source, Context& ctx
 
     auto const toFriend = [&](ts::Node const& declaration) {
         auto const location = declarationRange(declaration);
+
         return FriendDeclaration{
             .location = location,
             .declaration = declaration.text(source),
@@ -128,6 +131,7 @@ extractRecordDetails(ts::Node const& node, std::string_view source, Context& ctx
             .signature = friendSignature(declaration, source),
         };
     };
+
     // A friend template is wrapped in its template declaration, and a misread `constexpr friend
     // auto` declaration is a friend without a friend declaration.
     auto const friendOf = [&](ts::Node const& member) -> std::optional<ts::Node> {
@@ -205,6 +209,7 @@ ClassStructCommand::execute(
 
     auto const className = name->text(source);
     auto const type = node.type();
+
     // A bodiless specifier is a declaration only as `struct S;`; elsewhere it names a type, as in `T<struct tag>`.
     if (not node.childByFieldName(kBody).has_value() && not isFollowedBySemicolon(node))
         return {};

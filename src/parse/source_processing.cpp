@@ -97,6 +97,7 @@ processSources(std::vector<SourceFile> const& files, SourceProcessingOptions con
         auto const saved = relic.and_then([&](detail::ScanRelic const& target) {
             return target.save(update.sources.context, update.warnings);
         });
+
         // The scan itself succeeded, and a cache that cannot be written, as in a sandbox, is no reason for a warning.
         if (!saved.has_value())
             spdlog::debug(kSaveRelicError, saved.error());

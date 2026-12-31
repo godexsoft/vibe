@@ -34,6 +34,7 @@ hasSameTemplateShape(std::vector<TemplateParameter> const& lhs, std::vector<Temp
 {
     return lhs.size() == rhs.size() && std::ranges::all_of(std::views::zip(lhs, rhs), [](auto const& pair) {
                auto const& [left, right] = pair;
+
                return left.kind == right.kind
                    && left.type == right.type
                    && left.isPack == right.isPack

@@ -237,6 +237,7 @@ extractCallable(
         callable.qualifiers.isConversion = true;
         callable.returnType = withTypeQualifiers(name, type->text(source), source);
         callable.returnType += source.substr(start, abstract->startByte() - start);
+
         // The name stays as written, so references spelled after the declaration still find it.
         auto const written = source.substr(name.startByte(), abstract->startByte() - name.startByte());
         callable.name = written.substr(0, written.find_last_not_of(kTRN) + 1);
@@ -277,6 +278,7 @@ extractCallable(
             (parent->childByFieldName(grammar::kParametersField) | fn::transform([](ts::Node const& list) {
                  return list.namedChildCount() == 0;
              })).value_or(false);
+
         // A class template's header is not the member's own: `template <class T> void Box<T>::put(T)`.
         // An empty `template <>` header still marks an explicit specialization of the member.
         if (callable.ownsTemplateHeader || isSpecialization) {
@@ -368,6 +370,7 @@ extractCallable(
                 return {};
 
             auto const found = localTypes.find(std::string(receiver));
+
             return found == localTypes.end() ? std::string{} : found->second;
         };
         auto const localType = [](std::string type) {
@@ -568,6 +571,7 @@ parseFunctionSelector(std::string_view declaration)
             name += kScopeDelimiter;
 
         name += callable->name;
+
         return Function{
             .name = std::move(name),
             .parameters = std::move(callable->parameters),
@@ -604,6 +608,7 @@ FunctionCommand::execute(ts::Node const& node, std::string_view source, Context&
 
     auto const declaration = declarationRange(node);
     auto const friendDeclaration = friendDeclarationOf(node, source);
+
     // A friend is documented at its `friend` keyword, and the record's friend list shares that comment.
     auto const doc = friendDeclaration.has_value()
         ? DocAttachment::documentationFor(ctx, declarationRange(*friendDeclaration), DocAttachment::Attachment::Shared)

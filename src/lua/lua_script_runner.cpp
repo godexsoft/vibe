@@ -155,6 +155,7 @@ LuaScriptRunner::execute()
 
         lua_[kVibe][kArgs] = spellArguments;
         lua_[kVibe][kRootKey] = root_.string();
+
         // Spells load their templates and libraries from beside themselves, wherever they are cast from.
         auto const spellDir = scriptPath_.value_of().parent_path();
         lua_[kVibe][kSpellDir] = spellDir.empty() ? std::string(kCurrentDirectory) : spellDir.string();

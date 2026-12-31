@@ -66,6 +66,7 @@ extractMarkdownContext(
     auto position = [&](std::size_t line, std::size_t column) {
         line = std::clamp(line, 1uz, lineStarts.size());
         auto const start = lineStarts[line - 1];
+
         return SourcePosition{
             .byte = std::min(start + column - 1, text.size()),
             .line = line,

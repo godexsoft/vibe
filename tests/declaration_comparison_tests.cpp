@@ -60,6 +60,7 @@ TEST(DeclarationComparisonTest, ComparesWhatPointersPointTo)
     auto const contextWith = [](auto value) {
         vibe::Context context;
         context.functions.push_back({.doc = vibe::Document{.brief = value}});
+
         return context;
     };
     EXPECT_TRUE(hasSameDeclarations(contextWith("a"), contextWith("a")));

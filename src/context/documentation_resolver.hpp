@@ -57,6 +57,7 @@ visitDocumentation(ContextType& context, Visitor visit)
     visitEntities(context.files);
     visitEntities(context.macros);
     visitEntities(context.modules);
+
     // Some visitors modify page documentation.
     // NOLINTNEXTLINE(misc-const-correctness)
     for (auto& page : context.pages)

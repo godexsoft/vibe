@@ -19,6 +19,7 @@ IncludeCommand::execute(ts::Node const& node, std::string_view source, Context& 
     static constexpr auto kDelimiters = 2uz;
 
     auto const path = node.childByFieldName(kPath);
+
     // A computed include such as `#include CONFIG_H` names a macro, not a path.
     if (not path.has_value() || (path->type() != kStringLiteral && path->type() != kSystemLibString))
         return {};

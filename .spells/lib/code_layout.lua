@@ -134,7 +134,7 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
         end
     end
 
-    -- A body with more than two lines needs a blank line before its final return.
+    -- A function or lambda body with more than two lines needs a blank line before its final return.
     local function checkFunction(node)
         for _, child in ipairs(children(node)) do
             if child:type() == "compound_statement" then
@@ -174,8 +174,12 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
             local isLoop = kind == "for_statement" or kind == "for_range_loop" or kind == "while_statement"
             if isIf or isLoop then
                 local following = nonComment(items, index + 1, 1)
+                -- The comment-spacing rule asks for the blank line above a comment.
+                local below = items[index + 1]
+                local isCommentBelow = below and below:type() == "comment" and startsLine(below)
                 if
                     following
+                    and not isCommentBelow
                     and (isLoop or position(item, "start") < position(item, "end"))
                     and position(item, "end") < position(following, "start")
                     and not separated(item, following)
@@ -193,6 +197,24 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
                         if items[index + 1] == following then offerSpacingFix(following, "loop-spacing") end
                     end
                 end
+            end
+        end
+    end
+
+    -- A comment on its own line belongs to what follows, so a blank line separates it from the code above.
+    local function checkCommentSpacing(node)
+        local items = children(node)
+        for index, item in ipairs(items) do
+            local previous = items[index - 1]
+            if
+                item:type() == "comment"
+                and startsLine(item)
+                and previous
+                and previous:type() ~= "comment"
+                and position(previous, "end") + 1 == position(item, "start")
+            then
+                add(position(item, "start"), "comment-spacing", "add a blank line before the comment")
+                offerSpacingFix(item, "comment-spacing")
             end
         end
     end
@@ -297,10 +319,13 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
         if kind == "translation_unit" or kind == "declaration_list" or kind == "field_declaration_list" then
             checkMembers(node)
         end
-        if kind == "function_definition" then checkFunction(node) end
+        if kind == "function_definition" or kind == "lambda_expression" then checkFunction(node) end
         if kind == "class_specifier" then checkClassAccess(node) end
         if kind == "field_initializer_list" then checkConstructorInitializers(node) end
-        if kind == "compound_statement" then checkStatementSpacing(node) end
+        if kind == "compound_statement" then
+            checkStatementSpacing(node)
+            checkCommentSpacing(node)
+        end
         for _, child in ipairs(children(node)) do
             visit(child)
         end

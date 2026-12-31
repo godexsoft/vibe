@@ -316,6 +316,7 @@ TEST_F(RelicScanTest, RescansWhenTheRelicIsDamaged)
         return storeIn(cache_).load(*key).has_value();
     };
     ASSERT_TRUE(isUsable(intact));
+
     // The prefix completely, then samples; every byte belongs to a checksum.
     for (auto at = 0uz; at < intact.size(); at += at < 64 ? 1 : 211) {
         auto damaged = intact;

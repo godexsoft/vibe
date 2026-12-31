@@ -39,6 +39,7 @@ TEST(FileStateTest, ReadsTheStateOfRegularFiles)
     FileState const coarse{.changedNanoseconds = std::chrono::nanoseconds(1000s).count()};
     EXPECT_TRUE(isRecent(coarse, at(1001s)));
     EXPECT_FALSE(isRecent(coarse, at(1003s)));
+
     // A file time from the future, as after a clock correction, does not count as recent.
     EXPECT_FALSE(isRecent(fine, at(900s)));
 }

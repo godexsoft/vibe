@@ -2793,6 +2793,7 @@ TEST_F(ScannerTestFixture, MergesDeclarationsWrittenThroughTypeAliases)
         auto const& read = merged->functions.front();
         EXPECT_EQ(read.locations.size(), 2);
         EXPECT_EQ(read.identityKey, "::api::read(3, int)");
+
         // The documented declaration provides the displayed spelling in either scan order.
         ASSERT_EQ(read.parameters.size(), 1);
         EXPECT_EQ(read.parameters[0].type, "Number");
@@ -2892,6 +2893,7 @@ TEST_F(ScannerTestFixture, MergesDeclarationsWithEquivalentParameterSpellings)
         ASSERT_TRUE(merged.has_value()) << merged.error();
         ASSERT_EQ(merged->memberFunctions.size(), 1);
         EXPECT_EQ(merged->memberFunctions[0].locations.size(), 2);
+
         // `each`, `count`, and two `point` overloads: `int*` and `int const*` stay distinct.
         ASSERT_EQ(merged->functions.size(), 4);
         for (auto const& function : merged->functions)
@@ -2987,6 +2989,7 @@ TEST_F(ScannerTestFixture, MergesOutOfClassMembersOfClassTemplates)
         EXPECT_TRUE(member("::api::Box", "~Box")->isDestructor);
         ASSERT_TRUE(put->doc.has_value());
         EXPECT_EQ(put->doc->brief, "Stores a value.");
+
         // The class's header is not the member's own, so `put` is not a member template.
         EXPECT_FALSE(put->qualifiers.isTemplate);
         EXPECT_TRUE(put->templateParams.empty());
@@ -3108,6 +3111,7 @@ TEST_F(ScannerTestFixture, LinksExplicitSpecializationsToTheirTemplates)
                 return function.className == "::api::Box" && function.name == name;
             });
             EXPECT_NE(found, merged->memberFunctions.end()) << name;
+
             return found == merged->memberFunctions.end() ? std::string{} : found->identityKey;
         };
         auto const primary = [&](std::string_view name, std::size_t parameters) {
@@ -3118,6 +3122,7 @@ TEST_F(ScannerTestFixture, LinksExplicitSpecializationsToTheirTemplates)
                     && (name != "::api::pick" || function.parameters[0].type == "T");
             });
             EXPECT_NE(found, merged->functions.end()) << name;
+
             return found == merged->functions.end() ? std::string{} : found->identityKey;
         };
         auto const linked = [&](std::string_view name, std::string_view parameter) {
@@ -3128,6 +3133,7 @@ TEST_F(ScannerTestFixture, LinksExplicitSpecializationsToTheirTemplates)
                     && function.parameters[0].type == parameter;
             });
             EXPECT_NE(found, merged->functions.end()) << name << "(" << parameter << ")";
+
             return found == merged->functions.end() ? std::string{"missing"} : found->specializationOf;
         };
         EXPECT_EQ(linked("::api::Box<char>::put", "char"), member("put"));
@@ -3137,8 +3143,10 @@ TEST_F(ScannerTestFixture, LinksExplicitSpecializationsToTheirTemplates)
         EXPECT_EQ(linked("::api::f", "double"), primary("::api::f", 1));
         EXPECT_EQ(linked("::api::max", "char const*"), primary("::api::max", 2));
         EXPECT_EQ(linked("::api::operator<", "Box<int> const&"), primary("::api::operator<", 2));
+
         // `pick(T)` and `pick(T*)` both accept `int*`; choosing one needs partial ordering, so nothing is linked.
         EXPECT_EQ(linked("::api::pick", "int*"), "");
+
         // No template `f` takes two parameters.
         EXPECT_EQ(linked("::api::f", "int"), "");
     }
@@ -3185,6 +3193,7 @@ TEST_F(ScannerTestFixture, MergesExternTemplateDeclarationsWithTheirInstantiatio
          }) {
         auto const merged = ContextMerger::merge(inputs);
         ASSERT_TRUE(merged.has_value()) << merged.error();
+
         // A definition outranks an `extern template` declaration of the same instantiation.
         EXPECT_EQ(kind(*merged, "::api::Box<int>"), "explicit-instantiation");
         EXPECT_EQ(kind(*merged, "::api::Box<long>"), "explicit-instantiation-declaration");
@@ -3587,6 +3596,7 @@ TEST_F(ScannerTestFixture, PrefersBindingsFromTheReferencingFile)
         EXPECT_NE(function, merged->functions.end()) << name;
         EXPECT_TRUE(function->doc.has_value()) << name;
         EXPECT_EQ(function->doc->seeAlso.size(), 1) << name;
+
         return function->doc->seeAlso.front();
     };
     auto const x = std::ranges::find(merged->functions, "::x::detail::read", &Function::name);
@@ -4556,6 +4566,7 @@ TEST_F(CommentCommandTest, StopsDocumentationTextAtTheClosingDelimiter)
         auto const it = std::ranges::find_if(ctx.functions, [&](auto const& f) { return f.name == name; });
         EXPECT_NE(it, ctx.functions.end()) << name;
         EXPECT_TRUE(it->doc.has_value()) << name;
+
         return *it->doc;
     };
 
@@ -4612,6 +4623,7 @@ TEST_F(CommentCommandTest, ReadsTemplateParameterDocsForFunctionTemplates)
     auto const function = [&](std::string const& name) {
         auto const it = std::ranges::find_if(ctx.functions, [&](auto const& f) { return f.name == name; });
         EXPECT_NE(it, ctx.functions.end()) << name;
+
         return it;
     };
 

@@ -32,6 +32,7 @@ TEST(RelicCodecTest, RoundTripsAContextInAnyNumberOfParts)
         auto const decoded = decodeParts(parts);
         ASSERT_TRUE(decoded.has_value()) << decoded.error();
         EXPECT_EQ(jsonOf(*decoded), jsonOf(context));
+
         // Encoding visits every field, and maps in their iteration order, which spells can observe.
         EXPECT_EQ(encodeParts(*decoded, count), parts);
     }
@@ -86,6 +87,7 @@ TEST(RelicCodecTest, RejectsImpossibleValues)
         auto damaged = part;
         damaged.replace(offset, sizeof(std::uint64_t), sizeof(std::uint64_t), '\xff');
         auto const decoded = decodeParts({damaged});
+
         return decoded.has_value() ? std::string{} : decoded.error();
     };
     auto const messages = std::views::iota(0uz, part.size() - sizeof(std::uint64_t))
