@@ -1,14 +1,17 @@
 #include "analysis/project.hpp"
 
+#include "analysis/detail/input_update.hpp"
 #include "analysis/flow.hpp"
 #include "analysis/model_index.hpp"
 #include "analysis/node_key.hpp"
 #include "analysis/resolver.hpp"
 #include "analysis/syntax.hpp"
+#include "context/declaration_comparison.hpp"
 #include "context/scope_lookup.hpp"
 #include "context/type_identity.hpp"
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
+#include "parse/source_scan.hpp"
 #include "util/file_io.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
@@ -29,6 +32,17 @@
 #include <vector>
 
 namespace vibe::analysis {
+namespace {
+
+std::vector<SourceFile>
+sourceFiles(std::vector<std::filesystem::path> const& paths)
+{
+    return paths
+        | std::views::transform([](std::filesystem::path const& path) { return SourceFile{path}; })
+        | std::ranges::to<std::vector>();
+}
+
+}  // namespace
 
 std::string
 fileKey(std::filesystem::path const& path)
@@ -55,26 +69,86 @@ Project::load(std::vector<SourceFile> const& files, Options const& options)
             unique.push_back(file);
     }
 
+    auto project = std::shared_ptr<Project>(new Project());
+    project->options_ = options;
     auto processed = parse::processSources(unique, options);
     if (not processed.has_value())
         return std::unexpected(std::move(processed).error());
 
-    auto project = std::shared_ptr<Project>(new Project());
     project->context_ = std::move(processed->context);
     project->inputs_ = unique
         | std::views::transform([](SourceFile const& file) { return file.value_of(); })
         | std::ranges::to<std::vector>();
 
-    for (auto& kept : processed->files) {
-        auto entry = std::make_unique<File>();
-        entry->path = kept.path;
-        entry->source = std::move(kept.source);
-        entry->tree = std::const_pointer_cast<ts::Tree>(std::move(kept.tree));
-        project->byTree_.emplace(entry->tree.get(), entry.get());
-        project->files_.emplace(fileKey(kept.path), std::move(entry));
-    }
+    for (auto& file : processed->files)
+        project->keep(std::move(file));
 
     return project;
+}
+
+std::expected<ProjectUpdate, std::string>
+Project::update(std::vector<std::filesystem::path> const& files)
+{
+    static constexpr auto kConcurrentUpdate = "the project cannot be updated while it is queried in parallel";
+
+    if (concurrent_.load() > 0)
+        return std::unexpected(kConcurrentUpdate);
+
+    auto const isFirst = scan_ == nullptr;
+    if (isFirst)
+        scan_ = std::make_shared<parse::SourceScan>(options_);
+
+    auto inputs = detail::updateInputs(inputs_, files);
+    ProjectUpdate result{.removed = std::move(inputs.removed)};
+    auto updated = scan_->update(sourceFiles(inputs.inputs), inputs.touched | std::ranges::to<std::vector>());
+    if (!updated.has_value()) {
+        scan_.reset();
+        return std::unexpected(std::move(updated).error());
+    }
+
+    if (!updated->has_value())
+        return result;
+
+    auto& update = **updated;
+    result.declarationsChanged = !hasSameDeclarations(context_, update.sources.context);
+    result.changed = std::move(update.changed);
+    // Every file is new to the first scan.
+    if (isFirst)
+        std::erase_if(result.changed, [&](auto const& file) { return !inputs.touched.contains(file); });
+
+    result.project = std::shared_ptr<Project>(new Project());
+    auto& project = *result.project;
+    project.options_ = options_;
+    project.scan_ = std::move(scan_);
+    project.context_ = std::move(update.sources.context);
+    project.inputs_ = std::move(inputs.inputs);
+    project.rules_ = rules_;
+    project.exitCalls_ = exitCalls_;
+    project.assertCalls_ = assertCalls_;
+    for (auto& file : update.sources.files)
+        project.keep(std::move(file));
+
+    // Unchanged files keep their trees, which are expensive to make and do not depend on other files.
+    std::shared_lock const lock(filesMutex_);
+    for (auto const& file : files_ | std::views::values) {
+        if (project.scan_->hasText(file->path, file->source))
+            project.keep({.path = file->path, .source = file->source, .tree = file->tree});
+    }
+
+    return result;
+}
+
+void
+Project::keep(parse::ProcessedFile file)
+{
+    auto entry = std::make_unique<File>();
+    entry->path = std::move(file.path);
+    entry->source = std::move(file.source);
+    entry->tree = std::const_pointer_cast<ts::Tree>(std::move(file.tree));
+    auto const key = fileKey(entry->path);
+    auto const [kept, inserted] = files_.try_emplace(key, std::move(entry));
+    if (inserted)
+        byTree_.emplace(kept->second->tree.get(), kept->second.get());
 }
 
 Context const&
