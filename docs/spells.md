@@ -535,6 +535,31 @@ and assertion calls before running, so one's settings do not affect the other.
 When both run, name their reports with `optional_report` and `move_report`
 instead of `report`.
 
+## Editor diagnostics
+
+`lsp` is an experimental language server. It runs the `lint` checks on a C++ file when you open or save it, shows the
+findings in the editor, and offers their fixits as quick fixes. It works beside clangd.
+
+```sh
+vibe cast lsp paths=include:src
+```
+
+Your editor starts this command in the project directory. `paths` names the directories of your project, as for `lint`;
+the default is `src`. The server runs every check that `lint` runs, including `doc`, `doc-coverage`, and the checks of your
+project, with the ignore rules of `.spells/lint-config.lua`. `checks` selects some of them. In Neovim 0.11 or later:
+
+```lua
+vim.lsp.config("vibe", { cmd = { "vibe", "cast", "lsp" }, filetypes = { "cpp" }, root_markers = { ".git" } })
+vim.lsp.enable("vibe")
+```
+
+The server keeps one project in memory. A save scans only the saved file. When a declaration changed, the server also checks
+the other open files. It notices files that another program changes, such as `git checkout`, within a few
+seconds. It does not see unsaved text.
+
+After 30 seconds without a change, and when the editor stops it, the server saves its scan as a [relic](../README.md#relics), so that the
+next start needs no scan. `save_after=SECONDS` changes the time.
+
 ## Broken documentation
 
 ```sh

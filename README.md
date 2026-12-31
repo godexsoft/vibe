@@ -122,6 +122,7 @@ namespace".
 | Spell                   | What it does                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------- |
 | `lint`                  | Runs every lint check over one shared project, with optional fixits              |
+| `lsp`                   | Lints files in your editor as you open and save them (experimental)              |
 | `diff-review`           | Reviews your diff with lint findings: stage hunks, view code in context, fix     |
 | `lint-doc`              | Reports broken documentation comments                                            |
 | `check-doc`             | Audits public API documentation coverage                                         |
