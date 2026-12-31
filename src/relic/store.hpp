@@ -45,6 +45,36 @@ struct Limits {
 };
 
 /**
+ * @brief Describes a relic without loading its context.
+ */
+struct Summary {
+    /**
+     * @brief The size on disk in bytes.
+     */
+    std::uintmax_t bytes{};
+
+    /**
+     * @brief Identifies the scan; empty when the relic is damaged or has another format.
+     */
+    std::optional<ScanKey> key;
+};
+
+/**
+ * @brief What a purge removed.
+ */
+struct Purged {
+    /**
+     * @brief The number of relics.
+     */
+    std::size_t count{};
+
+    /**
+     * @brief Their total size in bytes.
+     */
+    std::uintmax_t bytes{};
+};
+
+/**
  * @brief The relics of one project, one file for each request.
  *
  * Any number of processes can use the same relics at once: a relic is replaced in one step, and the last one saved wins.
@@ -130,6 +160,22 @@ public:
         std::vector<std::string> const& warnings,
         Limits const& limits = {}
     ) const;
+
+    /**
+     * @brief Describes the relics.
+     *
+     * @return The relics, most recently used first; none when the directory does not exist
+     */
+    [[nodiscard]] std::vector<Summary>
+    list() const;
+
+    /**
+     * @brief Removes all relics, including incomplete ones.
+     *
+     * @return What was removed, or why a file could not be removed
+     */
+    [[nodiscard]] std::expected<Purged, std::string>
+    purge() const;
 
 private:
     [[nodiscard]] std::filesystem::path

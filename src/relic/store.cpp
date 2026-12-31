@@ -4,6 +4,7 @@
 #include "relic/detail/cache_directory.hpp"
 #include "relic/detail/checksum.hpp"
 #include "relic/detail/relic_file.hpp"
+#include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
@@ -35,6 +36,7 @@ constexpr auto kExtension = ".relic";
 constexpr auto kParent = "..";
 constexpr auto kAbandonedAfter = std::chrono::hours(1);
 constexpr auto kNotADirectoryError = "Project root '{}' is not a directory.";
+constexpr auto kRemoveError = "Cannot remove '{}': {}";
 
 std::vector<fs::directory_entry>
 entriesIn(fs::path const& directory)
@@ -170,6 +172,55 @@ Store::save(
     } catch (std::exception const& error) {
         return std::unexpected(error.what());
     }
+}
+
+std::vector<Summary>
+Store::list() const
+{
+    auto const summarize = [](fs::directory_entry const& entry) {
+        std::error_code error;
+        auto const size = entry.file_size(error);
+        Summary summary{.bytes = error ? 0 : size};
+        try {
+            std::ifstream stream(entry.path(), std::ios::binary);
+            summary.key =
+                detail::readHeader(stream).transform([](detail::RelicHeader header) { return std::move(header.key); });
+        } catch (std::exception const&) {
+            summary.key.reset();
+        }
+
+        return summary;
+    };
+
+    return relicsByLastUse(directory_) | std::views::transform(summarize) | std::ranges::to<std::vector>();
+}
+
+std::expected<Purged, std::string>
+Store::purge() const
+{
+    Purged purged;
+    std::error_code error;
+    for (auto const& entry : entriesIn(directory_)) {
+        if (!isRelic(entry) && !isIncomplete(entry))
+            continue;
+
+        auto const size = entry.file_size(error);
+        auto const bytes = error ? 0 : size;
+        // Another process may have removed the file already.
+        auto const removed = fs::remove(entry.path(), error);
+        if (error)
+            return std::unexpected(std::format(kRemoveError, entry.path().string(), error.message()));
+
+        if (removed && isRelic(entry)) {
+            ++purged.count;
+            purged.bytes += bytes;
+        }
+    }
+
+    // This fails when something else is stored there, which then stays.
+    fs::remove(directory_, error);
+
+    return purged;
 }
 
 fs::path
