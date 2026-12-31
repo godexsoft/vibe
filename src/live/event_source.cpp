@@ -1,14 +1,16 @@
 #include "live/event_source.hpp"
 
+#include "core/execution.hpp"
 #include "live/file_watch.hpp"
-#include "live/message_reader.hpp"
+#include "live/input_reader.hpp"
+
+#include <exec/timed_scheduler.hpp>
+#include <stdexec/execution.hpp>
 
 #include <algorithm>
 #include <chrono>
-#include <expected>
 #include <filesystem>
 #include <optional>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -23,16 +25,22 @@ constexpr auto kLongestCheckInterval = 5s;
 // Looking at the files takes about one part in this many of the time, unless that would delay changes for too long.
 constexpr auto kCheckShare = 50;
 
+void
+wait(std::chrono::milliseconds duration)
+{
+    stdexec::sync_wait(exec::schedule_after(core::ExecutionContext::getInstance().timer(), duration));
+}
+
 }  // namespace
 
-EventSource::EventSource(std::optional<MessageReader> messages, std::optional<FileWatch> watch)
-    : messages_(std::move(messages))
+EventSource::EventSource(std::optional<InputReader> input, std::optional<FileWatch> watch)
+    : input_(input)
     , watch_(std::move(watch))
     , nextCheck_(Clock::now() + kCheckInterval)
 {
 }
 
-std::expected<std::optional<Event>, std::string>
+std::optional<Event>
 EventSource::next(std::optional<std::chrono::milliseconds> timeout)
 {
     auto const end = timeout.transform([](std::chrono::milliseconds duration) { return Clock::now() + duration; });
@@ -40,19 +48,14 @@ EventSource::next(std::optional<std::chrono::milliseconds> timeout)
     // The first round only takes what is there; later ones wait.
     auto pause = std::optional(0ms);
     while (true) {
-        if (messages_.has_value()) {
-            messages_->read(pause);
-            auto message = messages_->take();
-            if (!message.has_value())
-                return std::unexpected(std::move(message).error());
+        if (input_.has_value()) {
+            if (auto text = input_->read(pause); text.has_value())
+                return Event{.kind = Event::Kind::Input, .text = std::move(*text)};
 
-            if (message->has_value())
-                return Event{.kind = Event::Kind::Message, .text = std::move(**message)};
-
-            if (messages_->isClosed())
+            if (input_->isClosed())
                 return Event{.kind = Event::Kind::Closed};
-        } else {
-            wait(pause);
+        } else if (pause != 0ms) {
+            wait(pause.value_or(kCheckInterval));
         }
 
         if (watch_.has_value() && Clock::now() >= nextCheck_) {

@@ -3,7 +3,7 @@
 #include "core/types.hpp"
 #include "live/event_source.hpp"
 #include "live/file_watch.hpp"
-#include "live/message_reader.hpp"
+#include "live/input_reader.hpp"
 #include "lua/lua_types.hpp"
 #include "util/pattern_string.hpp"
 
@@ -31,14 +31,14 @@ constexpr auto kNextKey = "next";
 constexpr auto kKindKey = "kind";
 constexpr auto kTextKey = "text";
 constexpr auto kFilesKey = "files";
-constexpr auto kMessagesKey = "messages";
+constexpr auto kInputKey = "input";
 constexpr auto kPathsKey = "paths";
 constexpr auto kPatternsKey = "patterns";
-constexpr auto kMessageKind = "message";
+constexpr auto kInputKind = "input";
 constexpr auto kChangedKind = "changed";
 constexpr auto kClosedKind = "closed";
 constexpr auto kListError = "vibe.events: paths and patterns must be lists of strings";
-constexpr auto kNothingToWaitForError = "vibe.events: needs messages = true or paths";
+constexpr auto kNothingToWaitForError = "vibe.events: needs input = true or paths";
 
 std::expected<std::vector<std::string>, std::string>
 stringList(sol::object const& value)
@@ -94,8 +94,8 @@ eventTable(sol::state_view lua, Event const& event)
 {
     auto table = lua.create_table();
     switch (event.kind) {
-        case Event::Kind::Message:
-            table[kKindKey] = kMessageKind;
+        case Event::Kind::Input:
+            table[kKindKey] = kInputKind;
             table[kTextKey] = event.text;
             break;
         case Event::Kind::Changed:
@@ -117,11 +117,9 @@ eventTable(sol::state_view lua, Event const& event)
 sol::object
 nextEvent(EventSource& events, sol::optional<double> seconds, sol::this_state state)
 {
-    auto event = events.next(timeoutOf(seconds));
-    if (!event.has_value())
-        throw sol::error(event.error());
+    auto const event = events.next(timeoutOf(seconds));
 
-    return event->has_value() ? eventTable(state, **event) : sol::object(sol::lua_nil);
+    return event.has_value() ? eventTable(state, *event) : sol::object(sol::lua_nil);
 }
 
 }  // namespace
@@ -136,9 +134,9 @@ LuaResult
 openEvents(sol::this_state state, sol::table const& options)
 {
     sol::state_view const lua(state);
-    std::optional<live::MessageReader> messages;
-    if (options.get_or(kMessagesKey, false))
-        messages.emplace(STDIN_FILENO);
+    std::optional<live::InputReader> input;
+    if (options.get_or(kInputKey, false))
+        input.emplace(STDIN_FILENO);
 
     std::optional<live::FileWatch> watch;
     if (sol::object const paths = options[kPathsKey]; paths.valid()) {
@@ -149,10 +147,10 @@ openEvents(sol::this_state state, sol::table const& options)
         watch = std::move(*started);
     }
 
-    if (!messages.has_value() && !watch.has_value())
+    if (!input.has_value() && !watch.has_value())
         return LuaResult(lua, std::string(kNothingToWaitForError));
 
-    return LuaResult(lua, sol::make_object(lua, EventSource(std::move(messages), std::move(watch))));
+    return LuaResult(lua, sol::make_object(lua, EventSource(input, std::move(watch))));
 }
 
 }  // namespace vibe::lua::detail

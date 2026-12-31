@@ -6,19 +6,21 @@
 #include "core/warnings.hpp"
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 #include "relic/store.hpp"
+#include "util/checksum.hpp"
 #include "util/file_io.hpp"
-#include "util/file_state.hpp"
+#include "util/monadic_pipe.hpp"  // IWYU pragma: keep
 #include "util/treesitter.hpp"
 
+#include <fn/transform.hpp>
+
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -31,8 +33,7 @@ namespace {
 
 constexpr auto kNoStoreError = "relics are not used";
 constexpr auto kUnknownBuildError = "the executable of Vibe is unknown";
-constexpr auto kForeignFileError = "'{}' is not a readable file of the project";
-constexpr auto kRecentChangeError = "a file changed a moment ago";
+constexpr auto kForeignFileError = "a file does not belong to the project";
 
 relic::ScanRequest
 requestOf(std::vector<SourceFile> const& files, SourceProcessingOptions const& options)
@@ -49,38 +50,13 @@ requestOf(std::vector<SourceFile> const& files, SourceProcessingOptions const& o
     };
 }
 
-std::expected<std::vector<util::FileState>, std::string>
-statesOf(std::vector<std::string> const& files, relic::Store const& store)
-{
-    std::vector<std::optional<util::FileState>> states(files.size());
-    core::parallelFor(files.size(), [&](std::size_t index) {
-        if (store.contains(files[index]))
-            states[index] = util::fileState(files[index]);
-    });
-
-    std::vector<util::FileState> known;
-    for (auto const& [file, state] : std::views::zip(files, states)) {
-        if (!state.has_value())
-            return std::unexpected(std::format(kForeignFileError, file));
-
-        known.push_back(*state);
-    }
-
-    return known;
-}
-
 }  // namespace
 
-ScanRelic::ScanRelic(
-    relic::Store store,
-    SourceProcessingOptions options,
-    relic::ScanKey key,
-    std::chrono::system_clock::time_point time
-)
+ScanRelic::ScanRelic(relic::Store store, SourceProcessingOptions options, relic::ScanRequest request, std::string build)
     : store_(std::move(store))
     , options_(std::move(options))
-    , key_(std::move(key))
-    , time_(time)
+    , request_(std::move(request))
+    , build_(std::move(build))
 {
 }
 
@@ -94,85 +70,97 @@ ScanRelic::identify(std::vector<SourceFile> const& files, SourceProcessingOption
     if (!build.has_value())
         return std::unexpected(kUnknownBuildError);
 
-    auto const time = std::chrono::system_clock::now();
     auto request = requestOf(files, options);
-
-    return statesOf(request.files, *options.relics).transform([&](std::vector<util::FileState> states) {
-        return ScanRelic(
-            *options.relics,
-            options,
-            {.request = std::move(request), .state = {.build = std::move(*build), .files = std::move(states)}},
-            time
-        );
+    auto const isOwn = core::isTrueForAll(request.files.size(), [&](std::size_t index) {
+        return options.relics->contains(request.files[index]);
     });
+    if (!isOwn)
+        return std::unexpected(kForeignFileError);
+
+    return ScanRelic(*options.relics, options, std::move(request), std::move(*build));
 }
 
 bool
-ScanRelic::isSaved() const
+ScanRelic::isSaved(std::vector<std::uint64_t> const& textHashes) const
 {
-    return store_.has(key_);
+    return store_.has(keyOf(textHashes));
 }
 
 std::optional<ProcessedSources>
 ScanRelic::load() const
 {
     core::profile::Timer const timer("load relic (wall)");
-    auto saved = store_.load(key_);
-    if (!saved.has_value())
-        return std::nullopt;
+    std::vector<ProcessedFile> kept;
+    auto const isCurrent = [&](relic::ScanState const& state) {
+        if (state.build != build_)
+            return false;
 
-    auto kept = parseKeptFiles();
-    if (!kept.has_value())
-        return std::nullopt;
+        auto files = readKeptFiles(state.files);
+        if (!files.has_value())
+            return false;
 
-    std::ranges::for_each(saved->warnings, core::warn);
+        kept = std::move(*files);
 
-    return ProcessedSources{.context = std::move(saved->context), .files = std::move(*kept)};
+        return true;
+    };
+
+    return store_.load(request_, isCurrent) | fn::transform([&](relic::SavedScan saved) {
+               std::ranges::for_each(saved.warnings, core::warn);
+               return ProcessedSources{.context = std::move(saved.context), .files = std::move(kept)};
+           });
 }
 
 std::expected<void, std::string>
-ScanRelic::save(Context const& context, std::vector<std::string> const& warnings) const
+ScanRelic::save(
+    Context const& context,
+    std::vector<std::string> const& warnings,
+    std::vector<std::uint64_t> const& textHashes
+) const
 {
     core::profile::Timer const timer("save relic (wall)");
-    auto const isRecent = [&](util::FileState const& state) { return util::isRecent(state, time_); };
-    auto const isCurrent = [&] { return statesOf(key_.request.files, store_) == key_.state.files; };
-    if (std::ranges::any_of(key_.state.files, isRecent) || !isCurrent())
-        return std::unexpected(kRecentChangeError);
 
-    return store_.save(key_, context, warnings);
+    return store_.save(keyOf(textHashes), context, warnings);
+}
+
+relic::ScanKey
+ScanRelic::keyOf(std::vector<std::uint64_t> const& textHashes) const
+{
+    return {.request = request_, .state = {.build = build_, .files = textHashes}};
 }
 
 std::optional<std::vector<ProcessedFile>>
-ScanRelic::parseKeptFiles() const
+ScanRelic::readKeptFiles(std::vector<std::uint64_t> const& textHashes) const
 {
-    auto const& files = key_.request.files;
+    auto const& files = request_.files;
     std::vector<ProcessedFile> kept(files.size());
-    std::atomic_bool isIntact{true};
-    core::parallelFor(files.size(), [&](std::size_t index) {
-        auto const path = std::filesystem::path(files[index]);
+    auto const isSame = files.size() == textHashes.size() && core::isTrueForAll(files.size(), [&](std::size_t index) {
+                            auto const path = std::filesystem::path(files[index]);
+                            auto text = util::readFileContents(path);
+                            if (!text.has_value() || util::checksum(*text) != textHashes[index])
+                                return false;
 
-        // A scan keeps no tree for an empty file.
-        if (!isTreeKept(options_, path) || key_.state.files[index].size == 0)
-            return;
+                            if (isTreeKept(options_, path))
+                                kept[index] = {.path = path, .source = std::move(*text)};
 
-        auto source = util::readFileContents(path);
-        auto tree = source.and_then([](std::string const& text) { return parseCpp(SourceText{text}); });
-        if (!tree.has_value() || util::fileState(path) != key_.state.files[index]) {
-            isIntact = false;
-            return;
-        }
-
-        kept[index] = {
-            .path = path,
-            .source = std::move(*source),
-            .tree = std::make_shared<ts::Tree const>(std::move(*tree)),
-        };
-    });
-
-    if (!isIntact)
+                            return true;
+                        });
+    if (!isSame)
         return std::nullopt;
 
-    std::erase_if(kept, [](ProcessedFile const& file) { return file.tree == nullptr; });
+    // A scan keeps no tree for an empty file.
+    std::erase_if(kept, [](ProcessedFile const& file) { return file.source.empty(); });
+
+    auto const isParsed = core::isTrueForAll(kept.size(), [&](std::size_t index) {
+        auto tree = parseCpp(SourceText{kept[index].source});
+        if (!tree.has_value())
+            return false;
+
+        kept[index].tree = std::make_shared<ts::Tree const>(std::move(*tree));
+
+        return true;
+    });
+    if (!isParsed)
+        return std::nullopt;
 
     return kept;
 }

@@ -4,14 +4,12 @@
 #include "relic_files.hpp"
 #include "render/serialization.hpp"  // IWYU pragma: keep
 #include "temp_directory.hpp"
-#include "wait.hpp"
 
 #include <gtest/gtest.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -33,7 +31,6 @@ using vibe::testing::storeIn;
 using vibe::testing::TempDirectory;
 
 // File times only identify content that is older than the steps the file system clock advances in.
-constexpr auto kSettleTime = std::chrono::milliseconds(150);
 
 constexpr auto kBox = "namespace api { struct Box { int size() const; void clear(); }; }\n";
 constexpr auto kUser = "#include \"box.hpp\"\nint count(api::Box const& box) { return box.size(); }\n";
@@ -379,7 +376,6 @@ TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
 {
     auto const relics = directory_.root() / "relics";
     options_.relics = storeIn(relics);
-    vibe::testing::waitFor(kSettleTime);
     auto const loaded = load({box_, user_});
     EXPECT_FALSE(loaded->save().has_value()) << "no update made this project";
     auto const live = loadLive();
@@ -387,8 +383,6 @@ TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
     auto const lid = directory_.createFile("lid.hpp", "/** @brief A lid. @see */\nstruct Lid {};\n");
     auto const update = live->update({box_, lid});
     ASSERT_TRUE(update.has_value() && update->project != nullptr);
-    EXPECT_FALSE(update->project->save().has_value()) << "the files changed a moment ago";
-    vibe::testing::waitFor(kSettleTime);
     EXPECT_FALSE(live->save().has_value()) << "this project is not the current one";
     EXPECT_TRUE(update->project->save().has_value());
 
@@ -404,14 +398,16 @@ TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
     ASSERT_TRUE(saved.has_value());
     EXPECT_EQ(saved->warnings.size(), 1) << "the empty file gives a warning";
 
-    // Saving again leaves the relic alone, and an unnoticed edit is never saved with the old result.
+    // Saving again leaves the relic alone, and an unnoticed edit does not find the old result.
     auto const written = [&] { return fs::last_write_time(*fs::directory_iterator(relics)); };
     auto const before = written();
     EXPECT_TRUE(update->project->save().has_value());
     EXPECT_EQ(written(), before);
     directory_.createFile("user.cpp", "int changed();\n");
-    vibe::testing::waitFor(kSettleTime);
-    EXPECT_FALSE(update->project->save().has_value());
+    EXPECT_TRUE(update->project->save().has_value());
+    EXPECT_EQ(written(), before);
+    auto const edited = load({box_, lid, user_});
+    EXPECT_TRUE(std::ranges::contains(edited->context().functions, "::changed", &vibe::Function::name));
 }
 
 TEST_F(ProjectUpdateTest, ReportsAFileThatCannotBeRead)

@@ -90,6 +90,16 @@ TEST(ExecutionTest, ParallelForRethrowsATaskFailure)
     );
 }
 
+TEST(ExecutionTest, IsTrueForAllTellsWhetherEveryTestHolds)
+{
+    static constexpr auto kCount = 1000uz;
+
+    EXPECT_TRUE(core::isTrueForAll(0, [](std::size_t) { return false; }));
+    EXPECT_TRUE(core::isTrueForAll(kCount, [](std::size_t index) { return index < kCount; }));
+    for (auto const failing : {0uz, kCount / 2, kCount - 1})
+        EXPECT_FALSE(core::isTrueForAll(kCount, [&](std::size_t index) { return index != failing; })) << failing;
+}
+
 TEST(ExecutionTest, RejectsASizeOfZeroOrAfterThePoolStarted)
 {
     EXPECT_FALSE(core::ExecutionContext::configure(0));

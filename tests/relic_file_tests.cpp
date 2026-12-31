@@ -21,11 +21,11 @@ namespace {
 namespace relic = vibe::relic;
 
 relic::ScanKey
-keyWith(std::uint64_t size)
+keyWith(std::uint64_t hash)
 {
     return {
         .request = {.workingDirectory = "/project", .files = {"a.cpp"}},
-        .state = {.build = "build", .files = {{.size = size}}},
+        .state = {.build = "build", .files = {hash}},
     };
 }
 
@@ -43,7 +43,9 @@ read(std::string const& bytes, relic::ScanKey const& key)
 {
     std::istringstream stream(bytes);
     try {
-        return relic::detail::readRelic(stream, key);
+        return relic::detail::readRelic(stream, key.request, [&](relic::ScanState const& state) {
+            return state == key.state;
+        });
     } catch (std::exception const&) {
         return std::nullopt;
     }
@@ -75,10 +77,7 @@ TEST(RelicFileTest, BelongsToExactlyOneKey)
     };
     EXPECT_TRUE(isFound([](auto&) {}));
     EXPECT_FALSE(isFound([](auto& other) { other.state.build = "other"; }));
-    EXPECT_FALSE(isFound([](auto& other) { ++other.state.files[0].size; }));
-    EXPECT_FALSE(isFound([](auto& other) { ++other.state.files[0].modifiedNanoseconds; }));
-    EXPECT_FALSE(isFound([](auto& other) { ++other.state.files[0].changedNanoseconds; }));
-    EXPECT_FALSE(isFound([](auto& other) { ++other.state.files[0].inode; }));
+    EXPECT_FALSE(isFound([](auto& other) { ++other.state.files[0]; }));
     EXPECT_FALSE(isFound([](auto& other) { other.request.workingDirectory = "/"; }));
     EXPECT_FALSE(isFound([](auto& other) { other.request.markdownRoot = "/"; }));
     EXPECT_FALSE(isFound([](auto& other) { other.request.distributeGroupDocs = true; }));

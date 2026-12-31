@@ -6,8 +6,12 @@
 #include "lua/lua_script_runner.hpp"
 #include "relic/scan_key.hpp"
 #include "relic/store.hpp"
-#include "util/file_state.hpp"
+#include "util/checksum.hpp"
+#include "util/file_io.hpp"
+#include "util/monadic_pipe.hpp"  // IWYU pragma: keep
 #include "util/output.hpp"
+
+#include <fn/transform.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -57,7 +61,8 @@ freshness(relic::ScanKey const& key)
     std::vector<std::uint8_t> changed(key.request.files.size());
     core::parallelFor(changed.size(), [&](std::size_t index) {
         auto const path = std::filesystem::path(key.request.workingDirectory) / key.request.files[index];
-        changed[index] = util::fileState(path) == key.state.files.at(index) ? 0 : 1;
+        auto const hash = util::readFileContents(path) | fn::transform(util::checksum);
+        changed[index] = hash == key.state.files.at(index) ? 0 : 1;
     });
     auto const count = std::accumulate(changed.begin(), changed.end(), 0uz);
 

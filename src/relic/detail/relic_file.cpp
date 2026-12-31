@@ -2,17 +2,17 @@
 
 #include "core/execution.hpp"
 #include "core/types.hpp"
-#include "relic/detail/checksum.hpp"
 #include "relic/detail/context_codec.hpp"
 #include "relic/detail/reader.hpp"
 #include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
+#include "util/checksum.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <ios>
 #include <istream>
 #include <optional>
@@ -26,7 +26,7 @@ namespace vibe::relic::detail {
 namespace {
 
 // Change the last digit when the encoding changes in a way that the build identity does not tell.
-constexpr std::string_view kMagic = "VIBERLC1";
+constexpr std::string_view kMagic = "VIBERLC2";
 
 constexpr auto kPartCount = 64uz;
 constexpr auto kPrefixSize = kMagic.size() + (2 * sizeof(std::uint64_t));
@@ -48,7 +48,7 @@ encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string>
     auto parts = encodeParts(context, kPartCount);
     RelicHeader header{.key = key, .warnings = warnings, .parts = std::vector<RelicPart>(parts.size())};
     core::parallelFor(parts.size(), [&](std::size_t index) {
-        header.parts[index] = {.size = parts[index].size(), .checksum = checksum(parts[index])};
+        header.parts[index] = {.size = parts[index].size(), .checksum = util::checksum(parts[index])};
     });
 
     Writer headerWriter;
@@ -57,7 +57,7 @@ encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string>
 
     Writer prefixWriter;
     prefixWriter.write(static_cast<std::uint64_t>(headerBytes.size()));
-    prefixWriter.write(checksum(headerBytes));
+    prefixWriter.write(util::checksum(headerBytes));
 
     std::vector<std::string> content{std::string(kMagic) + prefixWriter.take(), std::move(headerBytes)};
     content.append_range(parts | std::views::as_rvalue);
@@ -87,7 +87,7 @@ readHeader(std::istream& stream)
         return std::nullopt;
 
     auto const bytes = readBytes(stream, size);
-    if (!stream || checksum(bytes) != expected)
+    if (!stream || util::checksum(bytes) != expected)
         return std::nullopt;
 
     Reader reader(bytes);
@@ -104,10 +104,10 @@ readHeader(std::istream& stream)
 }
 
 std::optional<SavedScan>
-readRelic(std::istream& stream, ScanKey const& key)
+readRelic(std::istream& stream, ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent)
 {
     auto header = readHeader(stream);
-    if (!header.has_value() || header->key != key)
+    if (!header.has_value() || header->key.request != request || !isCurrent(header->key.state))
         return std::nullopt;
 
     auto parts = header->parts
@@ -116,11 +116,10 @@ readRelic(std::istream& stream, ScanKey const& key)
     if (!stream)
         return std::nullopt;
 
-    std::vector<std::uint8_t> intact(parts.size());
-    core::parallelFor(parts.size(), [&](std::size_t index) {
-        intact[index] = checksum(parts[index]) == header->parts[index].checksum ? 1 : 0;
+    auto const isIntact = core::isTrueForAll(parts.size(), [&](std::size_t index) {
+        return util::checksum(parts[index]) == header->parts[index].checksum;
     });
-    if (std::ranges::contains(intact, 0))
+    if (!isIntact)
         return std::nullopt;
 
     auto context = decodeParts(std::move(parts));

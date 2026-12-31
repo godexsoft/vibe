@@ -5,6 +5,7 @@
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 
+#include <functional>
 #include <istream>
 #include <optional>
 #include <string>
@@ -43,10 +44,11 @@ readHeader(std::istream& stream);
  * May throw when the content is damaged in a way that the checksums do not reveal.
  *
  * @param stream The open file
- * @param key Identifies the scan
- * @return The result, or nothing when the file is damaged or belongs to another key
+ * @param request What the scan is asked for
+ * @param isCurrent Whether the answer still holds, given the state it was saved in; asked before the context is read
+ * @return The result, or nothing when the file is damaged, answers another request, or is not current
  */
 std::optional<SavedScan>
-readRelic(std::istream& stream, ScanKey const& key);
+readRelic(std::istream& stream, ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent);
 
 }  // namespace vibe::relic::detail

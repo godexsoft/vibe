@@ -7,16 +7,16 @@
 #include "parse/detail/scan_relic.hpp"
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
+#include "util/checksum.hpp"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <expected>
 #include <filesystem>
-#include <functional>
 #include <iterator>
 #include <optional>
 #include <ranges>
@@ -31,14 +31,7 @@ namespace vibe::parse {
 namespace {
 
 constexpr auto kNoContextsError = "No valid contexts extracted from provided files";
-constexpr auto kOutdatedError = "a file changed since the last update";
 constexpr auto kTextFormat = "{}";
-
-std::size_t
-hashOf(std::string_view source)
-{
-    return std::hash<std::string_view>{}(source);
-}
 
 }  // namespace
 
@@ -83,7 +76,7 @@ SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesyst
             auto source = detail::readSource(path);
             if (!source.has_value()) {
                 results[index] = std::unexpected(std::move(source).error());
-            } else if (known == scanned_.end() || known->second.textHash != hashOf(*source)) {
+            } else if (known == scanned_.end() || known->second.textHash != util::checksum(*source)) {
                 results[index] = detail::scanFile(path, std::move(*source), options_);
             }
         });
@@ -124,6 +117,7 @@ SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesyst
         return std::unexpected(std::move(merged).error());
 
     update.sources.context = std::move(*merged);
+    update.textHashes = textHashes(files);
 
     return update;
 }
@@ -135,18 +129,9 @@ SourceScan::save(std::vector<SourceFile> const& files, Context const& context) c
     if (!relic.has_value())
         return std::unexpected(relic.error());
 
-    if (relic->isSaved())
+    auto const hashes = textHashes(files);
+    if (relic->isSaved(hashes))
         return {};
-
-    std::atomic_bool isCurrent{true};
-    core::parallelFor(files.size(), [&](std::size_t index) {
-        auto const& path = files[index].value_of();
-        auto const source = detail::readSource(path);
-        if (!source.has_value() || !hasText(path, *source))
-            isCurrent = false;
-    });
-    if (!isCurrent)
-        return std::unexpected(kOutdatedError);
 
     auto const warnings = files
         | std::views::transform([&](SourceFile const& file) -> auto const& {
@@ -155,7 +140,15 @@ SourceScan::save(std::vector<SourceFile> const& files, Context const& context) c
         | std::views::join
         | std::ranges::to<std::vector>();
 
-    return relic->save(context, warnings);
+    return relic->save(context, warnings, hashes);
+}
+
+std::vector<std::uint64_t>
+SourceScan::textHashes(std::vector<SourceFile> const& files) const
+{
+    return files
+        | std::views::transform([&](SourceFile const& file) { return scanned_.at(file.value_of().string()).textHash; })
+        | std::ranges::to<std::vector>();
 }
 
 bool
@@ -163,7 +156,7 @@ SourceScan::hasText(std::filesystem::path const& path, std::string_view source) 
 {
     auto const found = scanned_.find(path.string());
 
-    return found != scanned_.end() && found->second.textHash == hashOf(source);
+    return found != scanned_.end() && found->second.textHash == util::checksum(source);
 }
 
 std::expected<Context, std::string>

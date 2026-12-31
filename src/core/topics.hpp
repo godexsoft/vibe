@@ -43,7 +43,7 @@
 
 /**
  * @defgroup vibe_live Live events
- * Waits for editor messages and changed files, for spells that keep running.
+ * Waits for input and changed files, for spells that keep running.
  * @ingroup vibe_layers
  */
 

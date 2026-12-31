@@ -3,10 +3,12 @@
 #include "core/types.hpp"
 #include "util/file_pattern.hpp"
 #include "util/file_state.hpp"
+#include "util/monadic_pipe.hpp"  // IWYU pragma: keep
 #include "util/pattern_string.hpp"
 
+#include <fn/filter.hpp>
+
 #include <algorithm>
-#include <chrono>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -19,20 +21,21 @@
 
 namespace vibe::live {
 
-FileWatch::FileWatch(std::vector<DirectoryPath> directories, std::vector<util::PatternString> patterns)
+FileWatch::FileWatch(std::vector<DirectoryPath> directories, std::vector<util::PatternString> patterns, Now now)
     : directories_(std::move(directories))
     , patterns_(std::move(patterns))
+    , now_(std::move(now))
 {
 }
 
 std::expected<FileWatch, std::string>
-FileWatch::start(std::vector<DirectoryPath> directories, std::vector<util::PatternString> patterns)
+FileWatch::start(std::vector<DirectoryPath> directories, std::vector<util::PatternString> patterns, Now now)
 {
     // Listing the files here reports a missing directory or an invalid pattern, which later looks pass over.
     if (auto const files = util::findAbsoluteSourceFiles(directories, patterns); !files.has_value())
         return std::unexpected(files.error());
 
-    FileWatch watch(std::move(directories), std::move(patterns));
+    FileWatch watch(std::move(directories), std::move(patterns), std::move(now));
     auto states = watch.look();
     if (!states.has_value())
         return std::unexpected(std::move(states).error());
@@ -61,11 +64,9 @@ FileWatch::check()
         }
     }
 
-    for (auto const& path : known_ | std::views::keys) {
-        if (!states->contains(path))
-            changed.emplace_back(path);
-    }
-
+    changed.append_range(
+        known_ | std::views::keys | std::views::filter([&](std::string const& path) { return !states->contains(path); })
+    );
     known_ = std::move(*states);
     std::ranges::sort(changed);
 
@@ -98,12 +99,9 @@ FileWatch::look() const
     States states;
     states.reserve(files->size());
     for (auto const& file : *files) {
-        auto const moment = std::chrono::system_clock::now();
-        auto state = util::fileState(file.value_of());
-        if (state.has_value() && util::isRecent(*state, moment))
-            state.reset();
-
-        states.emplace(file.value_of().string(), state);
+        auto const moment = now_();
+        auto const isSettled = [&](util::FileState const& state) { return !util::isRecent(state, moment); };
+        states.emplace(file.value_of().string(), util::fileState(file.value_of()) | fn::filter(isSettled));
     }
 
     return states;

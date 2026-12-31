@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -134,6 +135,16 @@ public:
      */
     [[nodiscard]] std::optional<SavedScan>
     load(ScanKey const& key) const;
+
+    /**
+     * @brief Loads the latest answer to a request, if it still holds.
+     *
+     * @param request What the scan is asked for
+     * @param isCurrent Whether the answer still holds, given the state it was saved in; asked before the context is read
+     * @return The result, or nothing when there is no usable relic
+     */
+    [[nodiscard]] std::optional<SavedScan>
+    load(ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent) const;
 
     /**
      * @brief Whether a relic with exactly this key exists, without loading its context.

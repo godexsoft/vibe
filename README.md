@@ -50,7 +50,9 @@ Spells take `key=value` arguments. The [spells guide](docs/spells.md) covers eac
 ## Relics
 
 Vibe saves the result of a scan in your user cache directory. Such a saved scan is called a relic. The next spell that scans
-the same files loads it instead, as long as no file changed; otherwise Vibe scans everything again and replaces the relic.
+the same files loads it instead, as long as their content is the same; otherwise Vibe scans everything again and replaces the relic.
+Times do not matter, so a relic is still good after switching branches back and forth or for a new checkout in the same directory.
+Every build of a release can use the relics of that release, and each development build only its own.
 
 ```sh
 vibe relics        # list the relics of the project in the current directory, and whether they are current

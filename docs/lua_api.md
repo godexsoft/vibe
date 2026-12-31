@@ -374,8 +374,8 @@ New files keep a sorted list of files sorted, and are added at the end otherwise
 
 `vibe.project` saves a [relic](../README.md#relics) after a scan, but updates only change the project in memory. Call
 `project:save()` when the spell has time or ends, so that the next `vibe.project` with the same files, in the same order,
-needs no scan. The Result tells why nothing was saved: relics are off, the project was never updated, a file changed since the
-update or a moment ago, or the relic cannot be written.
+needs no scan. The relic belongs to the text of the last update; files that changed since then are scanned the next time. The
+Result tells why nothing was saved: relics are off, the project was never updated, or the relic cannot be written.
 
 ### Query lifetime and unknown answers
 
@@ -907,38 +907,41 @@ vibe.message("info", ("scanned in %.2fs"):format(vibe.monotonicSeconds() - start
 
 ## Waiting for events
 
-`vibe.events(options)` lets a spell keep running and react to an editor or to changed files. It returns a Result:
+`vibe.events(options)` lets a spell keep running and react to its standard input or to changed files. It returns a Result:
 
 ```lua
-local events = vibe.events({ messages = true, paths = { "src" }, patterns = { ".*\\.(hpp|cpp)$" } }):value()
+local events = vibe.events({ input = true, paths = { "src" }, patterns = { ".*\\.(hpp|cpp)$" } }):value()
 while true do
     local event = events:next()
     if event.kind == "changed" then
         project:update(event.files):value()
-    elseif event.kind == "message" then
-        local request = vibe.decodeJson(event.text):value()
+    elseif event.kind == "input" then
+        io.write("Read ", #event.text, " bytes\n")
     elseif event.kind == "closed" then
         return true
     end
 end
 ```
 
-| Option              | Meaning                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| `messages`          | Read messages of the Language Server Protocol from standard input; do not use `io.read` too |
-| `paths`, `patterns` | The directories to watch, and what their files are called, as for `vibe.findFiles`          |
+| Option              | Meaning                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `input`             | Read standard input; do not use `io.read` too                                      |
+| `paths`, `patterns` | The directories to watch, and what their files are called, as for `vibe.findFiles` |
 
 `events:next([seconds])` waits for the next event, at most for the given time, and returns `nil` when that is over.
 `events:next(0)` only returns what is already there, so a spell can check for newer work between two steps.
 
 | Event                               | Meaning                                                         |
 | ----------------------------------- | --------------------------------------------------------------- |
-| `{ kind = "message", text = ... }`  | One message, without its header                                 |
+| `{ kind = "input", text = ... }`    | Input that arrived                                              |
 | `{ kind = "changed", files = ... }` | The absolute paths of files that were edited, added, or removed |
 | `{ kind = "closed" }`               | Standard input ended; every later call returns this event again |
 
-Files are compared every second, or up to every five seconds in huge projects, by size and time, and only during `next`. Changes made in the meantime are found by
-the next call. Input that is not a message raises an error.
+Input arrives in pieces that can start and end anywhere, even inside a character. A spell that expects lines or messages has to
+collect the text until one is complete.
+
+Files are compared every second, or up to every five seconds in huge projects, by size and time, and only during `next`. Changes
+made in the meantime are found by the next call.
 
 ## Terminal interfaces
 

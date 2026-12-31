@@ -5,6 +5,7 @@
 #include "core/warnings.hpp"
 #include "parse/detail/context_extraction.hpp"
 #include "parse/source_processing.hpp"
+#include "util/checksum.hpp"
 #include "util/file_io.hpp"
 #include "util/monadic_pipe.hpp"
 #include "util/treesitter.hpp"
@@ -14,7 +15,6 @@
 #include <expected>
 #include <filesystem>
 #include <format>
-#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -47,7 +47,7 @@ readSource(std::filesystem::path const& path)
 std::expected<ScannedFile, std::string>
 scanFile(std::filesystem::path const& path, std::string source, SourceProcessingOptions const& options)
 {
-    ScannedFile file{.textHash = std::hash<std::string>{}(source)};
+    ScannedFile file{.textHash = util::checksum(source)};
     core::WarningRecorder const recorder(file.warnings);
     if (source.empty()) {
         core::warn(std::format(kSkippingEmptySourceLog, path.string()));

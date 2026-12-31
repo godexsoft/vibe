@@ -539,7 +539,7 @@ instead of `report`.
 ## Editor diagnostics
 
 `lsp` is an experimental language server. It runs the `lint` checks on a C++ file when you open or save it, shows the
-findings in the editor, and offers their fixits as quick fixes. It works beside clangd.
+findings in the editor, and offers their fixits as quick fixes.
 
 ```sh
 vibe cast lsp paths=include:src
