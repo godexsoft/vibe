@@ -149,6 +149,7 @@ add_library(
   src/relic/detail/cache_directory.cpp
   src/relic/detail/context_codec.cpp
   src/relic/detail/relic_file.cpp
+  src/live/file_watch.cpp
   src/live/message_reader.cpp
   src/analysis/discovery.cpp
   src/analysis/compilation_database.cpp
@@ -278,6 +279,7 @@ add_executable(
   tests/warnings_tests.cpp
   tests/project_update_tests.cpp
   tests/source_scan_tests.cpp
+  tests/file_watch_tests.cpp
   tests/message_reader_tests.cpp
   tests/output_tests.cpp)
 
