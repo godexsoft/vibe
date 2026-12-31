@@ -355,6 +355,7 @@ function M.run(options)
                     sources[#sources + 1] = symbol:sub(1, #here) == here and symbol:sub(#here + 1) or symbol
                 end
             end
+            -- The order is part of what identifies a relic, so it must not depend on which files are checked.
             table.sort(sources)
         end
     end

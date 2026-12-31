@@ -5,6 +5,7 @@
 #include "analysis/node_key.hpp"
 #include "analysis/resolver.hpp"
 #include "core/types.hpp"
+#include "parse/source_processing.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
 
@@ -45,29 +46,9 @@ using AssertCalls = strong::type<std::vector<std::string>, struct assert_calls_t
 class Project {
 public:
     /**
-     * @brief How a project is loaded.
+     * @brief How a project is loaded: the options of its scan.
      */
-    struct Options {
-        /**
-         * @brief Resolve documentation references; spells that only need declarations turn it off.
-         */
-        bool resolveDocumentation{true};
-
-        /**
-         * @brief Share a member group's documentation with its undocumented members.
-         */
-        bool distributeGroupDocs{};
-
-        /**
-         * @brief Base directory for stable Markdown page IDs; defaults to the working directory.
-         */
-        std::filesystem::path markdownRoot;
-
-        /**
-         * @brief Chooses the files whose trees are kept from the scan; other trees are parsed on request.
-         */
-        std::function<bool(std::filesystem::path const&)> keepTree;
-    };
+    using Options = parse::SourceProcessingOptions;
 
     /**
      * @brief A source file the project has parsed, with its per-file caches.

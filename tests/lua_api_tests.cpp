@@ -4,9 +4,12 @@
 #include "lua/lua_types.hpp"
 #include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/store.hpp"
+#include "scoped_environment.hpp"
 #include "temp_directory.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
+#include "wait.hpp"
 
 #include <gtest/gtest.h>
 #include <lua.h>
@@ -21,6 +24,8 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -30,6 +35,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -255,6 +261,8 @@ class LuaApiTest : public ::testing::Test {
 protected:
     sol::state lua_;
     TempDirectory tempFs_;
+    // Keeps scans out of the user's cache.
+    vibe::testing::ScopedEnvironment relicDirectory_{"VIBE_RELIC_DIR", (tempFs_.root() / "relics").string()};
 
     LuaApiTest()
     {
@@ -3304,6 +3312,52 @@ TEST_F(LuaApiTest, FatalReportsAnErrorAndStopsTheSpell)
     EXPECT_TRUE(stderrText.contains("invalid paths")) << stderrText;
     EXPECT_FALSE(stderrText.contains("unreachable")) << stderrText;
     EXPECT_FALSE(stderrText.contains("VIBE_FATAL")) << stderrText;
+}
+
+TEST_F(LuaApiTest, SavesRelicsForTheCurrentDirectoryUnlessAProjectRootIsNamed)
+{
+    auto const project = tempFs_.createDir("project");
+    auto const spellRoot = tempFs_.createDir("spell-root");
+    auto const own = tempFs_.createFile("project/own.cpp", "int own();\n");
+    auto const other = tempFs_.createFile("spell-root/other.cpp", "int other();\n");
+    vibe::testing::waitFor(std::chrono::milliseconds(150));
+    auto const previous = fs::current_path();
+    OnScopeExit const restore{[previous] { fs::current_path(previous); }};
+    fs::current_path(project);
+
+    // Counts the relics of both directories, then removes them.
+    auto const takeRelics = [&] {
+        auto const take = [](fs::path const& root) {
+            return vibe::relic::Store::open(root).value().purge().value().count;
+        };
+        return std::pair{take(project), take(spellRoot)};
+    };
+    auto const cast = [&](fs::path const& file, std::string const& call) {
+        auto const script = tempFs_.createFile(
+            "scan.lua",
+            std::format("local files = {{ '{}' }}\nassert(not {}:has_error())\nreturn true\n", file.string(), call)
+        );
+        auto const outcome = lua::LuaScriptRunner(ScriptPath(script), {}, spellRoot).execute();
+        EXPECT_TRUE(outcome.has_value() && *outcome == lua::ScriptOutcome::Passed) << call;
+    };
+
+    using Counts = std::pair<std::size_t, std::size_t>;
+    cast(own, "vibe.processSources(files)");
+    EXPECT_EQ(takeRelics(), Counts(1, 0));
+    cast(own, "vibe.project(files)");
+    EXPECT_EQ(takeRelics(), Counts(1, 0));
+    cast(other, "vibe.project(files)");
+    EXPECT_EQ(takeRelics(), Counts(0, 0));
+    cast(other, "vibe.project(files, { root = vibe.root })");
+    EXPECT_EQ(takeRelics(), Counts(0, 1));
+    cast(own, "vibe.project(files, { root = '/no/such/directory' })");
+    EXPECT_EQ(takeRelics(), Counts(0, 0));
+
+    auto const script = tempFs_.createFile(
+        "root.lua", std::format("return vibe.project({{ '{}' }}, {{ root = 1 }}):has_error()\n", own.string())
+    );
+    auto const outcome = lua::LuaScriptRunner(ScriptPath(script), {}, spellRoot).execute();
+    EXPECT_TRUE(outcome.has_value() && *outcome == lua::ScriptOutcome::Passed);
 }
 
 TEST_F(LuaApiTest, ScriptRunnerExposesNamedArguments)

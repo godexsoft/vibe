@@ -425,6 +425,18 @@ include(Fuzzing)
 include(Coverage)
 include(Mutation)
 
+# Keep the scans of tests out of the user's cache. A second test run uses the
+# relics of the first one.
+get_property(
+  VIBE_TESTS
+  DIRECTORY
+  PROPERTY TESTS)
+set_property(
+  TEST ${VIBE_TESTS}
+  APPEND
+  PROPERTY ENVIRONMENT_MODIFICATION
+           "VIBE_RELIC_DIR=set:${CMAKE_BINARY_DIR}/relics")
+
 # Configure test environment for sanitizers
 if(ENABLE_ASAN
    OR ENABLE_UBSAN

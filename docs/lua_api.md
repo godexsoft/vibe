@@ -255,6 +255,8 @@ Options: `documentation = false` skips documentation resolution for spells that 
 files' syntax trees from the scan instead of parsing them again later.
 `markdownRoot = "/path/to/project"` makes Markdown page IDs relative to that
 directory, so they stay stable when the spell runs from another working directory.
+`root = "/path/to/project"` names the project whose [relics](../README.md#relics) the scan uses. By default, that is the
+current directory, not `vibe.root`. A scan that includes files outside the project is not saved.
 For a small target set, `vibe.project({ targets = files, discover = "includes" }, options)` scans the
 targets and their transitive project includes. It reads include roots from `compile_commands.json` when
 available, otherwise from `include/` and `src/`. An unresolved quoted include triggers a full scan of

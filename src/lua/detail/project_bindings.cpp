@@ -17,6 +17,7 @@
 #include "lua/detail/treesitter_bindings.hpp"
 #include "lua/lua_api.hpp"
 #include "lua/lua_types.hpp"
+#include "relic/store.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
@@ -168,6 +169,7 @@ constexpr auto kPointersKey = "pointers";
 constexpr auto kProcessSourcesProfileTitle = "processSources";
 constexpr auto kProcessSourcesWallProfileStage = "processSources (wall)";
 constexpr auto kProjectFilesTypeError = "vibe.project: files must be strings";
+constexpr auto kProjectRootTypeError = "vibe.project: root must be a string";
 constexpr auto kProjectProfileTitle = "vibe.project";
 constexpr auto kProjectUsertypeName = "Project";
 constexpr auto kProjectWallProfileStage = "vibe.project (wall)";
@@ -180,6 +182,8 @@ constexpr auto kRecordKey = "record";
 constexpr auto kReferenceKey = "reference";
 constexpr auto kResolveTypeKey = "resolveType";
 constexpr auto kReturnTypeKey = "returnType";
+constexpr auto kRootKey = "root";
+constexpr auto kSaveKey = "save";
 constexpr auto kScopeKey = "scope";
 constexpr auto kSetAssertCallsKey = "setAssertCalls";
 constexpr auto kSetExitCallsKey = "setExitCalls";
@@ -210,6 +214,15 @@ constexpr auto kUnreachableStatus = "unreachable";
 constexpr auto kValueKey = "value";
 constexpr auto kVibeKey = "vibe";
 constexpr auto kWorkerKey = "worker";
+
+std::optional<relic::Store>
+relicsOf(std::filesystem::path const& projectRoot)
+{
+    // Without a place for relics, a project is scanned every time.
+    auto store = relic::Store::open(projectRoot);
+
+    return store.has_value() ? std::optional(std::move(*store)) : std::nullopt;
+}
 
 Project::File&
 fileFor(LuaProject const& self, LuaNode const& node)
@@ -1144,6 +1157,20 @@ openProject(sol::this_state state, sol::table const& files, sol::optional<sol::t
     }
 
     Project::Options settings;
+    std::string projectRoot = relic::kDefaultProjectRoot;
+    if (options) {
+        sol::object const explicitRoot = (*options)[kRootKey];
+        if (explicitRoot.get_type() != sol::type::nil) {
+            if (!explicitRoot.is<std::string>())
+                return LuaResult(lua, std::string(kProjectRootTypeError));
+
+            projectRoot = explicitRoot.as<std::string>();
+        }
+    }
+
+    if (!projectRoot.empty())
+        settings.relics = relicsOf(projectRoot);
+
     if (options) {
         settings.resolveDocumentation = options->get_or(kDocumentationKey, true);
         settings.distributeGroupDocs = options->get_or(kDistributeGroupDocsKey, false);
@@ -1188,7 +1215,13 @@ processSourcesTable(sol::this_state state, sol::table const& files, sol::optiona
             paths.emplace_back(value.as<std::string>());
         }
 
-        auto project = Project::load(paths, {.distributeGroupDocs = distributeGroupDocs.value_or(false)});
+        auto project = Project::load(
+            paths,
+            {
+                .distributeGroupDocs = distributeGroupDocs.value_or(false),
+                .relics = relicsOf(relic::kDefaultProjectRoot),
+            }
+        );
         if (not project.has_value())
             return LuaResult(lua, std::move(project).error());
 

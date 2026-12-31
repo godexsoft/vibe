@@ -21,8 +21,9 @@ registerProjectTypes(sol::state_view lua);
 /**
  * @brief `vibe.project(files, options)`: scans files and returns a Project.
  *
- * Options: `documentation` (resolve documentation, default true), `distributeGroupDocs`, and `trees`
- * (true, or a list of files whose syntax trees are kept from the scan).
+ * Options: `documentation` (resolve documentation, default true), `distributeGroupDocs`, `markdownRoot`, `root` (the
+ * project whose relics are used; the current directory unless named, and none when empty), and `trees` (true, or a list
+ * of files whose syntax trees are kept from the scan).
  *
  * @param state The Lua state
  * @param files The files to scan
