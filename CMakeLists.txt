@@ -411,6 +411,10 @@ if(Python3_Interpreter_FOUND)
             $<TARGET_FILE:vibe>
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(
+    NAME lsp_cases
+    COMMAND ${Python3_EXECUTABLE} -I tests/lsp_cases.py $<TARGET_FILE:vibe>
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(
     NAME html_doc_links
     COMMAND
       ${Python3_EXECUTABLE} -I tools/check_html_site.py

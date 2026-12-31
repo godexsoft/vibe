@@ -1,0 +1,298 @@
+"""Check the `lsp` spell the way an editor uses it, over pipes."""
+
+import json
+import os
+import pathlib
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+VIBE = pathlib.Path(sys.argv[1]).resolve()
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # Holds the bundled spells.
+PATIENCE = 15
+QUIET = 2.5
+SAFE = "#pragma once\n#include <optional>\nint* find();\n"
+OPTIONAL = SAFE.replace("int*", "std::optional<int>")
+USER = '#include "find.hpp"\n\nint use()\n{\n    auto const found = find();\n    return *found;\n}\n'
+OTHER = "int other();\n"
+DOCUMENTED = "#pragma once\n/** @brief Adds.\n * @param wrong Not there. */\nint add(int a);\n\nint bare();\n"
+UNCHECKED = "unchecked access to optional"
+
+
+class Server:
+    """One running language server and the messages it sent."""
+
+    def __init__(self, project, relics, *arguments):
+        self.project = project
+        self.ids = 0
+        self.received = queue.Queue()
+        self.process = subprocess.Popen(
+            [VIBE, "cast", "--spell", ROOT / "spells" / "lsp.lua", *arguments],
+            cwd=project,
+            env={**os.environ, "PWD": str(project), "VIBE_RELIC_DIR": str(relics)},
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.errors = []
+        threading.Thread(target=self.read_messages, daemon=True).start()
+        threading.Thread(target=self.read_errors, daemon=True).start()
+
+    def read_messages(self):
+        """Collect messages until the server closes its output."""
+        while header := self.process.stdout.readline():
+            assert header.startswith(b"Content-Length: "), header
+            assert self.process.stdout.readline() == b"\r\n"
+            self.received.put(json.loads(self.process.stdout.read(int(header.split()[1]))))
+        self.received.put(None)
+
+    def read_errors(self):
+        """Keep the log for failure reports."""
+        self.errors.extend(line.decode() for line in self.process.stderr)
+
+    def send_together(self, *messages):
+        """Send several messages in one piece."""
+        data = b""
+        for method, params in messages:
+            body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params}).encode()
+            data += b"Content-Length: %d\r\n\r\n%s" % (len(body), body)
+        self.process.stdin.write(data)
+        self.process.stdin.flush()
+
+    def uri(self, name):
+        """The URI of a file in the project."""
+        return (self.project / name).as_uri()
+
+    def notify(self, kind, name):
+        """Tell the server that a document was opened, saved, or closed."""
+        self.send_together((f"textDocument/{kind}", {"textDocument": {"uri": self.uri(name)}}))
+
+    def request(self, method, params):
+        """Send a request and return its result; diagnostics that arrive first are put back."""
+        self.ids += 1
+        body = json.dumps({"jsonrpc": "2.0", "id": self.ids, "method": method, "params": params}).encode()
+        self.process.stdin.write(b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
+        self.process.stdin.flush()
+        others = []
+        while (message := self.next()).get("id") != self.ids:
+            others.append(message)
+        for other in others:
+            self.received.put(other)
+        return message["result"]
+
+    def next(self, timeout=PATIENCE):
+        """The next message of the server."""
+        try:
+            message = self.received.get(timeout=timeout)
+        except queue.Empty:
+            raise AssertionError("no message from the server:\n" + "".join(self.errors)) from None
+        assert message is not None, "the server ended:\n" + "".join(self.errors)
+        return message
+
+    def diagnostics(self, name):
+        """The messages in the next diagnostics, which must be about this file."""
+        message = self.next()
+        assert message["method"] == "textDocument/publishDiagnostics", message
+        assert message["params"]["uri"] == self.uri(name), (name, message)
+        return [item["message"] for item in message["params"]["diagnostics"]]
+
+    def expect_quiet(self):
+        """Check that nothing else arrives."""
+        try:
+            message = self.received.get(timeout=QUIET)
+        except queue.Empty:
+            return
+        raise AssertionError((message, "".join(self.errors)))
+
+
+def mentions(messages, text):
+    """Whether any message contains the text."""
+    return any(text in message for message in messages)
+
+
+def edit(path, text):
+    """Replace a file; editors and git do it like this."""
+    temporary = path.with_name("." + path.name + ".new")
+    temporary.write_text(text)
+    temporary.replace(path)
+
+
+def walk(server, source):
+    """Open, save, and change files, and watch what the server says."""
+    capabilities = server.request("initialize", {"rootUri": server.project.as_uri()})["capabilities"]
+    assert capabilities["codeActionProvider"] is True
+    server.send_together(("initialized", {}))
+    assert server.request("unknown/request", {}) is None
+
+    server.notify("didOpen", "src/user.cpp")
+    assert not mentions(server.diagnostics("src/user.cpp"), UNCHECKED)
+    server.notify("didOpen", "src/other.cpp")
+    assert not mentions(server.diagnostics("src/other.cpp"), UNCHECKED)
+
+    # A saved declaration affects the other open files, which are checked after the saved one.
+    server.notify("didOpen", "src/find.hpp")
+    server.diagnostics("src/find.hpp")
+    (source / "find.hpp").write_text(OPTIONAL)
+    server.notify("didSave", "src/find.hpp")
+    server.diagnostics("src/find.hpp")
+    others = {}
+    for _ in range(2):
+        params = server.next()["params"]
+        others[params["uri"]] = [item["message"] for item in params["diagnostics"]]
+    assert mentions(others[server.uri("src/user.cpp")], UNCHECKED), others
+    assert not mentions(others[server.uri("src/other.cpp")], UNCHECKED), others
+    server.expect_quiet()
+
+    # An edit inside a function body affects only its file. Several saves at once need one run.
+    (source / "user.cpp").write_text(USER.replace("return *found", "return found ? *found : 0"))
+    save = ("textDocument/didSave", {"textDocument": {"uri": server.uri("src/user.cpp")}})
+    server.send_together(save, save, save)
+    assert not mentions(server.diagnostics("src/user.cpp"), UNCHECKED)
+    server.expect_quiet()
+
+    # Another program edits an open file, then a header that is not open.
+    edit(source / "user.cpp", USER)
+    assert mentions(server.diagnostics("src/user.cpp"), UNCHECKED)
+    server.notify("didClose", "src/find.hpp")
+    assert server.diagnostics("src/find.hpp") == []
+    server.notify("didClose", "src/other.cpp")
+    assert server.diagnostics("src/other.cpp") == []
+    edit(source / "find.hpp", SAFE)
+    assert not mentions(server.diagnostics("src/user.cpp"), UNCHECKED)
+
+    # A new file, one outside of the watched directories, and one that is gone.
+    (source / "new.cpp").write_text(USER)
+    (server.project / "tool.cpp").write_text(USER.replace("find.hpp", "src/find.hpp"))
+    server.notify("didOpen", "src/new.cpp")
+    assert not mentions(server.diagnostics("src/new.cpp"), UNCHECKED)
+    server.diagnostics("src/user.cpp")
+    server.notify("didOpen", "tool.cpp")
+    assert not mentions(server.diagnostics("tool.cpp"), UNCHECKED)
+    for _ in range(2):
+        server.next()
+    server.expect_quiet()
+    (source / "new.cpp").unlink()
+    assert server.diagnostics("src/new.cpp") == []
+
+
+def check_fixes(server, source):
+    """Fixes belong to the saved text, even when they are requested right after the save."""
+    text = "#ifndef GUARD_HPP\n#define GUARD_HPP\nint guarded();\n#endif\n"
+    everything = {"start": {"line": 0, "character": 0}, "end": {"line": 100, "character": 0}}
+    where = {"textDocument": {"uri": server.uri("src/guard.hpp")}, "range": everything}
+
+    def fixed_lines():
+        actions = server.request("textDocument/codeAction", where)
+        edits = [edit for action in actions for edit in action["edit"]["changes"][server.uri("src/guard.hpp")]]
+        return sorted(edit["range"]["start"]["line"] for edit in edits)
+
+    (source / "guard.hpp").write_text(text)
+    server.notify("didOpen", "src/guard.hpp")
+    before = fixed_lines()
+    assert before == [0, 3], before
+    (source / "guard.hpp").write_text(text.replace("int guarded", "// One.\n// Two.\nint guarded"))
+    server.notify("didSave", "src/guard.hpp")
+    after = fixed_lines()
+    assert after == [0, 5], after
+
+
+def check_paths(root):
+    """The files outside of `src` get the same documentation findings as from `lint`."""
+    project = root / "paths"
+    for directory in ("include", "src"):
+        (project / directory).mkdir(parents=True)
+    (project / "include" / "add.hpp").write_text(DOCUMENTED)
+    (project / "src" / "add.cpp").write_text('#include "add.hpp"\n')
+    server = Server(project, root / "path-relics", "paths=include:src")
+    server.request("initialize", {"rootUri": project.as_uri()})
+    server.notify("didOpen", "include/add.hpp")
+    messages = server.diagnostics("include/add.hpp")
+    assert mentions(messages, "unknown @param wrong"), messages
+    assert mentions(messages, "::bare [functions] missing documentation"), messages
+    server.process.stdin.close()
+    assert server.process.wait(PATIENCE) == 0, server.errors
+
+
+def relics_in(directory):
+    """The relics and what identifies their content on disk."""
+    return {path.name: path.stat().st_ino for path in directory.rglob("*.relic")}
+
+
+def check_relics(project, relics):
+    """Every start uses the same relic, and a session leaves one for the text it ended with."""
+    source = project / "src"
+
+    def session(first, change=None, *arguments):
+        server = Server(project, relics, *arguments)
+        server.request("initialize", {"rootUri": project.as_uri()})
+        server.notify("didOpen", first)
+        server.diagnostics(first)
+        if change:
+            (source / "user.cpp").write_text(change)
+            server.notify("didOpen", "src/user.cpp")
+            # The first scan can notice the edit before the server reads this message, and checks the first file again.
+            while server.next()["params"]["uri"] != server.uri("src/user.cpp"):
+                pass
+            time.sleep(0.15)
+        return server
+
+    def end(server):
+        server.process.stdin.close()
+        assert server.process.wait(PATIENCE) == 0, server.errors
+
+    end(session("src/user.cpp"))
+    first = relics_in(relics)
+    assert len(first) == 1, first
+    end(session("src/other.cpp"))
+    end(session("src/find.hpp"))
+    assert relics_in(relics) == first, "a start that changes nothing makes no relic"
+
+    # The end of a session saves its edits, and the next start only reads them.
+    end(session("src/other.cpp", USER + "\nint added();\n"))
+    second = relics_in(relics)
+    assert second.keys() == first.keys() and second != first, (first, second)
+    end(session("src/other.cpp"))
+    assert relics_in(relics) == second
+
+    # So does a pause.
+    server = session("src/other.cpp", USER + "\nint more();\n", "save_after=0.5")
+    deadline = time.monotonic() + PATIENCE
+    while relics_in(relics) == second:
+        assert time.monotonic() < deadline, "a pause saves nothing"
+        time.sleep(0.05)
+    end(server)
+    assert relics_in(relics).keys() == first.keys()
+
+
+def main():
+    """Run one session that ends with `exit`, one whose input ends, and several that share relics."""
+    with tempfile.TemporaryDirectory() as temporary:
+        root = pathlib.Path(temporary).resolve()
+        source = root / "project" / "src"
+        source.mkdir(parents=True)
+        (source / "find.hpp").write_text(SAFE)
+        (source / "user.cpp").write_text(USER)
+        (source / "other.cpp").write_text(OTHER)
+        time.sleep(0.15)
+
+        check_paths(root)
+        check_relics(root / "project", root / "session-relics")
+        (source / "user.cpp").write_text(USER)
+        server = Server(root / "project", root / "relics")
+        walk(server, source)
+        server.send_together(("exit", None))
+        assert server.process.wait(PATIENCE) == 0, server.errors
+
+        server = Server(root / "project", root / "relics")
+        server.request("initialize", {"rootUri": None})
+        check_fixes(server, source)
+        server.process.stdin.close()
+        assert server.process.wait(PATIENCE) == 0, server.errors
+        assert not any("error" in line for line in server.errors), server.errors
+    print("lsp cases pass")
+
+
+main()
