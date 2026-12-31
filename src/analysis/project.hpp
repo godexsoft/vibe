@@ -6,6 +6,7 @@
 #include "analysis/resolver.hpp"
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
+#include "parse/source_scan.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
 
@@ -34,6 +35,34 @@ using ExitCalls = strong::type<std::vector<std::string>, struct exit_calls_t>;
  * @brief Names of assertions that end the path when their condition is the literal `false` or `0`, such as `assert`.
  */
 using AssertCalls = strong::type<std::vector<std::string>, struct assert_calls_t>;
+
+class Project;
+
+/**
+ * @brief The result of `Project::update`.
+ */
+struct ProjectUpdate {
+    /**
+     * @brief The project with the current content; nothing when no file changed.
+     */
+    std::shared_ptr<Project> project;
+
+    /**
+     * @brief The files that are new or have another text; the first update of a loaded project lists all that were
+     * named.
+     */
+    std::vector<std::filesystem::path> changed;
+
+    /**
+     * @brief The files that no longer exist.
+     */
+    std::vector<std::filesystem::path> removed;
+
+    /**
+     * @brief Whether a declaration or its documentation may have changed, so that answers about other files can differ.
+     */
+    bool declarationsChanged{};
+};
 
 /**
  * @brief A scanned project: its merged model, the syntax trees spells ask about, and lazily built indexes.
@@ -123,6 +152,22 @@ public:
      */
     static std::expected<std::shared_ptr<Project>, std::string>
     load(std::vector<SourceFile> const& files, Options const& options);
+
+    /**
+     * @brief Makes a project that knows the current content of some files.
+     *
+     * The new project answers as one that is loaded anew, and keeps the type rules and flow policy of this one. This
+     * one stays as it is, so its nodes and flows remain valid. New files keep a sorted list of files sorted, and are
+     * added at the end otherwise.
+     *
+     * The first update scans all files and cannot tell which of @p files differ; later ones scan only changed files.
+     * Fails while a `Concurrent` guard is alive.
+     *
+     * @param files The files that were edited, added, or removed; naming an unchanged file does no harm
+     * @return The new project and what changed, or the first failure
+     */
+    std::expected<ProjectUpdate, std::string>
+    update(std::vector<std::filesystem::path> const& files);
 
     /**
      * @brief The merged model.
@@ -237,6 +282,11 @@ private:
     void
     resetResolvers();
 
+    void
+    keep(parse::ProcessedFile file);
+
+    Options options_;
+    std::shared_ptr<parse::SourceScan> scan_;
     Context context_;
     std::vector<std::filesystem::path> inputs_;
     mutable std::shared_mutex filesMutex_;
