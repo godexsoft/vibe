@@ -87,7 +87,15 @@ public:
     void
     read(T& value)
     {
-        if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
+        if constexpr (std::is_same_v<T, bool>) {
+            // A damaged byte must not get into a bool, which can only hold two values.
+            std::uint8_t byte{};
+            raw(&byte, sizeof(byte));
+            if (byte > 1)
+                throw std::runtime_error(kInvalidFlag);
+
+            value = byte == 1;
+        } else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
             raw(&value, sizeof(value));
         } else if constexpr (std::is_same_v<T, std::string>) {
             std::uint64_t size{};
@@ -169,6 +177,7 @@ public:
 private:
     static constexpr std::uint64_t kMaxCollection = 10'000'000;
     static constexpr auto kTruncated = "Truncated relic context";
+    static constexpr auto kInvalidFlag = "Invalid relic flag";
     static constexpr auto kInvalidStringLength = "Invalid relic string length";
     static constexpr auto kInvalidCollectionLength = "Invalid relic collection length";
 

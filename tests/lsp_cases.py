@@ -216,6 +216,14 @@ def check_paths(root):
     assert server.process.wait(PATIENCE) == 0, server.errors
 
 
+def check_broken_input(root):
+    """Input that is not a message ends the server with an error."""
+    server = Server(root / "project", root / "broken-relics")
+    server.process.stdin.write(b"hello\r\n\r\n")
+    server.process.stdin.flush()
+    assert server.process.wait(PATIENCE) != 0, server.errors
+
+
 def relics_in(directory):
     """The relics and what identifies their content on disk."""
     return {path.name: path.stat().st_ino for path in directory.rglob("*.relic")}
@@ -279,6 +287,7 @@ def main():
         time.sleep(0.15)
 
         check_paths(root)
+        check_broken_input(root)
         check_relics(root / "project", root / "session-relics")
         (source / "user.cpp").write_text(USER)
         server = Server(root / "project", root / "relics")
