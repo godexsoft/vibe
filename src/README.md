@@ -5,6 +5,8 @@ Vibe is a C++ executable that runs Lua spells over C++ source. `main.cpp` wires 
 ```text
 main.cpp → app → lua (spells)
                    ├→ parse → context → analysis
+                   │    ↕
+                   │  relic (saved scans)
                    └→ render
 core supplies the shared model and execution resources.
 util supplies Tree-sitter, files, Markdown, and diagnostics.
@@ -18,6 +20,7 @@ This is a runtime path, not a complete include graph. For example, analysis uses
 | [core](core/README.md)         | Shared model and execution resources         | `types.hpp`, `execution.hpp`               |
 | [util](util/README.md)         | Tree-sitter and general infrastructure       | `treesitter_node.hpp`, `file_io.hpp`       |
 | [parse](parse/README.md)       | Per-file syntax and documentation extraction | `source_processing.hpp`, `scanner.hpp`     |
+| [relic](relic/README.md)       | Saved scans of unchanged projects            | `store.hpp`, `scan_key.hpp`                |
 | [context](context/README.md)   | Cross-file merging and name resolution       | `context_merger.hpp`, `scope_lookup.hpp`   |
 | [analysis](analysis/README.md) | Lazy semantic queries and control flow       | `project.hpp`, `resolver.hpp`, `flow.hpp`  |
 | [render](render/README.md)     | JSON conversion and templates                | `serialization.hpp`, `template_engine.hpp` |

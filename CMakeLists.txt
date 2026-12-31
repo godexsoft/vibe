@@ -144,6 +144,8 @@ add_library(
   src/analysis/flow.cpp
   src/analysis/project.cpp
   src/relic/scan_key.cpp
+  src/relic/store.cpp
+  src/relic/detail/cache_directory.cpp
   src/relic/detail/context_codec.cpp
   src/relic/detail/relic_file.cpp
   src/analysis/discovery.cpp
@@ -264,6 +266,7 @@ add_executable(
   tests/file_state_tests.cpp
   tests/relic_codec_tests.cpp
   tests/relic_file_tests.cpp
+  tests/relic_store_tests.cpp
   tests/warnings_tests.cpp
   tests/output_tests.cpp)
 
