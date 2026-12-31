@@ -42,6 +42,12 @@
  */
 
 /**
+ * @defgroup vibe_live Live events
+ * Waits for editor messages and changed files, for spells that keep running.
+ * @ingroup vibe_layers
+ */
+
+/**
  * @defgroup vibe_context Cross-file context
  * Merges declarations and definitions, normalizes type and callable identities, and resolves names,
  * relationships, and documentation references across scanned files.
