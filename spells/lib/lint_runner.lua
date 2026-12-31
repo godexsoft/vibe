@@ -1,6 +1,6 @@
 -- One scan and project for the selected, independently loaded lint checks.
 -- Each check module in lint_checks/ exports run(env), where env holds args, project, and the check's own
--- targets and targetSet after ignore rules.
+-- targets and targetSet after ignore rules, and declarations(), the declarations in the targets.
 -- It returns a list of findings ({ file, line, [column], rule, message, [fix] }) for the runner to print, or
 -- reports on its own and returns true or false. A finding's fix is a vibe.addFixit spec that the runner registers,
 -- so fix=preview and fix=apply cover every check.
@@ -211,6 +211,49 @@ local function emit(check, findings, suppressed)
     return count > 0
 end
 
+-- The declarations and documentation of a check's targets, and every record by name, since the targets can name
+-- records of other files. Checks of most files share the project's full context; for a few files of a large project,
+-- converting only their declarations is much faster.
+local function declarations(project, targets)
+    local fields = { "name", "access", "enclosingRecord", "templateParameters" }
+    local context, everyRecord
+    if #targets * 2 >= #project:files() then
+        context = project:context()
+        everyRecord = context
+    else
+        context = project:context({
+            categories = {
+                "namespaces",
+                "classes",
+                "structs",
+                "unions",
+                "concepts",
+                "enums",
+                "typeAliases",
+                "variables",
+                "files",
+                "macros",
+                "modules",
+                "functions",
+                "memberFunctions",
+                "documentationDiagnostics",
+            },
+            files = targets,
+        })
+        everyRecord = project:context({
+            categories = { "classes", "structs", "unions" },
+            fields = { classes = fields, structs = fields, unions = fields },
+        })
+    end
+    local records = {}
+    for _, category in ipairs({ "classes", "structs", "unions" }) do
+        for _, record in ipairs(everyRecord[category]) do
+            if record.name ~= "" then records[record.name] = record end
+        end
+    end
+    return context, records
+end
+
 -- Run the selected checks. options.checks overrides the `checks` argument; options.paths replaces the default
 -- `src` scan when no `paths` argument is given; options.ignores lists rules of the
 -- form { paths = { ... }, checks = { ... } } naming paths that those checks skip; options.settings maps a check
@@ -384,6 +427,7 @@ function M.run(options)
                 targets = targets,
                 targetSet = targetSet,
                 project = project,
+                declarations = function() return declarations(project, targets) end,
                 baseDir = check.baseDir,
             })
             vibe.message = originalMessage

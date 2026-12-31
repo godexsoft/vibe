@@ -843,6 +843,58 @@ write(Value& out, Function const& func)
     setOptional(out, kDocumentationKey, func.doc);
 }
 
+/**
+ * @brief Calls a visitor with every problem found in the documentation of a context.
+ *
+ * @param ctx The context
+ * @param report Receives each message and the location it is about
+ */
+template <class Report>
+void
+visitDocumentationDiagnostics(Context const& ctx, Report const& report)
+{
+    auto const reportAll = [&](auto const& entries) {
+        for (auto const& entry : entries) {
+            if (entry.diagnostic.has_value())
+                report(*entry.diagnostic, entry.location);
+        }
+    };
+
+    for (auto const& page : ctx.pages) {
+        reportAll(page.anchors);
+        if (page.diagnostic.has_value())
+            report(*page.diagnostic, page.location);
+    }
+
+    for (auto const& comment : ctx.comments) {
+        if (comment.attachmentDiagnostic.has_value())
+            report(*comment.attachmentDiagnostic, comment.location);
+    }
+
+    visitDocumentation(ctx, [&](Document const& doc, std::string_view) {
+        if (doc.inheritedFromMemberGroup)
+            return;
+
+        for (auto const& duplicate : doc.duplicateLocations) {
+            auto const message = doc.location.has_value()
+                ? std::format(
+                      kDuplicateDocumentationFormat, doc.location->file.generic_string(), doc.location->start.line
+                  )
+                : std::string(kDuplicateDocumentation);
+            report(message, duplicate);
+        }
+
+        reportAll(doc.images);
+        reportAll(doc.includedCode);
+        reportAll(doc.copyDirectives);
+        reportAll(doc.briefReferences);
+        reportAll(doc.descriptionReferences);
+        reportAll(doc.seeAlso);
+        reportAll(doc.briefAnchors);
+        reportAll(doc.descriptionAnchors);
+    });
+}
+
 template <class Value>
 void
 write(Value& out, Context const& ctx)
@@ -897,93 +949,11 @@ write(Value& out, Context const& ctx)
                 {kLengthKey, anchor.length},
                 {kHasUniqueIdKey, !anchor.diagnostic.has_value()},
             });
-            if (anchor.diagnostic.has_value()) {
-                out[kDocumentationDiagnosticsKey].pushBack({
-                    {kMessageKey, *anchor.diagnostic},
-                    {kLocationKey, anchor.location},
-                });
-            }
-        }
-
-        if (page.diagnostic.has_value()) {
-            out[kDocumentationDiagnosticsKey].pushBack({
-                {kMessageKey, page.diagnostic.value_or(kEmptyString)},
-                {kLocationKey, page.location},
-            });
         }
     }
 
-    for (auto const& comment : ctx.comments) {
-        if (comment.attachmentDiagnostic.has_value()) {
-            out[kDocumentationDiagnosticsKey].pushBack({
-                {kMessageKey, *comment.attachmentDiagnostic},
-                {kLocationKey, comment.location},
-            });
-        }
-    }
-
-    visitDocumentation(ctx, [&](Document const& doc, std::string_view) {
-        if (doc.inheritedFromMemberGroup)
-            return;
-
-        for (auto const& duplicate : doc.duplicateLocations) {
-            auto const message = doc.location.has_value()
-                ? std::format(
-                      kDuplicateDocumentationFormat, doc.location->file.generic_string(), doc.location->start.line
-                  )
-                : std::string(kDuplicateDocumentation);
-            out[kDocumentationDiagnosticsKey].pushBack({
-                {kMessageKey, message},
-                {kLocationKey, duplicate},
-            });
-        }
-
-        for (auto const& image : doc.images) {
-            if (image.diagnostic.has_value()) {
-                out[kDocumentationDiagnosticsKey].pushBack({
-                    {kMessageKey, *image.diagnostic},
-                    {kLocationKey, image.location},
-                });
-            }
-        }
-
-        for (auto const& include : doc.includedCode) {
-            if (include.diagnostic.has_value()) {
-                out[kDocumentationDiagnosticsKey].pushBack({
-                    {kMessageKey, *include.diagnostic},
-                    {kLocationKey, include.location},
-                });
-            }
-        }
-
-        for (auto const& copy : doc.copyDirectives) {
-            if (copy.diagnostic.has_value()) {
-                out[kDocumentationDiagnosticsKey].pushBack({
-                    {kMessageKey, *copy.diagnostic},
-                    {kLocationKey, copy.location},
-                });
-            }
-        }
-
-        for (auto const* references : {&doc.briefReferences, &doc.descriptionReferences, &doc.seeAlso}) {
-            for (auto const& reference : *references) {
-                if (reference.diagnostic.has_value()) {
-                    out[kDocumentationDiagnosticsKey].pushBack({
-                        {kMessageKey, *reference.diagnostic},
-                        {kLocationKey, reference.location},
-                    });
-                }
-            }
-        }
-
-        for (auto const* entries : {&doc.briefAnchors, &doc.descriptionAnchors}) {
-            for (auto const& anchor : *entries) {
-                if (anchor.diagnostic.has_value()) {
-                    out[kDocumentationDiagnosticsKey]
-                        .pushBack({{kMessageKey, *anchor.diagnostic}, {kLocationKey, anchor.location}});
-                }
-            }
-        }
+    visitDocumentationDiagnostics(ctx, [&](std::string const& message, SourceRange const& location) {
+        out[kDocumentationDiagnosticsKey].pushBack({{kMessageKey, message}, {kLocationKey, location}});
     });
 
     auto typeDeclarations = out[kTypeDeclarationsKey];

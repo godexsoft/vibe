@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <exception>
+#include <filesystem>
 #include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace vibe::lua::detail {
@@ -19,6 +21,46 @@ namespace vibe::lua::detail {
     }
 VIBE_SERIALIZED_MODEL_TYPES(VIBE_DEFINE_TO_LUA)
 #undef VIBE_DEFINE_TO_LUA
+
+namespace {
+
+/**
+ * @brief Whether an entity, its documentation, or one of its enumerators lies in a selected file.
+ */
+template <class Entity, class IsSelected>
+bool
+hasSelectedLocation(Entity const& entity, IsSelected const& isSelected)
+{
+    auto const isEntitySelected = [&](auto const& enumerator) { return hasSelectedLocation(enumerator, isSelected); };
+    auto const isNamedSelected = [&](auto const& item) { return isSelected(item.second); };
+    if constexpr (requires { entity.locations; }) {
+        if (std::ranges::any_of(entity.locations, isSelected))
+            return true;
+    }
+
+    if constexpr (requires { entity.location; }) {
+        if (isSelected(entity.location))
+            return true;
+    }
+
+    if constexpr (requires { entity.enumerators; }) {
+        if (std::ranges::any_of(entity.enumerators, isEntitySelected))
+            return true;
+    }
+
+    if constexpr (requires { entity.doc; }) {
+        // Documentation can be written away from the declaration, and merged from several comments.
+        auto const& doc = entity.doc;
+        return doc.has_value()
+            && ((doc->location.has_value() && isSelected(*doc->location))
+                || std::ranges::any_of(doc->locations.params, isNamedSelected)
+                || std::ranges::any_of(doc->locations.templateParams, isNamedSelected));
+    }
+
+    return false;
+}
+
+}  // namespace
 
 std::expected<sol::table, std::string>
 contextToLuaDirect(sol::state_view lua, Context const& context, ContextSelection const& selection)
@@ -39,12 +81,25 @@ contextToLuaDirect(sol::state_view lua, Context const& context, ContextSelection
     static constexpr auto kFunctions = "functions";
     static constexpr auto kMemberFunctions = "memberFunctions";
     static constexpr auto kComments = "comments";
+    static constexpr auto kDocumentationDiagnostics = "documentationDiagnostics";
+    static constexpr auto kMessage = "message";
+    static constexpr auto kLocation = "location";
     static constexpr auto kUnknownContextCategory = "Unknown context category: ";
 
     auto* previous = luaValueState();
     setLuaValueState(lua.lua_state());
     try {
         LuaValue value = LuaValue::object();
+        // Many locations name the same few files.
+        std::unordered_map<std::string, bool> known;
+        auto const directory = std::filesystem::current_path();
+        auto const isSelected = [&](SourceRange const& range) {
+            auto const [entry, inserted] = known.try_emplace(range.file.native());
+            if (inserted)
+                entry->second = selection.files.contains(analysis::fileKey(range.file, directory));
+
+            return entry->second;
+        };
         if (selection.categories.empty()) {
             toLua(value, context);
         } else {
@@ -54,16 +109,8 @@ contextToLuaDirect(sol::state_view lua, Context const& context, ContextSelection
                 auto const* fields = found == selection.fields.end() ? nullptr : &found->second;
                 for (auto const& entity : entities) {
                     if (selection.filterByFiles) {
-                        auto const inFile = [&](auto const& range) {
-                            return selection.files.contains(analysis::fileKey(range.file));
-                        };
-                        if constexpr (requires { entity.locations; }) {
-                            if (!std::ranges::any_of(entity.locations, inFile))
-                                continue;
-                        } else if constexpr (requires { entity.location; }) {
-                            if (!inFile(entity.location))
-                                continue;
-                        }
+                        if (!hasSelectedLocation(entity, isSelected))
+                            continue;
                     }
 
                     LuaValue item;
@@ -97,6 +144,16 @@ contextToLuaDirect(sol::state_view lua, Context const& context, ContextSelection
                 VIBE_CATEGORY(kMemberFunctions, memberFunctions)
                 VIBE_CATEGORY(kComments, comments)
 #undef VIBE_CATEGORY
+                if (category == kDocumentationDiagnostics) {
+                    auto diagnostics = value[category] = LuaValue::array();
+                    auto const add = [&](std::string const& message, SourceRange const& location) {
+                        if (!selection.filterByFiles || isSelected(location))
+                            diagnostics.pushBack({{kMessage, message}, {kLocation, location}});
+                    };
+                    serialization::detail::visitDocumentationDiagnostics(context, add);
+                    continue;
+                }
+
                 setLuaValueState(previous);
                 return std::unexpected(kUnknownContextCategory + category);
             }

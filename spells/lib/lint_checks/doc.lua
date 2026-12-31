@@ -3,7 +3,7 @@ local M = { name = "doc", documentation = true }
 
 function M.run(env)
     local files = env.targets
-    local context = env.project:context()
+    local context, records = env.declarations()
     local args = env.args
     -- Each issue is a file location, the documented entity's name, and a message.
     local issues = {}
@@ -79,13 +79,6 @@ function M.run(env)
                 end
             end
             lineNumber = lineNumber + 1
-        end
-    end
-
-    local records = {}
-    for _, category in ipairs({ "classes", "structs", "unions" }) do
-        for _, record in ipairs(context[category] or {}) do
-            records[record.name] = record
         end
     end
 
