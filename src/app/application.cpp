@@ -3,6 +3,7 @@
 #include "app/app_error.hpp"
 #include "app/cast_command.hpp"
 #include "app/command_line.hpp"
+#include "app/relics_command.hpp"
 #include "app/spells_command.hpp"
 #include "core/execution.hpp"
 #include "lua/lua_script_runner.hpp"

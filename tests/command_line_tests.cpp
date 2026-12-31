@@ -27,6 +27,8 @@ TEST(ApplicationTest, DistinguishesSpellFailureFromExecutionError)
 
 using app::CastCommand;
 using app::HelpCommand;
+using app::RelicsCommand;
+using app::RelicsPurgeCommand;
 using app::SpellArguments;
 using app::SpellsCommand;
 using app::VersionCommand;
@@ -79,6 +81,28 @@ TEST(CommandLineTest, TakesASpellRootBeforeTheCommand)
 
     ASSERT_TRUE(parsed) << parsed.error();
     EXPECT_EQ(std::get<SpellsCommand>(parsed->command).root, root);
+}
+
+TEST(CommandLineTest, ReadsRelicsCommands)
+{
+    auto const root = std::filesystem::temp_directory_path().string();
+
+    auto const listing = parse({"relics"});
+    ASSERT_TRUE(listing) << listing.error();
+    EXPECT_TRUE(std::holds_alternative<RelicsCommand>(listing->command));
+    auto const rootedListing = parse({root.c_str(), "relics"});
+    ASSERT_TRUE(rootedListing) << rootedListing.error();
+    EXPECT_TRUE(std::holds_alternative<RelicsCommand>(rootedListing->command));
+
+    auto const purge = parse({"relics", "purge"});
+    ASSERT_TRUE(purge) << purge.error();
+    EXPECT_TRUE(std::holds_alternative<RelicsPurgeCommand>(purge->command));
+    auto const rootedPurge = parse({root.c_str(), "relics", "purge"});
+    ASSERT_TRUE(rootedPurge) << rootedPurge.error();
+    EXPECT_TRUE(std::holds_alternative<RelicsPurgeCommand>(rootedPurge->command));
+
+    EXPECT_FALSE(parse({"relics", "prune"}));
+    EXPECT_FALSE(parse({"relics", "purge", "extra"}));
 }
 
 TEST(CommandLineTest, ReadsSpellHelpWithAnOptionalRoot)

@@ -52,6 +52,11 @@ Spells take `key=value` arguments. The [spells guide](docs/spells.md) covers eac
 Vibe saves the result of a scan in your user cache directory. Such a saved scan is called a relic. The next spell that scans
 the same files loads it instead, as long as no file changed; otherwise Vibe scans everything again and replaces the relic.
 
+```sh
+vibe relics        # list the relics of the project in the current directory, and whether they are current
+vibe relics purge  # remove them
+```
+
 Each project keeps its 8 most recently used relics, up to 1 GB in total. Set `VIBE_RELIC_DIR` to store relics elsewhere, or
 set it to nothing (`VIBE_RELIC_DIR= vibe cast ...`) to neither use nor save any.
 
