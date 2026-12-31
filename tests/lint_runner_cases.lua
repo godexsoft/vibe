@@ -147,5 +147,39 @@ local guardCheck = dofile("spells/lib/lint_checks/pragma_once.lua")
 local guardFindings = guardCheck.run({ project = guardProject, targets = { guardFile } })
 assert(#guardFindings == 2 and guardFindings[1].line == 1 and guardFindings[2].line == 2)
 
+-- Naming one file, with the rest of its directory as symbols, must find what scanning the directory finds in it.
+local documented = "tests/fixtures/lint_runner/documented"
+local function findings(name, arguments)
+    local args, message, found = vibe.args, vibe.message, {}
+    vibe.args = arguments
+    vibe.message = function(level, text)
+        local file, rest = text:match("^[^:]*/([^:/]*)(:.*)")
+        -- Messages about duplicates name the other file, and the spelling of paths may differ.
+        if level == "warn" and file == name then found[#found + 1] = rest:gsub("%S*/", "") end
+    end
+    local ok, problem = pcall(runner.run, { checks = "doc:doc-coverage" })
+    vibe.args, vibe.message = args, message
+    assert(ok, problem)
+    table.sort(found)
+    return table.concat(found, "\n")
+end
+local expected = {
+    ["api.hpp"] = { "unknown @param wrong", "missing @param left", "unknown @tparam U", "unknown @param missing" },
+    ["owner.hpp"] = { ":22:1: documentation: Duplicate documentation" },
+}
+local listing = os.tmpname()
+for name, texts in pairs(expected) do
+    local all = findings(name, { paths = documented })
+    for _, text in ipairs(texts) do
+        assert(all:find(text, 1, true), text .. " is not among:\n" .. all)
+    end
+    for _, path in ipairs({ documented .. "/" .. name, vibe.absolutePath(documented .. "/" .. name) }) do
+        assert(not vibe.writeFile(listing, path):has_error())
+        local one = findings(name, { paths = documented, files = listing, symbols = documented })
+        assert(one == all, ("%s:\n%s\n\ninstead of:\n%s"):format(path, one, all))
+    end
+end
+os.remove(listing)
+
 print("lint runner: selection and flow policy cases pass")
 return true

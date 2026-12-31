@@ -2,6 +2,7 @@
 
 #include "analysis/branch_states.hpp"
 #include "analysis/compilation_database.hpp"
+#include "analysis/project.hpp"
 #include "core/execution.hpp"
 #include "core/types.hpp"
 #include "lua/detail/conversions.hpp"
@@ -79,6 +80,7 @@ constexpr auto kRenderTemplateFileFunction = "renderTemplateFile";
 constexpr auto kRenderCachedTemplateFileFunction = "renderCachedTemplateFile";
 constexpr auto kFreezeTableFunction = "freezeTable";
 constexpr auto kFindFilesFunction = "findFiles";
+constexpr auto kAbsolutePathFunction = "absolutePath";
 constexpr auto kReadFileFunction = "readFile";
 constexpr auto kDecodeJsonFunction = "decodeJson";
 constexpr auto kWriteFileFunction = "writeFile";
@@ -231,6 +233,15 @@ findFiles(sol::this_state state, sol::table const& dirsTable, sol::table const& 
     auto result = findFilePaths(dirsTable, patternsTable) | fn::transform(toPaths);
 
     return detail::expectedToLuaResult(sol::state_view(state), std::move(result));
+}
+
+static std::string
+absolutePath(std::string const& path)
+{
+    // A directory has one spelling, with or without a separator at the end.
+    auto const absolute = std::filesystem::path(analysis::fileKey(path));
+
+    return (absolute.has_filename() ? absolute : absolute.parent_path()).string();
 }
 
 LuaResult
@@ -489,6 +500,7 @@ registerVibeApi(sol::state_view lua)
     vibe[kRenderCachedTemplateFileFunction] = renderCachedTemplateFile;
     vibe[kFreezeTableFunction] = freezeTable;
     vibe[kFindFilesFunction] = findFiles;
+    vibe[kAbsolutePathFunction] = absolutePath;
     vibe[kReadFileFunction] = readFile;
     vibe[kDecodeJsonFunction] = decodeJson;
     vibe[kWriteFileFunction] = [](sol::this_state state, std::string const& filePath, std::string content) {
