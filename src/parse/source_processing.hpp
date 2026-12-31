@@ -1,12 +1,14 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "relic/store.hpp"
 #include "util/treesitter.hpp"
 
 #include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -87,6 +89,11 @@ struct SourceProcessingOptions {
     std::filesystem::path markdownRoot;
 
     /**
+     * @brief The relics of the project, which also saves the result; nothing neither uses nor saves any.
+     */
+    std::optional<relic::Store> relics;
+
+    /**
      * @brief Chooses the C++ files whose source text and syntax tree are kept; none are kept when empty.
      */
     std::function<bool(std::filesystem::path const&)> keepTree;
@@ -129,6 +136,9 @@ struct ProcessedSources {
 
 /**
  * @brief Reads, extracts, and merges several source files in parallel, keeping chosen syntax trees.
+ *
+ * With `relics`, the merged context of an earlier scan answers when neither the request nor any file changed
+ * since. Otherwise the files are scanned and the result is saved.
  *
  * @param files The files to process
  * @param options What to resolve and which trees to keep
