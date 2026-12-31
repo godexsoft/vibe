@@ -148,6 +148,7 @@ add_library(
   src/analysis/branch_states.cpp
   src/analysis/detail/branch_expression.cpp
   src/render/serialization.cpp
+  src/context/declaration_comparison.cpp
   src/context/context_merger.cpp
   src/context/documentation_resolver.cpp
   src/context/include_resolver.cpp
@@ -256,6 +257,7 @@ add_executable(
   tests/message_format_tests.cpp
   tests/execution_tests.cpp
   tests/analysis_tests.cpp
+  tests/declaration_comparison_tests.cpp
   tests/file_state_tests.cpp
   tests/warnings_tests.cpp
   tests/output_tests.cpp)
