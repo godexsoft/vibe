@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "lua/finding_session.hpp"
 
 #include <sol/state.hpp>
 
@@ -51,7 +52,7 @@ public:
     );
 
     /**
-     * @brief Runs the script.
+     * @brief Runs the script, and reports the findings it registered.
      *
      * @return Passed for `true`, Failed for `false`, or an execution error
      */
@@ -59,6 +60,9 @@ public:
     execute();
 
 private:
+    [[nodiscard]] std::expected<ScriptOutcome, std::string>
+    run(FindingSession& findings);
+
     ScriptPath scriptPath_;
     std::filesystem::path root_;
     std::vector<std::pair<std::string, std::string>> arguments_;

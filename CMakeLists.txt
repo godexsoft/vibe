@@ -173,6 +173,7 @@ add_library(
   src/context/symbol_resolver.cpp
   src/context/type_identity.cpp
   src/render/template_engine.cpp
+  src/render/finding_report.cpp
   src/render/html_escape.cpp
   src/parse/detail/class_struct.cpp
   src/parse/detail/comment.cpp
@@ -211,6 +212,7 @@ add_library(
   src/lua/detail/event_bindings.cpp
   src/lua/detail/tui_bindings.cpp
   src/lua/lua_api.cpp
+  src/lua/finding_session.cpp
   src/lua/fixit.cpp
   src/lua/lua_script_runner.cpp
   src/lua/lua_types.cpp
@@ -265,6 +267,7 @@ add_executable(
   tests/context_merger_tests.cpp
   tests/type_identity_tests.cpp
   tests/lua_api_tests.cpp
+  tests/finding_tests.cpp
   tests/fixit_tests.cpp
   tests/treesitter_views_tests.cpp
   tests/spell_catalog_tests.cpp
