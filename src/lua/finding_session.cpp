@@ -51,7 +51,7 @@ constexpr auto kSeverities = std::to_array<std::pair<std::string_view, render::S
 });
 
 std::string
-textOf(sol::table const& spec, char const* key)
+textOf(sol::table const& spec, std::string_view key)
 {
     auto const value = spec.get<sol::object>(key);
     if (value.get_type() != sol::type::string)
@@ -61,7 +61,7 @@ textOf(sol::table const& spec, char const* key)
 }
 
 std::optional<std::size_t>
-numberOf(sol::table const& spec, char const* key)
+numberOf(sol::table const& spec, std::string_view key)
 {
     auto const value = spec.get<sol::object>(key);
     if (!value.valid())
@@ -80,7 +80,7 @@ numberOf(sol::table const& spec, char const* key)
 }
 
 std::optional<render::Position>
-positionOf(sol::table const& spec, char const* lineKey, char const* columnKey)
+positionOf(sol::table const& spec, std::string_view lineKey, std::string_view columnKey)
 {
     return numberOf(spec, lineKey).transform([&](std::size_t line) {
         return render::Position{.line = line, .column = numberOf(spec, columnKey)};
@@ -147,7 +147,7 @@ FindingSession::list(sol::state_view lua) const
     auto listed = lua.create_table();
     for (auto const& finding : findings_) {
         auto entry = lua.create_table();
-        auto const setNumber = [&](char const* key, std::optional<std::size_t> value) { entry[key] = value; };
+        auto const setNumber = [&](std::string_view key, std::optional<std::size_t> value) { entry[key] = value; };
         entry[kFile] = finding.file;
         entry[kLine] = finding.start.line;
         setNumber(kColumn, finding.start.column);
