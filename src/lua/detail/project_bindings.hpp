@@ -34,7 +34,7 @@ LuaResult
 openProject(sol::this_state state, sol::table const& files, sol::optional<sol::table> options);
 
 /**
- * @brief `vibe.processSources(files, distributeGroupDocs)`: the merged context as a Lua table.
+ * @brief `vibe.context.process(files, distributeGroupDocs)`: the merged context as a Lua table.
  *
  * @param state The Lua state
  * @param files The files to scan
@@ -45,7 +45,7 @@ LuaResult
 processSourcesTable(sol::this_state state, sol::table const& files, sol::optional<bool> distributeGroupDocs);
 
 /**
- * @brief `vibe.parseType(text)`: a Type parsed from its spelling, or nil.
+ * @brief `vibe.cpp.parseType(text)`: a Type parsed from its spelling, or nil.
  *
  * @param state The Lua state
  * @param text The type's spelling

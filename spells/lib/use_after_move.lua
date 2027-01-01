@@ -200,7 +200,7 @@ function Checker:lambdaParameterTypes(lambda)
 end
 
 local function nonConstLvalueReference(text)
-    local parsed = text and vibe.parseType(text)
+    local parsed = text and vibe.cpp.parseType(text)
     return parsed ~= nil and parsed.reference == "&" and not parsed.isConst
 end
 

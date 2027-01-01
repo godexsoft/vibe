@@ -1,7 +1,7 @@
 # New C++ syntax in Vibe
 
 Vibe uses the tree-sitter-cpp revision pinned in [`flake.nix`](../flake.nix).
-The table records small `vibe.parseCpp` probes against that revision on
+The table records small `vibe.cpp.parse` probes against that revision on
 2026-11-29. An error means tree-sitter recovered from the syntax; Vibe may
 still show the source file, but its symbol and relationship data cannot be
 trusted for that construct. A successful parse does not imply that Vibe

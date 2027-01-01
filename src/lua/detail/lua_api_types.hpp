@@ -11,7 +11,7 @@
 namespace vibe::lua::detail {
 
 /**
- * @brief One file for `vibe.writeFilesParallel` to write.
+ * @brief One file for `vibe.files.writeAll` to write.
  */
 struct FileWrite {
     util::OutputFile path;

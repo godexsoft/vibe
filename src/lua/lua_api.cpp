@@ -65,33 +65,43 @@ constexpr auto kMergeContextsError = "Error merging contexts: {}";
 constexpr auto kUnknownMergeError = "Unknown error merging contexts";
 constexpr auto kFilesTableLabel = "filesTable";
 constexpr auto kApiTable = "vibe";
-constexpr auto kIsInteractiveFunction = "isInteractive";
-constexpr auto kTuiTable = "tui";
 
-constexpr auto kParseCppFunction = "parseCpp";
 constexpr auto kCompilationDatabaseFunction = "compilationDatabase";
 constexpr auto kCompileFileKey = "file";
 constexpr auto kCompileDirectoryKey = "directory";
 constexpr auto kCompileArgumentsKey = "arguments";
 constexpr auto kBranchStatesFunction = "branchStates";
-constexpr auto kExtractContextFunction = "extractContext";
-constexpr auto kMergeContextsFunction = "mergeContexts";
-constexpr auto kRenderTemplateFunction = "renderTemplate";
-constexpr auto kRenderTemplateFileFunction = "renderTemplateFile";
-constexpr auto kRenderCachedTemplateFileFunction = "renderCachedTemplateFile";
-constexpr auto kFreezeTableFunction = "freezeTable";
-constexpr auto kFindFilesFunction = "findFiles";
-constexpr auto kAbsolutePathFunction = "absolutePath";
-constexpr auto kReadFileFunction = "readFile";
 constexpr auto kDecodeJsonFunction = "decodeJson";
-constexpr auto kWriteFileFunction = "writeFile";
-constexpr auto kWriteFilesParallelFunction = "writeFilesParallel";
-constexpr auto kRenderTemplatesParallelFunction = "renderTemplatesParallel";
-constexpr auto kProcessSourcesFunction = "processSources";
-constexpr auto kStatusFunction = "status";
-constexpr auto kMessageFunction = "message";
-constexpr auto kFatalFunction = "fatal";
+constexpr auto kFilesModule = "files";
+constexpr auto kFindFunction = "find";
+constexpr auto kReadFunction = "read";
+constexpr auto kWriteFunction = "write";
+constexpr auto kWriteAllFunction = "writeAll";
+constexpr auto kAbsoluteFunction = "absolute";
+constexpr auto kLogModule = "log";
+constexpr auto kInfoFunction = "info";
+constexpr auto kWarnFunction = "warn";
+constexpr auto kErrorFunction = "error";
+constexpr auto kInfoLevel = "info";
+constexpr auto kWarnLevel = "warn";
 constexpr auto kErrorLevel = "error";
+constexpr auto kCppModule = "cpp";
+constexpr auto kParseFunction = "parse";
+constexpr auto kParseTypeFunction = "parseType";
+constexpr auto kContextModule = "context";
+constexpr auto kExtractFunction = "extract";
+constexpr auto kProcessFunction = "process";
+constexpr auto kMergeFunction = "merge";
+constexpr auto kTemplatesModule = "templates";
+constexpr auto kRenderFunction = "render";
+constexpr auto kRenderFileFunction = "renderFile";
+constexpr auto kRenderCachedFunction = "renderCached";
+constexpr auto kRenderAllFunction = "renderAll";
+constexpr auto kFreezeFunction = "freeze";
+constexpr auto kProjectFunction = "project";
+constexpr auto kTuiModule = "tui";
+constexpr auto kStatusFunction = "status";
+constexpr auto kFatalFunction = "fatal";
 constexpr auto kEventsFunction = "events";
 constexpr auto kMonotonicSecondsFunction = "monotonicSeconds";
 constexpr auto kRegisteredApiLog = "Registered 'vibe' Lua API table and types";
@@ -169,13 +179,6 @@ reportStatus(std::string const& section, std::string const& message)
 void
 reportMessage(std::string const& level, std::string const& message)
 {
-    static constexpr auto kInfo = "info";
-    static constexpr auto kWarn = "warn";
-    static constexpr auto kMessageLevelMustBeInfoWarnOr = "message level must be info, warn, or error";
-
-    if (level != kInfo && level != kWarn && level != kErrorLevel)
-        throw sol::error(kMessageLevelMustBeInfoWarnOr);
-
     output::message(output::MessageLevel{level}, output::MessageText{message});
 }
 
@@ -486,42 +489,55 @@ openSpellLibraries(sol::state& lua)
 void
 registerVibeApi(sol::state_view lua)
 {
-    static constexpr auto kProject = "project";
-    static constexpr auto kParseType = "parseType";
-
     registerAllLuaTypes(lua);
     detail::registerProjectTypes(lua);
     detail::registerEventTypes(lua);
     sol::table vibe = lua.create_table(kApiTable);
 
-    vibe[kParseCppFunction] = parseCpp;
-    vibe[kCompilationDatabaseFunction] = compilationDatabase;
-    vibe[kBranchStatesFunction] = branchStates;
-    vibe[kExtractContextFunction] = extractContext;
-    vibe[kMergeContextsFunction] = mergeContexts;
-    vibe[kRenderTemplateFunction] = renderTemplate;
-    vibe[kRenderTemplateFileFunction] = renderTemplateFile;
-    vibe[kRenderCachedTemplateFileFunction] = renderCachedTemplateFile;
-    vibe[kFreezeTableFunction] = freezeTable;
-    vibe[kFindFilesFunction] = findFiles;
-    vibe[kAbsolutePathFunction] = absolutePath;
-    vibe[kReadFileFunction] = readFile;
-    vibe[kDecodeJsonFunction] = decodeJson;
-    vibe[kWriteFileFunction] = [](sol::this_state state, std::string const& filePath, std::string content) {
+    auto files = lua.create_table();
+    files[kFindFunction] = findFiles;
+    files[kReadFunction] = readFile;
+    files[kWriteFunction] = [](sol::this_state state, std::string const& filePath, std::string content) {
         return writeFile(state, util::OutputFile{filePath}, util::FileContents{std::move(content)});
     };
-    vibe[kWriteFilesParallelFunction] = writeFilesParallel;
-    vibe[kRenderTemplatesParallelFunction] = renderTemplatesParallel;
-    vibe[kProcessSourcesFunction] = processSources;
-    vibe[kProject] = detail::openProject;
-    vibe[kParseType] = detail::parseTypeText;
-    vibe[kStatusFunction] = reportStatus;
-    vibe[kMessageFunction] = reportMessage;
-    vibe[kFatalFunction] = reportFatal;
-    vibe[kMonotonicSecondsFunction] = monotonicSeconds;
+    files[kWriteAllFunction] = writeFilesParallel;
+    files[kAbsoluteFunction] = absolutePath;
+    vibe[kFilesModule] = files;
+
+    auto log = lua.create_table();
+    log[kInfoFunction] = [](std::string const& text) { reportMessage(kInfoLevel, text); };
+    log[kWarnFunction] = [](std::string const& text) { reportMessage(kWarnLevel, text); };
+    log[kErrorFunction] = [](std::string const& text) { reportMessage(kErrorLevel, text); };
+    log[kFatalFunction] = reportFatal;
+    log[kStatusFunction] = reportStatus;
+    vibe[kLogModule] = log;
+
+    auto cpp = lua.create_table();
+    cpp[kParseFunction] = parseCpp;
+    cpp[kParseTypeFunction] = detail::parseTypeText;
+    cpp[kCompilationDatabaseFunction] = compilationDatabase;
+    cpp[kBranchStatesFunction] = branchStates;
+    vibe[kCppModule] = cpp;
+
+    auto context = lua.create_table();
+    context[kExtractFunction] = extractContext;
+    context[kProcessFunction] = processSources;
+    context[kMergeFunction] = mergeContexts;
+    vibe[kContextModule] = context;
+
+    auto templates = lua.create_table();
+    templates[kRenderFunction] = renderTemplate;
+    templates[kRenderFileFunction] = renderTemplateFile;
+    templates[kRenderCachedFunction] = renderCachedTemplateFile;
+    templates[kRenderAllFunction] = renderTemplatesParallel;
+    templates[kFreezeFunction] = freezeTable;
+    vibe[kTemplatesModule] = templates;
+
+    vibe[kProjectFunction] = detail::openProject;
     vibe[kEventsFunction] = detail::openEvents;
-    vibe[kIsInteractiveFunction] = output::isInteractive;
-    vibe[kTuiTable] = detail::createTuiTable(lua);
+    vibe[kDecodeJsonFunction] = decodeJson;
+    vibe[kMonotonicSecondsFunction] = monotonicSeconds;
+    vibe[kTuiModule] = detail::createTuiTable(lua);
 
     spdlog::debug(kRegisteredApiLog);
 }

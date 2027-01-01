@@ -6,7 +6,7 @@ assert(vibe, "Vibe Lua API is unavailable")
 
 local args = vibe.args or {}
 local output = args.output or "output/project-map"
-if output == "" then vibe.fatal("output must not be empty") end
+if output == "" then vibe.log.fatal("output must not be empty") end
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 
 -- Quote a value as a DOT string literal.
@@ -22,9 +22,9 @@ local function short(name) return name:match("([^:]+)$") or name end
 local function parentName(name) return name:match("^(.*)::[^:]+$") end
 
 local files = codebase.files(args.paths or "src")
-vibe.status("Project map", string.format("Loading %d files", #files))
-local processed = vibe.processSources(files)
-if processed:has_error() then vibe.fatal(processed:error()) end
+vibe.log.status("Project map", string.format("Loading %d files", #files))
+local processed = vibe.context.process(files)
+if processed:has_error() then vibe.log.fatal(processed:error()) end
 local context = processed:value()
 
 local nodes, edges = {}, {}
@@ -120,13 +120,12 @@ lines[#lines + 1] = "}"
 
 -- Write the DOT file, then render the SVG when Graphviz is installed.
 local dotFile, svgFile = output .. ".dot", output .. ".svg"
-local written = vibe.writeFile(dotFile, table.concat(lines, "\n") .. "\n")
-if written:has_error() then vibe.fatal(written:error()) end
+local written = vibe.files.write(dotFile, table.concat(lines, "\n") .. "\n")
+if written:has_error() then vibe.log.fatal(written:error()) end
 local command = "dot -Tsvg " .. shellString(dotFile) .. " -o " .. shellString(svgFile)
 local ok = os.execute(command .. " 2>/dev/null")
 if ok then
-    vibe.message(
-        "info",
+    vibe.log.info(
         string.format(
             "Mapped %d namespaces and %d records to %s and %s",
             #namespaceNames,
@@ -136,6 +135,6 @@ if ok then
         )
     )
 else
-    vibe.message("warn", string.format("Wrote %s; install Graphviz and run: %s", dotFile, command))
+    vibe.log.warn(string.format("Wrote %s; install Graphviz and run: %s", dotFile, command))
 end
 return true

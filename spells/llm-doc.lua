@@ -16,7 +16,7 @@ local directories = {}
 for directory in inputs:gmatch("[^:]+") do
     directories[#directories + 1] = directory
 end
-if #directories == 0 then vibe.fatal("paths has no directories") end
+if #directories == 0 then vibe.log.fatal("paths has no directories") end
 
 local function check(result)
     if result:has_error() then error(result:error()) end
@@ -31,14 +31,16 @@ local excludedMarkdown = {}
 do
     local settingsPath = root .. "/.spells/doc-settings.lua"
     local settingsFile, settingsError = loadfile(settingsPath)
-    if not settingsFile and not vibe.readFile(settingsPath):has_error() then vibe.fatal(settingsError) end
+    if not settingsFile and not vibe.files.read(settingsPath):has_error() then vibe.log.fatal(settingsError) end
     local settings = settingsFile and settingsFile() or {}
-    if type(settings) ~= "table" then vibe.fatal(".spells/doc-settings.lua must return a table") end
+    if type(settings) ~= "table" then vibe.log.fatal(".spells/doc-settings.lua must return a table") end
     if settings.exclude_markdown ~= nil and type(settings.exclude_markdown) ~= "table" then
-        vibe.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
+        vibe.log.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
     end
     for _, path in ipairs(settings.exclude_markdown or {}) do
-        if type(path) ~= "string" then vibe.fatal(".spells/doc-settings.lua exclude_markdown must contain paths") end
+        if type(path) ~= "string" then
+            vibe.log.fatal(".spells/doc-settings.lua exclude_markdown must contain paths")
+        end
     end
     local configuredExclusions = args.exclude_markdown ~= nil and args.exclude_markdown
         or table.concat(settings.exclude_markdown or {}, ":")
@@ -94,11 +96,11 @@ end
 local function line(range) return range and range.start and range.start.line or 1 end
 
 -- Parse the sources plus project Markdown, skipping generated, build, hidden, and configured directories.
-local found = vibe.findFiles(directories, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
-if found:has_error() then vibe.fatal(found:error()) end
+local found = vibe.files.find(directories, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
+if found:has_error() then vibe.log.fatal(found:error()) end
 local files = found:value()
-local markdownResult = vibe.findFiles({ root }, { ".*\\.(md|markdown)$" })
-if markdownResult:has_error() then vibe.fatal(markdownResult:error()) end
+local markdownResult = vibe.files.find({ root }, { ".*\\.(md|markdown)$" })
+if markdownResult:has_error() then vibe.log.fatal(markdownResult:error()) end
 local markdown = markdownResult:value()
 local seen = {}
 local inputsList = {}
@@ -124,12 +126,12 @@ for _, path in ipairs(markdown) do
     end
 end
 table.sort(inputsList)
-if #inputsList == 0 then vibe.fatal("No source files found") end
-vibe.status("LLM context", string.format("Loading %d files", #inputsList))
-local processed = vibe.processSources(inputsList, true)
-if processed:has_error() then vibe.fatal(processed:error()) end
+if #inputsList == 0 then vibe.log.fatal("No source files found") end
+vibe.log.status("LLM context", string.format("Loading %d files", #inputsList))
+local processed = vibe.context.process(inputsList, true)
+if processed:has_error() then vibe.log.fatal(processed:error()) end
 local context = processed:value()
-vibe.status("LLM context", "Building shards")
+vibe.log.status("LLM context", "Building shards")
 
 -- One row per source file; each row collects the entities declared in it.
 local fileRows, fileByAbsolute = {}, {}
@@ -370,14 +372,14 @@ local function write(path, content)
     generated[#generated + 1] = path
     pending[#pending + 1] = { path = output .. "/" .. path, content = content }
     if #pending >= 128 then
-        check(vibe.writeFilesParallel(pending))
+        check(vibe.files.writeAll(pending))
         pending = {}
     end
 end
 
 -- Render a template and collapse runs of blank lines.
 local function render(template, data)
-    local rendered = vibe.renderCachedTemplateFile(templateDir .. template, data):value()
+    local rendered = vibe.templates.renderCached(templateDir .. template, data):value()
     return (rendered:gsub("\n\n\n+", "\n\n"))
 end
 
@@ -414,10 +416,10 @@ write(
 write("map.md", render("map.md", { directories = directoryMap, namespaces = namespaceMap }))
 write("files.tsv", render("files.tsv", { files = fileRows }))
 write("catalog.tsv", render("catalog.tsv", { entries = catalog }))
-if #pending > 0 then check(vibe.writeFilesParallel(pending)) end
+if #pending > 0 then check(vibe.files.writeAll(pending)) end
 
 -- Remove only stale shards named by a previous run of this generator.
-local oldManifest = vibe.readFile(output .. "/.generated-files")
+local oldManifest = vibe.files.read(output .. "/.generated-files")
 if not oldManifest:has_error() then
     local current = {}
     for _, path in ipairs(generated) do
@@ -429,9 +431,8 @@ if not oldManifest:has_error() then
         end
     end
 end
-check(vibe.writeFile(output .. "/.generated-files", table.concat(generated, "\n") .. "\n"))
-vibe.message(
-    "info",
+check(vibe.files.write(output .. "/.generated-files", table.concat(generated, "\n") .. "\n"))
+vibe.log.info(
     string.format(
         "Generated %d symbols in %d file shards and %d page shards at %s",
         #catalog,

@@ -3,7 +3,7 @@ local layout = dofile(".spells/lib/code_layout.lua")
 
 -- Run the layout rules on a C++ snippet.
 local function findings(source)
-    local parsed = vibe.parseCpp(source)
+    local parsed = vibe.cpp.parse(source)
     assert(parsed:has_value(), parsed:has_error() and parsed:error() or "parse failed")
     return layout.check(source, parsed:value():rootNode())
 end
@@ -111,7 +111,7 @@ assert(adjacent[1].rule == "if-spacing" and adjacent[2].rule == "if-spacing")
 local offsets = {}
 layout.check(
     consecutive,
-    vibe.parseCpp(consecutive):value():rootNode(),
+    vibe.cpp.parse(consecutive):value():rootNode(),
     function(byte) offsets[#offsets + 1] = byte end
 )
 assert(#offsets == 2 and consecutive:sub(offsets[1] + 1, offsets[1] + 7) == "    if ")
@@ -127,7 +127,7 @@ void check() {
 local commentOffsets = {}
 layout.check(
     withComment,
-    vibe.parseCpp(withComment):value():rootNode(),
+    vibe.cpp.parse(withComment):value():rootNode(),
     function(byte) commentOffsets[#commentOffsets + 1] = byte end
 )
 assert(#commentOffsets == 1, "one gap needs one blank line")
@@ -331,7 +331,7 @@ private:
 };
 ]]
 local accessEdits = {}
-local accessRoot = vibe.parseCpp(accessComment):value():rootNode()
+local accessRoot = vibe.cpp.parse(accessComment):value():rootNode()
 local accessCommentFindings = layout.check(
     accessComment,
     accessRoot,
@@ -345,7 +345,7 @@ local boolNames = dofile(".spells/lib/bool_names.lua")
 
 -- Names flagged by the bool naming rule, sorted and space-separated.
 local function boolNameFindings(source, extraPrefixes)
-    local context = vibe.extractContext(source)
+    local context = vibe.context.extract(source)
     assert(context:has_value(), context:has_error() and context:error() or "extract failed")
     local names = {}
     for _, finding in ipairs(boolNames.check(context:value(), extraPrefixes)) do
@@ -391,7 +391,7 @@ local stringFormat = dofile(".spells/lib/string_format.lua")
 -- Lines flagged by the string-format rule, space-separated.
 local function concatenationLines(source)
     local path = "build/string-format-project-case.cpp"
-    local written = vibe.writeFile(path, source)
+    local written = vibe.files.write(path, source)
     assert(not written:has_error(), written:has_error() and written:error() or "write failed")
     local project = vibe.project({ path }, { documentation = false, trees = { path } }):value()
     local lines = {}
@@ -473,7 +473,7 @@ void bad() {
     std::wcout << "wide";
 }
 ]]
-local parsed = vibe.parseCpp(coutSource):value()
+local parsed = vibe.cpp.parse(coutSource):value()
 local coutFindings = noCout.check(coutSource, parsed:rootNode())
 assert(#coutFindings == 2, "no-cout findings: " .. #coutFindings)
 assert(coutFindings[1].line == 3 and coutFindings[2].line == 4)

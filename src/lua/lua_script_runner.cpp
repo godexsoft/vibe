@@ -34,10 +34,7 @@ constexpr auto kFindings = "findings";
 constexpr auto kAdd = "add";
 constexpr auto kList = "list";
 constexpr auto kClear = "clear";
-constexpr auto kAddFixit = "addFixit";
 constexpr auto kFixits = "fixits";
-constexpr auto kApplyFixits = "applyFixits";
-constexpr auto kClearFixits = "clearFixits";
 constexpr auto kEdits = "edits";
 constexpr auto kTitle = "title";
 constexpr auto kId = "id";
@@ -128,8 +125,9 @@ LuaScriptRunner::run(FindingSession& findings)
 
         registerVibeApi(sol::state_view(lua_.lua_state()));
         FixitSession fixits;
-        lua_[kVibe][kAddFixit] = [&fixits](sol::table const& spec) { fixits.add(spec); };
-        lua_[kVibe][kFixits] = [&fixits](sol::this_state state) {
+        auto fixitsModule = lua_.create_table();
+        fixitsModule[kAdd] = [&fixits](sol::table const& spec) { fixits.add(spec); };
+        fixitsModule[kList] = [&fixits](sol::this_state state) {
             auto lua = sol::state_view(state);
             auto listed = lua.create_table();
             auto const& fixes = fixits.fixes();
@@ -148,7 +146,7 @@ LuaScriptRunner::run(FindingSession& findings)
 
             return listed;
         };
-        lua_[kVibe][kApplyFixits] = [&fixits](sol::table const& selected) {
+        fixitsModule[kApply] = [&fixits](sol::table const& selected) {
             std::vector<std::size_t> ids;
             for (auto const index : std::views::iota(1uz, selected.size() + 1))
                 ids.push_back(selected.get<std::size_t>(index));
@@ -156,21 +154,22 @@ LuaScriptRunner::run(FindingSession& findings)
             if (auto done = fixits.applySelected(ids); not done.has_value())
                 throw sol::error(done.error());
         };
-        lua_[kVibe][kClearFixits] = [&fixits] { fixits.clear(); };
+        fixitsModule[kClear] = [&fixits] { fixits.clear(); };
         auto findingsModule = lua_.create_table();
         findingsModule[kAdd] = [&](sol::table const& spec) { findings.add(spec, fixits); };
         findingsModule[kList] = [&](sol::this_state state) { return findings.list(state); };
         findingsModule[kClear] = [&] { findings.clear(); };
         lua_[kVibe][kFindings] = findingsModule;
-        lua_[kVibe][kInsert] = [](sol::this_state state, std::string const& file, std::size_t byte, std::string text) {
+        fixitsModule[kInsert] = [](sol::this_state state, std::string const& file, std::size_t byte, std::string text) {
             return sol::state_view(state)
                 .create_table_with(kFile, file, kStartByte, byte, kEndByte, byte, kText, std::move(text));
         };
-        lua_[kVibe][kReplace] =
+        fixitsModule[kReplace] =
             [](
                 sol::this_state state, detail::LuaProject const& project, detail::LuaNode const& node, std::string text
             ) { return replacementTable(state, project, node, node, std::move(text)); };
-        lua_[kVibe][kReplaceSpan] = replacementTable;
+        fixitsModule[kReplaceSpan] = replacementTable;
+        lua_[kVibe][kFixits] = fixitsModule;
         auto spellArguments = lua_.create_table();
         for (auto const& [key, value] : arguments_)
             spellArguments[key] = value;

@@ -7,11 +7,11 @@ function M.files(paths)
     for path in paths:gmatch("[^:]+") do
         dirs[#dirs + 1] = path
     end
-    if #dirs == 0 then vibe.fatal("paths must contain a source directory") end
-    local found = vibe.findFiles(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
-    if found:has_error() then vibe.fatal(found:error()) end
+    if #dirs == 0 then vibe.log.fatal("paths must contain a source directory") end
+    local found = vibe.files.find(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
+    if found:has_error() then vibe.log.fatal(found:error()) end
     local files = found:value()
-    if #files == 0 then vibe.fatal("No C++ files found") end
+    if #files == 0 then vibe.log.fatal("No C++ files found") end
     table.sort(files)
     return files
 end
@@ -31,8 +31,8 @@ end
 -- Parse the files under paths and return them with the merged context.
 function M.context(paths)
     local files = M.files(paths)
-    local processed = vibe.processSources(files, true)
-    if processed:has_error() then vibe.fatal(processed:error()) end
+    local processed = vibe.context.process(files, true)
+    if processed:has_error() then vibe.log.fatal(processed:error()) end
     return files, processed:value()
 end
 

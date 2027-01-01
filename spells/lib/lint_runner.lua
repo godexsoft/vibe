@@ -18,7 +18,7 @@ local byName = {}
 local function invalid(message) return nil, message end
 
 local function discover(baseDir)
-    local found = vibe.findFiles({ baseDir .. "/lib/lint_checks" }, { ".*\\.lua$" })
+    local found = vibe.files.find({ baseDir .. "/lib/lint_checks" }, { ".*\\.lua$" })
     if found:has_error() then return end
     local paths = found:value()
     table.sort(paths)
@@ -87,7 +87,7 @@ local function findFiles(paths)
     if type(paths) ~= "string" then return invalid("paths must be a string") end
     local dirs = split(paths, ":")
     if #dirs == 0 then return invalid("paths must contain a source directory") end
-    local found = vibe.findFiles(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
+    local found = vibe.files.find(dirs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
     if found:has_error() then return invalid(found:error()) end
     return found:value()
 end
@@ -189,26 +189,15 @@ local function sortedUnique(files)
     return result
 end
 
--- The pre-commit hook can run this file with an older image of Vibe. Remove this once the image has vibe.findings.
-local register = vibe.findings and vibe.findings.add
-    or function(finding)
-        local column = finding.column and (":" .. finding.column) or ""
-        vibe.message(
-            "warn",
-            ("%s:%d%s: %s: %s"):format(finding.file, finding.line, column, finding.rule, finding.message)
-        )
-        if finding.fix then vibe.addFixit(finding.fix) end
-    end
-
 local function emit(check, findings, suppressed)
     local count = 0
     for _, finding in ipairs(findings) do
         if not suppressed(finding.file, finding.line, check.name) then
-            register(finding)
+            vibe.findings.add(finding)
             count = count + 1
         end
     end
-    vibe.message("info", ("%s: %d finding(s)"):format(check.name, count))
+    vibe.log.info(("%s: %d finding(s)"):format(check.name, count))
     return count > 0
 end
 
@@ -262,9 +251,9 @@ end
 function M.run(options)
     options = options or {}
     local args = vibe.args or {}
-    if discoveryError then vibe.fatal(discoveryError) end
+    if discoveryError then vibe.log.fatal(discoveryError) end
     local enabled, selectionError = M.select_checks(options.checks or args.checks or "*")
-    if not enabled then vibe.fatal(selectionError) end
+    if not enabled then vibe.log.fatal(selectionError) end
     local needs = { tree = false, documentation = false, groupDocs = false, flow = false }
     local flowCount = 0
     for _, check in ipairs(enabled) do
@@ -274,35 +263,34 @@ function M.run(options)
         if check.flow then flowCount = flowCount + 1 end
     end
     if flowCount > 1 and args.report then
-        vibe.fatal("Use optional_report and move_report when both flow checks run")
+        vibe.log.fatal("Use optional_report and move_report when both flow checks run")
     end
 
     local paths = args.paths or options.paths or "src"
     local roots = args.files and {} or split(paths, ":")
     local scanned, scanError
     if args.files then
-        local contents = vibe.readFile(args.files)
-        if contents:has_error() then vibe.fatal(contents:error()) end
+        local contents = vibe.files.read(args.files)
+        if contents:has_error() then vibe.log.fatal(contents:error()) end
         scanned = split(contents:value(), "\n")
     else
         scanned, scanError = findFiles(paths)
-        if not scanned then vibe.fatal(scanError) end
+        if not scanned then vibe.log.fatal(scanError) end
     end
     scanned = sortedUnique(removeExcluded(scanned, args.exclude))
-    if #scanned == 0 then vibe.fatal("No C++ files to check") end
+    if #scanned == 0 then vibe.log.fatal("No C++ files to check") end
 
     -- Each check gets the scanned files that none of its ignore rules match.
     -- ignores=off runs every check on every scanned file.
     local ignores, ignoreError = M.active_ignores(args.ignores ~= "off" and options.ignores or nil, roots)
-    if not ignores then vibe.fatal(ignoreError) end
+    if not ignores then vibe.log.fatal(ignoreError) end
     for _, rule in ipairs(ignores) do
         local count = 0
         for _, file in ipairs(scanned) do
             if ignored(file, rule) then count = count + 1 end
         end
         if count > 0 then
-            vibe.message(
-                "info",
+            vibe.log.info(
                 ("Ignoring %d file(s) under %s for %s"):format(
                     count,
                     table.concat(rule.paths, ", "),
@@ -329,7 +317,7 @@ function M.run(options)
     end
     used = sortedUnique(used)
     if #used == 0 then
-        vibe.fatal("Ignore rules in spells/lint.lua skip every scanned file; pass ignores=off to check them")
+        vibe.log.fatal("Ignore rules in spells/lint.lua skip every scanned file; pass ignores=off to check them")
     end
 
     -- Only files some check reads are parsed; symbol files and discovered includes only inform lookup.
@@ -341,16 +329,16 @@ function M.run(options)
         if args.symbols then
             local directories = split(args.symbols, ":")
             for index, directory in ipairs(directories) do
-                directories[index] = vibe.absolutePath(directory)
+                directories[index] = vibe.files.absolute(directory)
             end
             local symbols, symbolError = findFiles(table.concat(directories, ":"))
-            if not symbols then vibe.fatal(symbolError) end
+            if not symbols then vibe.log.fatal(symbolError) end
             -- Findings must name the files as the caller did, and files are merged in the order of their names.
             local named = {}
             for _, file in ipairs(used) do
-                named[vibe.absolutePath(file)] = true
+                named[vibe.files.absolute(file)] = true
             end
-            local here = used[1]:sub(1, 1) ~= "/" and vibe.absolutePath(".") .. "/" or ""
+            local here = used[1]:sub(1, 1) ~= "/" and vibe.files.absolute(".") .. "/" or ""
             for _, symbol in ipairs(symbols) do
                 if not named[symbol] then
                     sources[#sources + 1] = symbol:sub(1, #here) == here and symbol:sub(#here + 1) or symbol
@@ -365,7 +353,7 @@ function M.run(options)
         distributeGroupDocs = needs.groupDocs,
         trees = needs.tree and sortedUnique(treeFiles) or false,
     })
-    if result:has_error() then vibe.fatal(result:error()) end
+    if result:has_error() then vibe.log.fatal(result:error()) end
     local project = result:value()
 
     local suppressionRules, suppressionIssues = {}, {}
@@ -396,33 +384,31 @@ function M.run(options)
             targetSet[target] = true
         end
         if #targets == 0 then
-            vibe.message("info", ("%s: every file is ignored"):format(check.name))
+            vibe.log.info(("%s: every file is ignored"):format(check.name))
         else
             local plugin = dofile(check.path)
-            local originalMessage = vibe.message
-            local originalAddFixit = vibe.addFixit
+            local log, warn, reportError = vibe.log, vibe.log.warn, vibe.log.error
+            local originalAddFixit = vibe.fixits.add
             local warnings, errors = 0, 0
-            vibe.message = function(level, message)
-                if level == "warn" then
-                    local file, line = message:match("^(.-):(%d+):")
-                    if file and suppressed(file, tonumber(line), check.name) then return end
-                    warnings = warnings + 1
-                elseif level == "error" then
-                    errors = errors + 1
-                end
-                return originalMessage(level, message)
+            log.warn = function(text)
+                local file, line = text:match("^(.-):(%d+):")
+                if file and suppressed(file, tonumber(line), check.name) then return end
+                warnings = warnings + 1
+                warn(text)
             end
-            if originalAddFixit then
-                vibe.addFixit = function(fix)
-                    for _, edit in ipairs(fix.edits or {}) do
-                        if edit.file and edit.startByte then
-                            local prefix = project:source(edit.file):sub(1, edit.startByte)
-                            local _, lines = prefix:gsub("\n", "")
-                            if suppressed(edit.file, lines + 1, check.name) then return end
-                        end
+            log.error = function(text)
+                errors = errors + 1
+                reportError(text)
+            end
+            vibe.fixits.add = function(fix)
+                for _, edit in ipairs(fix.edits or {}) do
+                    if edit.file and edit.startByte then
+                        local prefix = project:source(edit.file):sub(1, edit.startByte)
+                        local _, lines = prefix:gsub("\n", "")
+                        if suppressed(edit.file, lines + 1, check.name) then return end
                     end
-                    return originalAddFixit(fix)
                 end
+                return originalAddFixit(fix)
             end
             local ok, result = pcall(plugin.run, {
                 args = checkArgs,
@@ -432,8 +418,8 @@ function M.run(options)
                 declarations = function() return declarations(project, targets) end,
                 baseDir = check.baseDir,
             })
-            vibe.message = originalMessage
-            vibe.addFixit = originalAddFixit
+            log.warn, log.error = warn, reportError
+            vibe.fixits.add = originalAddFixit
             if not ok then error(result) end
             if result == false then
                 found = warnings > 0 or errors > 0 or found
@@ -447,11 +433,11 @@ function M.run(options)
             suppressionRules[file], suppressionIssues[file] = nolint.parse(project:source(file))
         end
         for _, issue in ipairs(suppressionIssues[file]) do
-            register({ file = file, line = issue.line, rule = "nolint", message = issue.message })
+            vibe.findings.add({ file = file, line = issue.line, rule = "nolint", message = issue.message })
             found = true
         end
     end
-    vibe.message("info", ("Ran %d check(s) on %d files"):format(#enabled, #used))
+    vibe.log.info(("Ran %d check(s) on %d files"):format(#enabled, #used))
     return not found
 end
 

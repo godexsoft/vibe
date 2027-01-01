@@ -45,7 +45,7 @@ function M.run(env)
         checkedComments[key] = true
         local source = sourceCache[location.file]
         if not source then
-            source = vibe.readFile(location.file):value()
+            source = vibe.files.read(location.file):value()
             sourceCache[location.file] = source
         end
         local comment = source:sub(location.start.byte + 1, location["end"].byte)
@@ -176,12 +176,11 @@ function M.run(env)
         return a.message < b.message
     end)
     for _, issue in ipairs(issues) do
-        vibe.message(
-            "warn",
+        vibe.log.warn(
             string.format("%s:%d:%d: %s: %s", issue.file, issue.line, issue.column, issue.name, issue.message)
         )
     end
-    vibe.message("info", string.format("Scanned %d files; found %d broken documentation item(s)", #files, #issues))
+    vibe.log.info(string.format("Scanned %d files; found %d broken documentation item(s)", #files, #issues))
     return #issues == 0
 end
 

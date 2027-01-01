@@ -1,6 +1,6 @@
 local checker = dofile(".spells/lib/explicit_presence.lua")
 local file = "tests/fixtures/explicit_presence/conditions.cpp"
-local source = vibe.readFile(file):value()
+local source = vibe.files.read(file):value()
 local project = vibe.project({ file }, { documentation = false, trees = true }):value()
 
 local expected = {}

@@ -68,7 +68,7 @@ local function position(source, byte)
 end
 
 -- The path of a file as findings name it: relative to the working directory when it is below it.
-local root = vibe.absolutePath(".")
+local root = vibe.files.absolute(".")
 local rootOfUris -- The editor's name for the same directory, which can differ by a symbolic link.
 local function below(path, directory) return path:sub(1, #directory + 1) == directory .. "/" end
 local function relative(path) return below(path, root) and path:sub(#root + 2) or path end
@@ -81,10 +81,10 @@ end
 local patterns = { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" }
 local directories = {}
 for directory in (vibe.args.paths or "src"):gmatch("[^:]+") do
-    directory = vibe.absolutePath(directory)
-    local found = vibe.findFiles({ directory }, patterns)
+    directory = vibe.files.absolute(directory)
+    local found = vibe.files.find({ directory }, patterns)
     if found:has_error() then
-        vibe.message("warn", found:error())
+        vibe.log.warn(found:error())
     else
         directories[#directories + 1] = directory
     end
@@ -109,9 +109,9 @@ local function sharedProject(targets, options)
         listed[file] = true
     end
     for file in pairs(open) do
-        if not vibe.readFile(file):has_error() then listed[file] = true end
+        if not vibe.files.read(file):has_error() then listed[file] = true end
     end
-    for _, file in ipairs(#directories > 0 and vibe.findFiles(directories, patterns):value() or {}) do
+    for _, file in ipairs(#directories > 0 and vibe.files.find(directories, patterns):value() or {}) do
         listed[relative(file)] = true
     end
     -- A relic is only used for the same files in the same order, whichever of them was opened first.
@@ -152,7 +152,7 @@ local function refresh()
     live.isScanned, live.isSaved = true, false
     local result = live.project:update(files)
     if result:has_error() then
-        vibe.message("error", result:error())
+        vibe.log.error(result:error())
         live = nil
     end
     if not live or result:value().declarationsChanged then
@@ -176,7 +176,7 @@ end
 local function check(file)
     if not open[file] then return end
     fixes[file], linted[file] = {}, nil
-    local read = vibe.readFile(file)
+    local read = vibe.files.read(file)
     if read:has_error() then return publish(file, array({})) end
     local source = read:value()
     local lines = {}
@@ -184,8 +184,8 @@ local function check(file)
         lines[#lines + 1] = text
     end
     local list = os.tmpname()
-    vibe.writeFile(list, file)
-    local message, status, fatal = vibe.message, vibe.status, vibe.fatal
+    vibe.files.write(list, file)
+    local log = vibe.log
     vibe.project = sharedProject
     local diagnostics, failure = array({}), nil
     local function diagnose(line, column, text)
@@ -201,35 +201,36 @@ local function check(file)
             },
         }
     end
-    vibe.status = function() end
+    local function ignore() end
+    vibe.log = { info = ignore, error = ignore, status = ignore }
     -- Some checks still report through messages.
-    vibe.message = function(level, text)
+    vibe.log.warn = function(text)
         local at, line, rest = text:match("^(.-):(%d+):(.*)")
-        if level ~= "warn" or at ~= file then return end
+        if at ~= file then return end
         local column, tail = rest:match("^(%d+):(.*)")
         diagnose(tonumber(line), tonumber(column), (tail or rest):match("^%s*(.*)"))
     end
-    vibe.fatal = function(text)
+    vibe.log.fatal = function(text)
         failure = text
         error(text, 0)
     end
-    vibe.clearFixits()
+    vibe.fixits.clear()
     vibe.findings.clear()
     vibe.args.files = list
     local ok, problem = pcall(dofile, lint)
-    vibe.message, vibe.status, vibe.fatal, vibe.project = message, status, fatal, openProject
+    vibe.log, vibe.project = log, openProject
     os.remove(list)
     local findings = vibe.findings.list()
     vibe.findings.clear()
     linted[file] = live and live.project:source(file)
     if not ok then
-        message("error", tostring(failure or problem))
+        vibe.log.error(tostring(failure or problem))
         return
     end
     for _, finding in ipairs(findings) do
         if finding.file == file then diagnose(finding.line, finding.column, finding.rule .. ": " .. finding.message) end
     end
-    for _, fix in ipairs(vibe.fixits()) do
+    for _, fix in ipairs(vibe.fixits.list()) do
         local edits = array({})
         for _, edit in ipairs(fix.edits) do
             edits[#edits + 1] = {
@@ -245,7 +246,7 @@ end
 
 local function tryCheck(file)
     local ok, problem = pcall(check, file)
-    if not ok then vibe.message("error", tostring(problem)) end
+    if not ok then vibe.log.error(tostring(problem)) end
 end
 
 local function codeActions(uri, range)
@@ -303,7 +304,7 @@ end
 
 -- Take every event that is already there before linting, so that several saves need one run.
 local saveAfter = tonumber(vibe.args.save_after or 30)
-if not saveAfter then vibe.fatal("save_after must be a number of seconds") end
+if not saveAfter then vibe.log.fatal("save_after must be a number of seconds") end
 local isRunning = true
 while isRunning do
     local isScanDue = live and not live.isScanned
@@ -333,7 +334,7 @@ while isRunning do
             local file = relative(path)
             touched[file] = true
             -- This also reports what the editor saved and what was checked since.
-            local read = open[file] and vibe.readFile(file)
+            local read = open[file] and vibe.files.read(file)
             if read and (read:has_error() or read:value() ~= linted[file]) then enqueue(file, true) end
         end
     else

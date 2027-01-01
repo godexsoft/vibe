@@ -141,7 +141,7 @@ end
 -- Render a page template, turn GitHub alerts into asides, and add the scripts.
 local function render(template, data)
     data.displayRootNamespace = displayRootNamespace
-    local html = vibe.renderCachedTemplateFile(templateDir .. template .. ".html", data):value()
+    local html = vibe.templates.renderCached(templateDir .. template .. ".html", data):value()
     return addScripts(template, renderMarkdownAlerts(html), data.rootPrefix)
 end
 
@@ -156,16 +156,16 @@ local stageStarted, stageName = runStarted, nil
 -- Start a named stage: report how long the previous one took and show the new one as status.
 local function timedStatus(name)
     local now = vibe.monotonicSeconds()
-    if stageName then vibe.message("info", string.format("HTML timing: %s: %.2f s", stageName, now - stageStarted)) end
+    if stageName then vibe.log.info(string.format("HTML timing: %s: %.2f s", stageName, now - stageStarted)) end
     stageStarted, stageName = now, name
-    vibe.status("HTML", name)
+    vibe.log.status("HTML", name)
 end
 
 -- Report the last stage and the total time.
 local function finishTiming()
     local now = vibe.monotonicSeconds()
-    vibe.message("info", string.format("HTML timing: %s: %.2f s", stageName, now - stageStarted))
-    vibe.message("info", string.format("HTML timing: Total: %.2f s", now - runStarted))
+    vibe.log.info(string.format("HTML timing: %s: %.2f s", stageName, now - stageStarted))
+    vibe.log.info(string.format("HTML timing: Total: %.2f s", now - runStarted))
 end
 
 -- C++ sources and Markdown, minus the site templates. The project root defaults to the first input
@@ -175,12 +175,12 @@ local dirs = {}
 for dir in inputs:gmatch("[^:]+") do
     dirs[#dirs + 1] = dir
 end
-if #dirs == 0 then vibe.fatal("paths must contain a source directory") end
-local files = vibe.findFiles(dirs, patterns)
-if files:has_error() then vibe.fatal(files:error()) end
+if #dirs == 0 then vibe.log.fatal("paths must contain a source directory") end
+local files = vibe.files.find(dirs, patterns)
+if files:has_error() then vibe.log.fatal(files:error()) end
 files = files:value()
-if #files == 0 then vibe.fatal("No source files found") end
-local firstInputIsProjectRoot = not vibe.readFile(dirs[1] .. "/README.md"):has_error()
+if #files == 0 then vibe.log.fatal("No source files found") end
+local firstInputIsProjectRoot = not vibe.files.read(dirs[1] .. "/README.md"):has_error()
 local rootDir = args.root or (firstInputIsProjectRoot and dirs[1] or (dirs[1] .. "/.."))
 local rootAbsolute = absolutePath(rootDir)
 
@@ -233,21 +233,23 @@ local function shortHash(value)
 end
 
 -- Project Markdown becomes authored pages.
-local markdownFiles = vibe.findFiles({ rootDir }, { ".*\\.(md|markdown)$" })
-if markdownFiles:has_error() then vibe.fatal(markdownFiles:error()) end
+local markdownFiles = vibe.files.find({ rootDir }, { ".*\\.(md|markdown)$" })
+if markdownFiles:has_error() then vibe.log.fatal(markdownFiles:error()) end
 markdownFiles = markdownFiles:value()
 local excludedMarkdown = {}
 do
     local settingsPath = rootDir .. "/.spells/doc-settings.lua"
     local settingsFile, settingsError = loadfile(settingsPath)
-    if not settingsFile and not vibe.readFile(settingsPath):has_error() then vibe.fatal(settingsError) end
+    if not settingsFile and not vibe.files.read(settingsPath):has_error() then vibe.log.fatal(settingsError) end
     local settings = settingsFile and settingsFile() or {}
-    if type(settings) ~= "table" then vibe.fatal(".spells/doc-settings.lua must return a table") end
+    if type(settings) ~= "table" then vibe.log.fatal(".spells/doc-settings.lua must return a table") end
     if settings.exclude_markdown ~= nil and type(settings.exclude_markdown) ~= "table" then
-        vibe.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
+        vibe.log.fatal(".spells/doc-settings.lua exclude_markdown must be a list")
     end
     for _, path in ipairs(settings.exclude_markdown or {}) do
-        if type(path) ~= "string" then vibe.fatal(".spells/doc-settings.lua exclude_markdown must contain paths") end
+        if type(path) ~= "string" then
+            vibe.log.fatal(".spells/doc-settings.lua exclude_markdown must contain paths")
+        end
     end
     local configuredExclusions = args.exclude_markdown ~= nil and args.exclude_markdown
         or table.concat(settings.exclude_markdown or {}, ":")
@@ -283,7 +285,7 @@ end
 timedStatus(string.format("Loading %d files", #files))
 local project =
     vibe.project(files, { trees = files, distributeGroupDocs = true, markdownRoot = rootAbsolute, root = rootDir })
-if project:has_error() then vibe.fatal(project:error()) end
+if project:has_error() then vibe.log.fatal(project:error()) end
 project = project:value()
 local context = project:context()
 timedStatus("Preparing page data")
@@ -502,7 +504,7 @@ for _, file in ipairs(files) do
     end
 end
 local extraSource = rootAbsolute .. "/.github/scripts/levelization"
-if not vibe.readFile(extraSource):has_error() and not sourcePages[extraSource] then
+if not vibe.files.read(extraSource):has_error() and not sourcePages[extraSource] then
     local url = sourceRoute(extraSource)
     sourcePages[extraSource] = url
     sourcePages[normalizePath(extraSource)] = url
@@ -538,10 +540,10 @@ local function addImage(image)
     local source = directory .. "/" .. urlPath
     local destination = copiedImages[source]
     if not destination then
-        local contents = vibe.readFile(source)
+        local contents = vibe.files.read(source)
         if contents:has_error() then
             local line = image.location.start and image.location.start.line or 0
-            vibe.message("warn", ("%s:%d: image '%s' not found"):format(file, line, url))
+            vibe.log.warn(("%s:%d: image '%s' not found"):format(file, line, url))
             return
         end
         imageCount = imageCount + 1
@@ -585,11 +587,11 @@ for _, category in ipairs({
     end
 end
 -- Frozen tables are shared with the parallel template renderer without copying.
-local frozenSourcePages = vibe.freezeTable(sourcePages)
-local frozenTypeDeclarations = vibe.freezeTable(context.typeDeclarations or empty)
+local frozenSourcePages = vibe.templates.freeze(sourcePages)
+local frozenTypeDeclarations = vibe.templates.freeze(context.typeDeclarations or empty)
 local shared = {
     sourcePages = frozenSourcePages,
-    markdownPagePaths = vibe.freezeTable(context.markdownPagePaths or empty),
+    markdownPagePaths = vibe.templates.freeze(context.markdownPagePaths or empty),
     documentationImageUrls = imageUrls,
 }
 
@@ -1365,11 +1367,11 @@ local function rewriteLinks(html, origin)
             if target:sub(1, #rootAbsolute + 1) ~= rootAbsolute .. "/" then return "href=\"" .. href .. "\"" end
             local url = sourcePages[target]
             if not url then
-                local contents = vibe.readFile(target)
+                local contents = vibe.files.read(target)
                 local basename = path:gsub("^%./", "")
                 if contents:has_error() and not basename:find("/", 1, true) then
                     local rootTarget = rootAbsolute .. "/" .. basename
-                    local rootContents = vibe.readFile(rootTarget)
+                    local rootContents = vibe.files.read(rootTarget)
                     if not rootContents:has_error() then
                         target, contents = rootTarget, rootContents
                         url = sourcePages[target]
@@ -1401,7 +1403,7 @@ do
     local processed = {}
 
     local function discoverMarkdown(file)
-        local contents = vibe.readFile(file)
+        local contents = vibe.files.read(file)
         if not contents:has_error() then
             local page = {
                 id = "",
@@ -1409,15 +1411,13 @@ do
                 location = { file = file },
                 documentation = { description = contents:value() },
             }
-            local html = vibe.renderTemplate(
-                "{{ renderMarkdownPage(item, sourcePages, markdownPagePaths, documentationImageUrls) }}",
-                {
+            local html = vibe.templates
+                .render("{{ renderMarkdownPage(item, sourcePages, markdownPagePaths, documentationImageUrls) }}", {
                     item = page,
                     sourcePages = frozenSourcePages,
                     markdownPagePaths = shared.markdownPagePaths,
                     documentationImageUrls = imageUrls,
-                }
-            )
+                })
                 :value()
             rewriteLinks(html, file)
         end
@@ -1433,50 +1433,50 @@ do
 end
 -- Source page rendering may now read this route map without adding to it.
 sourceRoutesFrozen = true
-frozenSourcePages = vibe.freezeTable(sourcePages)
+frozenSourcePages = vibe.templates.freeze(sourcePages)
 shared.sourcePages = frozenSourcePages
 
 -- Static assets are copied as they are.
-write("site.css", vibe.readFile(templateDir .. "site.css"):value())
-write("kind-icons.js", vibe.readFile(templateDir .. "kind-icons.js"):value())
-write("prism-cpp.min.js", vibe.readFile(templateDir .. "vendor/prism-cpp.min.js"):value())
-write("prism-extra-languages.min.js", vibe.readFile(templateDir .. "vendor/prism-extra-languages.min.js"):value())
-write("prism-license.txt", vibe.readFile(templateDir .. "vendor/prism-license.txt"):value())
-write("cytoscape.min.js", vibe.readFile(templateDir .. "vendor/cytoscape-3.35.0.min.js"):value())
-write("cytoscape-license.txt", vibe.readFile(templateDir .. "vendor/cytoscape-license.txt"):value())
-write("relationships.js", vibe.readFile(templateDir .. "relationships.js"):value())
-write("graph-search.js", vibe.readFile(templateDir .. "graph-search.js"):value())
-write("relationships.html", vibe.readFile(templateDir .. "relationships.html"):value())
-write("usage.html", vibe.readFile(templateDir .. "usage.html"):value())
-write("usage.js", vibe.readFile(templateDir .. "usage.js"):value())
-write("function-paths.html", vibe.readFile(templateDir .. "function-paths.html"):value())
-write("function-paths.js", vibe.readFile(templateDir .. "function-paths.js"):value())
-write("callgraph-details.js", vibe.readFile(templateDir .. "callgraph-details.js"):value())
-write("inline-callgraph.js", vibe.readFile(templateDir .. "inline-callgraph.js"):value())
-write("namespace-map.js", vibe.readFile(templateDir .. "namespace-map.js"):value())
-write("namespace-map.html", vibe.readFile(templateDir .. "namespace-map.html"):value())
-write("code-highlighting.js", vibe.readFile(templateDir .. "code-highlighting.js"):value())
-write("entity.css", vibe.readFile(templateDir .. "entity.css"):value())
+write("site.css", vibe.files.read(templateDir .. "site.css"):value())
+write("kind-icons.js", vibe.files.read(templateDir .. "kind-icons.js"):value())
+write("prism-cpp.min.js", vibe.files.read(templateDir .. "vendor/prism-cpp.min.js"):value())
+write("prism-extra-languages.min.js", vibe.files.read(templateDir .. "vendor/prism-extra-languages.min.js"):value())
+write("prism-license.txt", vibe.files.read(templateDir .. "vendor/prism-license.txt"):value())
+write("cytoscape.min.js", vibe.files.read(templateDir .. "vendor/cytoscape-3.35.0.min.js"):value())
+write("cytoscape-license.txt", vibe.files.read(templateDir .. "vendor/cytoscape-license.txt"):value())
+write("relationships.js", vibe.files.read(templateDir .. "relationships.js"):value())
+write("graph-search.js", vibe.files.read(templateDir .. "graph-search.js"):value())
+write("relationships.html", vibe.files.read(templateDir .. "relationships.html"):value())
+write("usage.html", vibe.files.read(templateDir .. "usage.html"):value())
+write("usage.js", vibe.files.read(templateDir .. "usage.js"):value())
+write("function-paths.html", vibe.files.read(templateDir .. "function-paths.html"):value())
+write("function-paths.js", vibe.files.read(templateDir .. "function-paths.js"):value())
+write("callgraph-details.js", vibe.files.read(templateDir .. "callgraph-details.js"):value())
+write("inline-callgraph.js", vibe.files.read(templateDir .. "inline-callgraph.js"):value())
+write("namespace-map.js", vibe.files.read(templateDir .. "namespace-map.js"):value())
+write("namespace-map.html", vibe.files.read(templateDir .. "namespace-map.html"):value())
+write("code-highlighting.js", vibe.files.read(templateDir .. "code-highlighting.js"):value())
+write("entity.css", vibe.files.read(templateDir .. "entity.css"):value())
 -- Source pages render in parallel and are written before the reference pages.
 timedStatus("Preparing source pages")
 local sourceJobs, sourceIncludes = {}, {}
 for _, source in ipairs(sourceFiles) do
-    local contents = vibe.readFile(source.file)
-    if contents:has_error() then vibe.fatal(contents:error()) end
+    local contents = vibe.files.read(source.file)
+    if contents:has_error() then vibe.log.fatal(contents:error()) end
     local job = sourceData(source.file, contents:value(), source.url)
     sourceIncludes[normalizePath(source.file)] = job.includes
     sourceJobs[#sourceJobs + 1] = job
 end
 timedStatus(string.format("Rendering %d source pages", #sourceJobs))
-local sourcePagesHtml = vibe.renderTemplatesParallel(templateDir .. "source.html", sourceJobs)
-if sourcePagesHtml:has_error() then vibe.fatal(sourcePagesHtml:error()) end
+local sourcePagesHtml = vibe.templates.renderAll(templateDir .. "source.html", sourceJobs)
+if sourcePagesHtml:has_error() then vibe.log.fatal(sourcePagesHtml:error()) end
 sourcePagesHtml = sourcePagesHtml:value()
 for index, source in ipairs(sourceFiles) do
     write(source.url, addScripts("source", sourcePagesHtml[index], sourceJobs[index].rootPrefix))
 end
 timedStatus(string.format("Writing %d source pages and assets", #pendingWrites))
-local sourceWriteResult = vibe.writeFilesParallel(pendingWrites)
-if sourceWriteResult:has_error() then vibe.fatal(sourceWriteResult:error()) end
+local sourceWriteResult = vibe.files.writeAll(pendingWrites)
+if sourceWriteResult:has_error() then vibe.log.fatal(sourceWriteResult:error()) end
 pendingWrites = {}
 timedStatus("Preparing reference page data")
 -- File pages list the entities declared in the file and its include relationships.
@@ -2814,7 +2814,7 @@ namespaceGraph[#namespaceGraph + 1] = "]};"
 write("namespace-map-data.js", table.concat(namespaceGraph, "\n"))
 timedStatus("Building symbol listings")
 -- Listing pages for symbols without a page of their own: functions, variables, aliases, enums, macros, files, modules.
-write("site.js", vibe.readFile(templateDir .. "site.js"):value())
+write("site.js", vibe.files.read(templateDir .. "site.js"):value())
 for _, category in ipairs(symbolCategories) do
     local entries = {}
     for _, symbol in ipairs(globalSymbols) do
@@ -2874,7 +2874,7 @@ overview.categories[#overview.categories + 1] = {
 }
 -- The overview page shows the README, reusing its parsed page when the README was scanned.
 local readmePath = shared.readmePath
-local readme = vibe.readFile(readmePath)
+local readme = vibe.files.read(readmePath)
 if not readme:has_error() then
     local readmeAbsolute = absolutePath(readmePath)
     for _, page in ipairs(context.pages) do
@@ -2898,13 +2898,13 @@ if not readme:has_error() then
 end
 write("index.html", rewriteLinks(render("index", overview), readmePath))
 timedStatus(string.format("Writing %d reference pages and assets", #pendingWrites))
-local writeResult = vibe.writeFilesParallel(pendingWrites)
-if writeResult:has_error() then vibe.fatal(writeResult:error()) end
+local writeResult = vibe.files.writeAll(pendingWrites)
+if writeResult:has_error() then vibe.log.fatal(writeResult:error()) end
 
 -- Remove files the previous build listed in its manifest that this build no longer
 -- writes, such as pages of renamed symbols. Files Vibe did not write are left alone.
 local manifestPath = output .. "/.generated-files"
-local previousManifest = vibe.readFile(manifestPath)
+local previousManifest = vibe.files.read(manifestPath)
 if not previousManifest:has_error() then
     for path in previousManifest:value():gmatch("[^\n]+") do
         if not writtenPaths[path] and path:sub(1, 1) ~= "/" and not path:find("..", 1, true) then
@@ -2921,11 +2921,10 @@ local manifest = {}
 for path in sortedPairs(writtenPaths) do
     manifest[#manifest + 1] = path
 end
-local manifestResult = vibe.writeFile(manifestPath, table.concat(manifest, "\n") .. "\n")
-if manifestResult:has_error() then vibe.fatal(manifestResult:error()) end
+local manifestResult = vibe.files.write(manifestPath, table.concat(manifest, "\n") .. "\n")
+if manifestResult:has_error() then vibe.log.fatal(manifestResult:error()) end
 finishTiming()
-vibe.message(
-    "info",
+vibe.log.info(
     "Generated " .. #classRows .. " class hierarchy rows and " .. #context.pages .. " authored pages in " .. output
 )
 return true

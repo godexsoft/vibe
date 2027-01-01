@@ -438,7 +438,7 @@ sol::object
 run(sol::table const& spec, sol::this_state state)
 {
     static constexpr auto kVibeTuiRunNeedsAnInteractiveTerminal =
-        "vibe.tui.run needs an interactive terminal; check vibe.isInteractive() first";
+        "vibe.tui.run needs an interactive terminal; check vibe.tui.isInteractive() first";
     static constexpr auto kView = "view";
     static constexpr auto kUpdate = "update";
     static constexpr auto kVibeTuiRunNeedsViewAndUpdate = "vibe.tui.run needs view and update functions";
@@ -535,8 +535,10 @@ createTuiTable(sol::state_view lua)
     static constexpr auto kQuit = "quit";
     static constexpr auto kRender = "render";
     static constexpr auto kRun = "run";
+    static constexpr auto kIsInteractive = "isInteractive";
 
     auto tui = lua.create_table();
+    tui[kIsInteractive] = output::isInteractive;
     tui[kText] = [](sol::this_state state, std::string const& text, sol::object const& style) {
         return sol::state_view(state).create_table_with(kKind, kText, kText, text, kStyle, style);
     };

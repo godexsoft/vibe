@@ -4,13 +4,13 @@
 local useAfterMove = dofile("spells/lib/use_after_move.lua")
 local expectations = dofile("tests/lib/fixture_expectations.lua")
 
-local fixtures = vibe.findFiles({ "tests/fixtures/use_after_move" }, { ".*\\.cpp$" }):value()
+local fixtures = vibe.files.find({ "tests/fixtures/use_after_move" }, { ".*\\.cpp$" }):value()
 table.sort(fixtures)
 assert(#fixtures > 0, "no use-after-move fixtures found")
 
 local totals = expectations.totals()
 for _, file in ipairs(fixtures) do
-    local source = vibe.readFile(file):value()
+    local source = vibe.files.read(file):value()
     local project = vibe.project({ targets = { file }, discover = "includes" }, { documentation = false, trees = true })
         :value()
     local options = { assertCalls = "assert,ASSERT,PROJECT_ASSERT,BOOST_ASSERT" }

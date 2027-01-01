@@ -1,6 +1,6 @@
 -- project:parallel runs a module's worker on each item on worker threads and returns plain results in item order.
 local module = "tests/lib/parallel_worker.lua"
-local fixtures = vibe.findFiles({ "tests/fixtures/optional_access" }, { ".*\\.cpp$" }):value()
+local fixtures = vibe.files.find({ "tests/fixtures/optional_access" }, { ".*\\.cpp$" }):value()
 table.sort(fixtures)
 assert(#fixtures > 1, "no optional-access fixtures found")
 local project = vibe.project(fixtures, { documentation = false, trees = true }):value()

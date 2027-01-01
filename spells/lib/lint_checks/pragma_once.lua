@@ -92,8 +92,8 @@ function M.run(env)
                             local opening = bodyFirst < closing and starts[bodyFirst] or starts[closing]
                             local pragma = "#pragma once" .. newline
                             if bodyLast >= bodyFirst then pragma = pragma .. newline end
-                            if vibe.addFixit then
-                                vibe.addFixit({
+                            if vibe.fixits then
+                                vibe.fixits.add({
                                     title = "Replace include guard with #pragma once",
                                     edits = {
                                         {
@@ -115,10 +115,10 @@ function M.run(env)
                     end
                 end
             end
-            if first ~= "#pragma once" and not convertedGuard and vibe.addFixit then
-                vibe.addFixit({
+            if first ~= "#pragma once" and not convertedGuard and vibe.fixits then
+                vibe.fixits.add({
                     title = "Insert #pragma once",
-                    edits = { vibe.insert(file, 0, "#pragma once" .. newline .. newline) },
+                    edits = { vibe.fixits.insert(file, 0, "#pragma once" .. newline .. newline) },
                 })
             end
         end

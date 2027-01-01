@@ -9,8 +9,8 @@ local files = util.files(args.paths or "src")
 local rules = {}
 if args.rules then
     local loaded, value = pcall(dofile, args.rules)
-    if not loaded then vibe.fatal(value) end
-    if type(value) ~= "table" then vibe.fatal("rules file must return a table") end
+    if not loaded then vibe.log.fatal(value) end
+    if type(value) ~= "table" then vibe.log.fatal("rules file must return a table") end
     rules = value
 end
 
@@ -45,10 +45,10 @@ local edges, findings = {}, {}
 local root
 if args.root then
     local pwd, pwdError = io.popen("pwd -P")
-    if not pwd then vibe.fatal(pwdError or "Could not determine the working directory") end
+    if not pwd then vibe.log.fatal(pwdError or "Could not determine the working directory") end
     local cwd = pwd:read("*l")
     pwd:close()
-    if not cwd then vibe.fatal("Could not determine the working directory") end
+    if not cwd then vibe.log.fatal("Could not determine the working directory") end
     root = normalize((args.root:sub(1, 1) == "/" and "" or cwd .. "/") .. args.root)
 end
 
@@ -73,7 +73,7 @@ end
 -- Walk every #include the scan resolved to a project file, record module edges, and report level, forbid, and
 -- private-include violations.
 local projectResult = vibe.project(files, { documentation = false })
-if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+if projectResult:has_error() then vibe.log.fatal(projectResult:error()) end
 local project = projectResult:value()
 for _, scanned in ipairs(project:context({ categories = { "files" } }).files) do
     local file = scanned.name
@@ -161,16 +161,16 @@ end
 -- Write a snapshot of all findings, or report those missing from the allowlist.
 local keys = sortedKeys(findings)
 if args.snapshot then
-    local written = vibe.writeFile(args.snapshot, table.concat(keys, "\n") .. "\n")
-    if written:has_error() then vibe.fatal(written:error()) end
-    vibe.message("info", string.format("Saved %d architecture findings to %s", #keys, args.snapshot))
+    local written = vibe.files.write(args.snapshot, table.concat(keys, "\n") .. "\n")
+    if written:has_error() then vibe.log.fatal(written:error()) end
+    vibe.log.info(string.format("Saved %d architecture findings to %s", #keys, args.snapshot))
     return true
 end
 
 local allowed = {}
 if args.allowlist then
-    local read = vibe.readFile(args.allowlist)
-    if read:has_error() then vibe.fatal(read:error()) end
+    local read = vibe.files.read(args.allowlist)
+    if read:has_error() then vibe.log.fatal(read:error()) end
     for key in read:value():gmatch("[^\r\n]+") do
         allowed[key] = true
     end
@@ -180,7 +180,7 @@ local new, resolved = 0, 0
 for _, key in ipairs(keys) do
     if not allowed[key] then
         new = new + 1
-        vibe.message("warn", findings[key])
+        vibe.log.warn(findings[key])
     end
 end
 
@@ -188,5 +188,5 @@ for key in pairs(allowed) do
     if not findings[key] then resolved = resolved + 1 end
 end
 
-vibe.message("info", string.format("Checked %d files; %d findings (%d new, %d resolved)", #files, #keys, new, resolved))
+vibe.log.info(string.format("Checked %d files; %d findings (%d new, %d resolved)", #files, #keys, new, resolved))
 return new == 0

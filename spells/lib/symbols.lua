@@ -23,7 +23,7 @@ local function oneLine(value) return (tostring(value or ""):gsub("[\t\r\n]", " "
 -- Scan files for collect(). It needs only names and locations, so documentation is not resolved.
 function M.load(files)
     local project = vibe.project(files, { documentation = false })
-    if project:has_error() then vibe.fatal(project:error()) end
+    if project:has_error() then vibe.log.fatal(project:error()) end
     local categories, fields = {}, {}
     for _, category in ipairs(M.categories) do
         categories[#categories + 1] = category[2]

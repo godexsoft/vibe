@@ -164,15 +164,15 @@ assert(#guardFindings == 2 and guardFindings[1].line == 1 and guardFindings[2].l
 -- Naming one file, with the rest of its directory as symbols, must find what scanning the directory finds in it.
 local documented = "tests/fixtures/lint_runner/documented"
 local function findings(name, arguments)
-    local args, message, found = vibe.args, vibe.message, {}
+    local args, warn, found = vibe.args, vibe.log.warn, {}
     vibe.args = arguments
-    vibe.message = function(level, text)
+    vibe.log.warn = function(text)
         local file, rest = text:match("^[^:]*/([^:/]*)(:.*)")
         -- Messages about duplicates name the other file, and the spelling of paths may differ.
-        if level == "warn" and file == name then found[#found + 1] = rest:gsub("%S*/", "") end
+        if file == name then found[#found + 1] = rest:gsub("%S*/", "") end
     end
     local ok, problem = pcall(runner.run, { checks = "doc:doc-coverage" })
-    vibe.args, vibe.message = args, message
+    vibe.args, vibe.log.warn = args, warn
     assert(ok, problem)
     table.sort(found)
     return table.concat(found, "\n")
@@ -187,8 +187,8 @@ for name, texts in pairs(expected) do
     for _, text in ipairs(texts) do
         assert(all:find(text, 1, true), text .. " is not among:\n" .. all)
     end
-    for _, path in ipairs({ documented .. "/" .. name, vibe.absolutePath(documented .. "/" .. name) }) do
-        assert(not vibe.writeFile(listing, path):has_error())
+    for _, path in ipairs({ documented .. "/" .. name, vibe.files.absolute(documented .. "/" .. name) }) do
+        assert(not vibe.files.write(listing, path):has_error())
         local one = findings(name, { paths = documented, files = listing, symbols = documented })
         assert(one == all, ("%s:\n%s\n\ninstead of:\n%s"):format(path, one, all))
     end

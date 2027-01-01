@@ -2,11 +2,11 @@
 -- Usage: vibe cast change-impact paths=src symbols=::project::Widget,::project::run
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
-if not args.symbols or args.symbols == "" then vibe.fatal("pass symbols=NAME[,NAME...]") end
+if not args.symbols or args.symbols == "" then vibe.log.fatal("pass symbols=NAME[,NAME...]") end
 local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = util.files(args.paths or "src")
 local projectResult = vibe.project(files, { documentation = false, trees = files })
-if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+if projectResult:has_error() then vibe.log.fatal(projectResult:error()) end
 local project = projectResult:value()
 local context = project:context({
     categories = { "classes", "structs", "unions" },
@@ -68,7 +68,7 @@ for hit in pairs(hits) do
 end
 table.sort(sorted)
 for _, hit in ipairs(sorted) do
-    vibe.message("info", hit)
+    vibe.log.info(hit)
 end
-vibe.message("info", string.format("Found %d direct impacts", #sorted))
+vibe.log.info(string.format("Found %d direct impacts", #sorted))
 return true

@@ -9,17 +9,17 @@ function M.run(env)
     -- A missing public directory only means it has no headers, so diff-review can lint any repository.
     local publicFiles = {}
     for directory in publicInputs:gmatch("[^:]+") do
-        local found = vibe.findFiles({ directory }, { ".*\\.(h|hh|hpp|hxx|ipp)$" })
+        local found = vibe.files.find({ directory }, { ".*\\.(h|hh|hpp|hxx|ipp)$" })
         if not found:has_error() then
             for _, file in ipairs(found:value()) do
-                publicFiles[vibe.absolutePath(file)] = true
+                publicFiles[vibe.files.absolute(file)] = true
             end
         end
     end
     -- The scan may spell a file differently, for example relative to the current directory.
     local isPublic = {}
     local function public(file)
-        if isPublic[file] == nil then isPublic[file] = publicFiles[vibe.absolutePath(file)] == true end
+        if isPublic[file] == nil then isPublic[file] = publicFiles[vibe.files.absolute(file)] == true end
         return isPublic[file]
     end
     local function header(path)
@@ -102,7 +102,7 @@ function M.run(env)
             if header(location.file) and public(location.file) then
                 local source = sourceCache[location.file]
                 if not source then
-                    source = vibe.readFile(location.file):value()
+                    source = vibe.files.read(location.file):value()
                     sourceCache[location.file] = source
                 end
                 local declaration = source:sub(location.start.byte + 1, location.start.byte + 256)
@@ -273,8 +273,7 @@ function M.run(env)
     end)
 
     for _, item in ipairs(violations) do
-        vibe.message(
-            "warn",
+        vibe.log.warn(
             string.format(
                 "%s:%d: %s [%s] missing %s",
                 item.file,
@@ -285,8 +284,7 @@ function M.run(env)
             )
         )
     end
-    vibe.message(
-        "info",
+    vibe.log.info(
         string.format(
             "Documentation completeness: %d/%d public declarations complete (%.1f%%)",
             complete,
@@ -294,7 +292,7 @@ function M.run(env)
             eligible > 0 and complete * 100 / eligible or 100
         )
     )
-    vibe.message("info", string.format("Scanned %d files; %d declarations have violations", #files, #violations))
+    vibe.log.info(string.format("Scanned %d files; %d declarations have violations", #files, #violations))
     for _, kind in ipairs({
         "namespaces",
         "classes",
@@ -310,9 +308,7 @@ function M.run(env)
         "memberFunctions",
     }) do
         local count = byKind[kind]
-        if count then
-            vibe.message("info", string.format("  %-16s %d/%d complete", kind, count.complete, count.total))
-        end
+        if count then vibe.log.info(string.format("  %-16s %d/%d complete", kind, count.complete, count.total)) end
     end
 
     return #violations == 0

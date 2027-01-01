@@ -1,7 +1,7 @@
 -- Exercise schema-coverage: reachability from the root, nested and template-argument types, reads through
 -- locals, range-for variables, and generic lambdas, and @internal members and records.
 local checker = dofile(".spells/lib/schema_coverage.lua")
-local files = vibe.findFiles({ "tests/fixtures/schema_coverage" }, { ".*\\.hpp$" }):value()
+local files = vibe.files.find({ "tests/fixtures/schema_coverage" }, { ".*\\.hpp$" }):value()
 table.sort(files)
 local schema
 for _, file in ipairs(files) do

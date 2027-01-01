@@ -33,7 +33,7 @@ local function referenced(project, owner, spelling)
             if type(argument) ~= "string" then visit(argument) end
         end
     end
-    local parsed = vibe.parseType(spelling)
+    local parsed = vibe.cpp.parseType(spelling)
     if parsed then visit(parsed) end
     return found
 end

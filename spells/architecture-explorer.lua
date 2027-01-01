@@ -39,7 +39,7 @@ local function module(file)
     end
 end
 
-vibe.status("Architecture explorer", string.format("Scanning %d files", #files))
+vibe.log.status("Architecture explorer", string.format("Scanning %d files", #files))
 local project = vibe.project(files, { documentation = false }):value()
 local edges, modules = {}, {}
 local fileEdges, fileNodes = {}, {}
@@ -443,7 +443,7 @@ if args.snapshot then
     assert(width, "snapshot must look like 120x40")
     model.snapshotHeight = tonumber(height)
     io.write(tui.render(view(model), tonumber(width), tonumber(height)), "\n")
-elseif vibe.isInteractive() then
+elseif vibe.tui.isInteractive() then
     tui.run({ model = model, view = view, update = update })
 else
     printLines({ graphs[active].title .. " (use from=NAME to=NAME to explain a dependency):" })

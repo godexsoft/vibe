@@ -310,12 +310,10 @@ TEST_F(LuaApiTest, StatusMessageAndClockReportToTheUser)
     ::testing::internal::CaptureStderr();
     auto const result = lua_.safe_script(
         R"LUA(
-        vibe.status("scan", "reading one file")
-        vibe.message("info", "plain note")
-        vibe.message("warn", "careful now")
-        vibe.message("error", "broken thing")
-        local ok, err = pcall(vibe.message, "debug", "not a level")
-        assert(not ok and tostring(err):find("info, warn, or error", 1, true), tostring(err))
+        vibe.log.status("scan", "reading one file")
+        vibe.log.info("plain note")
+        vibe.log.warn("careful now")
+        vibe.log.error("broken thing")
         local first = vibe.monotonicSeconds()
         local second = vibe.monotonicSeconds()
         assert(type(first) == "number" and first > 0 and second >= first)
@@ -340,7 +338,7 @@ TEST_F(LuaApiTest, NodesExposeFieldsChildListsAndSexp)
     auto const result = lua_.safe_script(
         R"LUA(
         local source = "int add(int a, int b) { return a + b; }"
-        local root = vibe.parseCpp(source):value():rootNode()
+        local root = vibe.cpp.parse(source):value():rootNode()
         local definition = root:namedChild(0)
         assert(definition:type() == "function_definition")
 
@@ -372,7 +370,7 @@ TEST_F(LuaApiTest, ValueRaisesTheFailureAtTheCallerLocation)
     auto const result = lua_.safe_script(
         R"LUA(
         local ok, err = pcall(function()
-            return vibe.readFile("/no/such/vibe/file"):value()
+            return vibe.files.read("/no/such/vibe/file"):value()
         end)
         assert(not ok)
         assert(tostring(err):find("Failed to open file: /no/such/vibe/file", 1, true), tostring(err))
@@ -645,7 +643,7 @@ TEST_F(LuaApiTest, TuiRunNeedsAnInteractiveTerminal)
         GTEST_SKIP() << "Running in a terminal; run would start a full-screen interface";
 
     auto const result = lua_.script(R"(
-        assert(vibe.isInteractive() == false)
+        assert(vibe.tui.isInteractive() == false)
         local ok, err = pcall(vibe.tui.run, { model = {}, view = function() return "" end, update = function() end })
         assert(not ok and tostring(err):find("needs an interactive terminal", 1, true))
         return true
@@ -669,7 +667,7 @@ TEST_F(LuaApiTest, FencedCodeInDocDescriptionKeepsItsBody)
  */
 struct Pair { int first; int second; };
 ]]
-        local parsed = vibe.extractContext(source)
+        local parsed = vibe.context.extract(source)
         assert(parsed:has_value())
         local description = parsed:value().structs[1].documentation.description
         local blocks = parsed:value().structs[1].documentation.codeBlocks
@@ -680,13 +678,13 @@ struct Pair { int first; int second; };
         assert(description:find('Pair pair{1, 2};\n```', 1, true))
         assert(description:find('```cpp', 1, true))
         assert(description:sub(-3) == '```')
-        local rendered = vibe.renderTemplate(
+        local rendered = vibe.templates.render(
             '{{ renderDocumentation(structs.0.documentation, "description", {}) }}', parsed:value())
         assert(rendered:has_value())
         assert(rendered:value():find('<pre><code class="language-cpp">', 1, true))
         assert(rendered:value():find('Pair pair{1, 2};', 1, true))
         assert(rendered:value():find('vibe: compile', 1, true))
-        local doxy = vibe.extractContext([[
+        local doxy = vibe.context.extract([[
 /** @brief A value.
  * @code{.cpp}
  * // vibe: compile
@@ -704,7 +702,7 @@ struct Value {};
         assert(#doxyBlocks == 2)
         assert(doxyBlocks[1].code:find('int value = 2;', 1, true))
         assert(doxyBlocks[2].code:find('int other = 3;', 1, true))
-        local verbatim = vibe.extractContext([[
+        local verbatim = vibe.context.extract([[
 /// \verbatim
 /// [C11] atomic-specifier:
 ///   _Atomic ( type-name )
@@ -714,17 +712,17 @@ struct Grammar {};
         assert(verbatim:has_value())
         local grammar = verbatim:value().structs[1].documentation
         assert(#grammar.codeBlocks == 1 and grammar.codeBlocks[1].language == 'text')
-        local renderedGrammar = vibe.renderTemplate(
+        local renderedGrammar = vibe.templates.render(
             '{{ renderDocumentation(structs.0.documentation, "description", {}) }}', verbatim:value())
         assert(renderedGrammar:has_value())
         assert(renderedGrammar:value():find('class="language-text"', 1, true))
         assert(renderedGrammar:value():find('atomic-specifier:', 1, true))
-        local escaped = vibe.extractContext([[
+        local escaped = vibe.context.extract([[
 /// \@implementation may have private ivars.
 struct Escaped {};
 ]])
         assert(escaped:has_value())
-        local renderedEscape = vibe.renderTemplate(
+        local renderedEscape = vibe.templates.render(
             '{{ renderDocumentation(structs.0.documentation, "brief", {}) }}', escaped:value())
         assert(renderedEscape:has_value())
         assert(renderedEscape:value():find('@implementation', 1, true))
@@ -816,21 +814,21 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 1. readFile (Success)
         print('\n[Test] readFile - Success')
-        local readRes1 = vibe.readFile(READABLE_FILE_PATH)
+        local readRes1 = vibe.files.read(READABLE_FILE_PATH)
         assert(readRes1:has_value(), 'readFile(success): has_value() failed')
         assert(readRes1:value() == READ_CONTENT, 'readFile(success): value() content mismatch')
         print('readFile(success) OK')
 
         -- 2. readFile (Error)
         print('\n[Test] readFile - Error')
-        local readRes2 = vibe.readFile(NON_EXISTENT_FILE_PATH)
+        local readRes2 = vibe.files.read(NON_EXISTENT_FILE_PATH)
         assert(readRes2:has_error(), 'readFile(error): has_error() failed')
         assert(contains(readRes2:error(), 'Failed to open file'), 'readFile(error): error() message mismatch')
         print('readFile(error) OK')
 
         -- 3. writeFile (Success)
         print('\n[Test] writeFile - Success')
-        local writeRes1 = vibe.writeFile(WRITABLE_FILE_PATH, WRITE_CONTENT)
+        local writeRes1 = vibe.files.write(WRITABLE_FILE_PATH, WRITE_CONTENT)
         assert(writeRes1:has_value(), 'writeFile(success): has_value() failed')
         assert(is_void_success(writeRes1), 'writeFile(success): should be void success')
         -- Verify content using Lua io
@@ -845,14 +843,14 @@ TEST_F(LuaApiTest, ScriptExecution)
         -- We'll rely more on the C++ test for guaranteed error injection if needed.
         -- Let's test writing to a directory path, which should fail.
         print('\n[Test] writeFile - Error')
-        local writeRes2 = vibe.writeFile(FIND_DIR1_PATH, "should fail")
+        local writeRes2 = vibe.files.write(FIND_DIR1_PATH, "should fail")
         assert(writeRes2:has_error(), 'writeFile(error): has_error() failed')
         assert(contains(writeRes2:error(), 'Failed to open file for writing'), 'writeFile(error): error message mismatch')
         print('writeFile(error) OK')
 
         -- 5. findFiles (Success)
         print('\n[Test] findFiles - Success')
-        local findRes1 = vibe.findFiles({FIND_DIR1_PATH, FIND_DIR2_PATH}, {".*\\.cpp$", ".*\\.hpp$"})
+        local findRes1 = vibe.files.find({FIND_DIR1_PATH, FIND_DIR2_PATH}, {".*\\.cpp$", ".*\\.hpp$"})
         assert(findRes1:has_value(), 'findFiles(success): has_value() failed')
         local files = findRes1:value()
         assert(type(files) == 'table', 'findFiles(success): value() type mismatch')
@@ -863,21 +861,21 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 6. findFiles (Error - No Dirs)
         print('\n[Test] findFiles - Error (No Dirs)')
-        local findRes2 = vibe.findFiles({}, {".*\\.cpp$"})
+        local findRes2 = vibe.files.find({}, {".*\\.cpp$"})
         assert(findRes2:has_error(), 'findFiles(error/no dirs): has_error() failed')
         assert(contains(findRes2:error(), 'No start directories provided'), 'findFiles(error/no dirs): message mismatch')
         print('findFiles(error/no dirs) OK')
 
         -- 7. findFiles (Error - No Patterns)
         print('\n[Test] findFiles - Error (No Patterns)')
-        local findRes3 = vibe.findFiles({FIND_DIR1_PATH}, {})
+        local findRes3 = vibe.files.find({FIND_DIR1_PATH}, {})
         assert(findRes3:has_error(), 'findFiles(error/no patterns): has_error() failed')
         assert(contains(findRes3:error(), 'No patterns provided'), 'findFiles(error/no patterns): message mismatch')
         print('findFiles(error/no patterns) OK')
 
         -- 8. parseCpp (Success)
         print('\n[Test] parseCpp - Success')
-        local parseRes1 = vibe.parseCpp(CPP_SOURCE)
+        local parseRes1 = vibe.cpp.parse(CPP_SOURCE)
         assert(parseRes1:has_value(), 'parseCpp(success): has_value() failed')
         local ast = parseRes1:value()
         assert(type(ast) == 'userdata', 'parseCpp(success): value() type mismatche for real')
@@ -906,7 +904,7 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 9. parseCpp (Error - Invalid Syntax)
         print('\n[Test] parseCpp - Error (Invalid Syntax)')
-        local parseRes2 = vibe.parseCpp(INVALID_CPP_SOURCE)
+        local parseRes2 = vibe.cpp.parse(INVALID_CPP_SOURCE)
         assert(parseRes2:has_value(), 'parseCpp(error): has_value() should be true (AST contains errors)')
         local ast_err = parseRes2:value()
         local root_err = ast_err:rootNode()
@@ -915,14 +913,14 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 10. parseCpp (Error - Empty String)
         print('\n[Test] parseCpp - Error (Empty String)')
-        local parseRes3 = vibe.parseCpp("")
+        local parseRes3 = vibe.cpp.parse("")
         assert(parseRes3:has_error(), 'parseCpp(error/empty): has_error() failed')
         assert(contains(parseRes3:error(), 'Cannot parse empty source string'), 'parseCpp(error/empty): message mismatch')
         print('parseCpp(error/empty) OK')
 
         -- 11. extractContext (Success)
         print('\n[Test] extractContext - Success')
-        local ctxRes1 = vibe.extractContext(CPP_SOURCE)
+        local ctxRes1 = vibe.context.extract(CPP_SOURCE)
         assert(ctxRes1:has_value(), 'extractContext(success): has_value() failed')
         local ctx1 = ctxRes1:value()
         assert(type(ctx1) == 'table', 'extractContext(success): value() type mismatch')
@@ -934,17 +932,17 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 12. extractContext (Error - Empty String)
         print('\n[Test] extractContext - Error (Empty String)')
-        local ctxRes2 = vibe.extractContext("")
+        local ctxRes2 = vibe.context.extract("")
         assert(ctxRes2:has_error(), 'extractContext(error/empty): has_error() failed')
         assert(contains(ctxRes2:error(), 'Cannot extract context from empty source string'), 'extractContext(error/empty): message mismatch')
         print('extractContext(error/empty) OK')
 
         -- 13. extractContext (Error - AST Input - Currently Not Supported)
         print('\n[Test] extractContext - Error (AST Input)')
-        local parseResForCtx = vibe.parseCpp(CPP_SOURCE)
+        local parseResForCtx = vibe.cpp.parse(CPP_SOURCE)
         if parseResForCtx:has_value() then
             local astForCtx = parseResForCtx:value()
-            local ctxRes3 = vibe.extractContext(astForCtx)
+            local ctxRes3 = vibe.context.extract(astForCtx)
             assert(ctxRes3:has_error(), 'extractContext(error/ast): has_error() failed')
             assert(contains(ctxRes3:error(), 'requires the source code string'), 'extractContext(error/ast): message mismatch')
             print('extractContext(error/ast) OK')
@@ -954,35 +952,35 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 16. renderTemplate (Success)
         print('\n[Test] renderTemplate - Success')
-        local renderRes1 = vibe.renderTemplate(TEMPLATE_CONTENT, { item = "test_value" })
+        local renderRes1 = vibe.templates.render(TEMPLATE_CONTENT, { item = "test_value" })
         assert(renderRes1:has_value(), 'renderTemplate(success): has_value() failed')
         assert(renderRes1:value() == RENDERED_CONTENT, 'renderTemplate(success): content mismatch')
         print('renderTemplate(success) OK')
 
         -- 17. renderTemplate (Error - Syntax Error)
         print('\n[Test] renderTemplate - Error (Syntax)')
-        local renderRes2 = vibe.renderTemplate("Hello {{ name", { name = "world" })
+        local renderRes2 = vibe.templates.render("Hello {{ name", { name = "world" })
         assert(renderRes2:has_error(), 'renderTemplate(error/syntax): has_error() failed')
         assert(contains(renderRes2:error(), 'rendering template string'), 'renderTemplate(error/syntax): message mismatch')
         print('renderTemplate(error/syntax) OK')
 
         -- 18. renderTemplateFile (Success)
         print('\n[Test] renderTemplateFile - Success')
-        local renderFileRes1 = vibe.renderTemplateFile(TEMPLATE_FILE_PATH, { name = "Lua" })
+        local renderFileRes1 = vibe.templates.renderFile(TEMPLATE_FILE_PATH, { name = "Lua" })
         assert(renderFileRes1:has_value(), 'renderTemplateFile(success): has_value() failed')
         assert(renderFileRes1:value() == "Hello Lua!", 'renderTemplateFile(success): content mismatch')
         print('renderTemplateFile(success) OK')
 
         -- 19. renderTemplateFile (Error - File Not Found)
         print('\n[Test] renderTemplateFile - Error (Not Found)')
-        local renderFileRes2 = vibe.renderTemplateFile(NON_EXISTENT_FILE_PATH, { name = "Fail" })
+        local renderFileRes2 = vibe.templates.renderFile(NON_EXISTENT_FILE_PATH, { name = "Fail" })
         assert(renderFileRes2:has_error(), 'renderTemplateFile(error/notfound): has_error() failed')
         assert(contains(renderFileRes2:error(), 'Failed to open file'), 'renderTemplateFile(error/notfound): message mismatch')
         print('renderTemplateFile(error/notfound) OK')
 
         -- 20. processSources (Success)
         print('\n[Test] processSources - Success')
-        local procRes1 = vibe.processSources({FILE1_PATH, FILE2_PATH})
+        local procRes1 = vibe.context.process({FILE1_PATH, FILE2_PATH})
         assert(procRes1:has_value(), 'processSources(success): has_value() failed')
         local procCtx1 = procRes1:value()
         assert(type(procCtx1) == 'table', 'processSources(success): value() type mismatch')
@@ -994,14 +992,14 @@ TEST_F(LuaApiTest, ScriptExecution)
 
         -- 21. processSources (Error - Includes Non-existent File)
         print('\n[Test] processSources - Error (File Not Found)')
-        local procRes2 = vibe.processSources({FILE1_PATH, NON_EXISTENT_FILE_PATH})
+        local procRes2 = vibe.context.process({FILE1_PATH, NON_EXISTENT_FILE_PATH})
         assert(procRes2:has_error(), 'processSources(error/notfound): has_error() failed')
         assert(contains(procRes2:error(), 'Error reading file'), 'processSources(error/notfound): message mismatch')
         print('processSources(error/notfound) OK')
 
         -- 22. processSources (Error - Empty List)
         print('\n[Test] processSources - Error (Empty List)')
-        local procRes3 = vibe.processSources({})
+        local procRes3 = vibe.context.process({})
         assert(procRes3:has_error(), 'processSources(error/empty): has_error() failed')
         assert(contains(procRes3:error(), 'No source files provided'), 'processSources(error/empty): message mismatch')
         print('processSources(error/empty) OK')
@@ -1038,7 +1036,7 @@ TEST_F(LuaApiTest, CppInteraction_ReadFile)
     fs::path const nonExistentFile = tempFs_.root() / "cpp_non_existent.txt";
 
     sol::table vibe = getVibeTable();
-    sol::function const readFileFunc = vibe["readFile"];
+    sol::function const readFileFunc = vibe["files"]["read"];
     ASSERT_TRUE(readFileFunc.valid());
 
     sol::object const resultSuccessObj = readFileFunc(testFile.string());
@@ -1059,7 +1057,7 @@ TEST_F(LuaApiTest, CppInteraction_WriteFile)
     fs::path const invalidPath = tempFs_.root();  // Cannot write to a directory
 
     sol::table vibe = getVibeTable();
-    sol::function const writeFileFunc = vibe["writeFile"];
+    sol::function const writeFileFunc = vibe["files"]["write"];
     ASSERT_TRUE(writeFileFunc.valid());
 
     sol::object const resultSuccessObj = writeFileFunc(testFile.string(), writeContent);
@@ -1080,8 +1078,8 @@ TEST_F(LuaApiTest, CppInteraction_WriteFile)
 TEST_F(LuaApiTest, ParallelTemplateRenderAndFileWrite)
 {
     sol::table vibe = getVibeTable();
-    sol::function const writeFiles = vibe["writeFilesParallel"];
-    sol::function const renderTemplates = vibe["renderTemplatesParallel"];
+    sol::function const writeFiles = vibe["files"]["writeAll"];
+    sol::function const renderTemplates = vibe["templates"]["renderAll"];
     auto const output = tempFs_.root() / "site";
     auto const templatePath = tempFs_.createFile("parallel-template.txt", "Hello {{ name }}!");
     sol::table data = lua_.create_table();
@@ -1107,7 +1105,7 @@ TEST_F(LuaApiTest, CppInteraction_FindFiles)
     tempFs_.createFile("ff_dir1/c.txt", "");  // Ignored file
 
     sol::table vibe = getVibeTable();
-    sol::function const findFilesFunc = vibe["findFiles"];
+    sol::function const findFilesFunc = vibe["files"]["find"];
     ASSERT_TRUE(findFilesFunc.valid());
 
     sol::table const dirs = lua_.create_table_with(1, dir1.string(), 2, dir2.string());
@@ -1140,7 +1138,7 @@ TEST_F(LuaApiTest, CppInteraction_ParseCpp)
     std::string const emptySource;
 
     sol::table vibe = getVibeTable();
-    sol::function const parseCppFunc = vibe["parseCpp"];
+    sol::function const parseCppFunc = vibe["cpp"]["parse"];
     ASSERT_TRUE(parseCppFunc.valid());
 
     sol::object const resultSuccessObj = parseCppFunc(validSource);
@@ -1173,7 +1171,7 @@ TEST_F(LuaApiTest, CppInteraction_ExtractContext)
     std::string const emptySource;
 
     sol::table vibe = getVibeTable();
-    sol::function const extractContextFunc = vibe["extractContext"];
+    sol::function const extractContextFunc = vibe["context"]["extract"];
     ASSERT_TRUE(extractContextFunc.valid());
 
     sol::object const resultSuccessObj = extractContextFunc(source);
@@ -1191,7 +1189,7 @@ TEST_F(LuaApiTest, CppInteraction_ExtractContext)
     ASSERT_THROW(getLuaValueObject(resultErrorEmpty), std::runtime_error);
 
     // Error Case (AST Input - Not Supported)
-    sol::function const parseCppFunc = vibe["parseCpp"];
+    sol::function const parseCppFunc = vibe["cpp"]["parse"];
     ASSERT_TRUE(parseCppFunc.valid());
     sol::object const parseResult = parseCppFunc(source);
     ASSERT_TRUE(isLuaSuccess(parseResult));
@@ -1210,7 +1208,7 @@ TEST_F(LuaApiTest, CppInteraction_MergeContexts)
     sol::table const emptyList = lua_.create_table();
 
     sol::table vibe = getVibeTable();
-    sol::function const mergeContextsFunc = vibe["mergeContexts"];
+    sol::function const mergeContextsFunc = vibe["context"]["merge"];
     ASSERT_TRUE(mergeContextsFunc.valid());
 
     // Success Case (Limited - returns first context)
@@ -1238,7 +1236,7 @@ TEST_F(LuaApiTest, CppInteraction_RenderTemplate)
     sol::table const emptyData = lua_.create_table();
 
     sol::table vibe = getVibeTable();
-    sol::function const renderTemplateFunc = vibe["renderTemplate"];
+    sol::function const renderTemplateFunc = vibe["templates"]["render"];
     ASSERT_TRUE(renderTemplateFunc.valid());
 
     sol::object const resultSuccessObj = renderTemplateFunc(templateStr, data);
@@ -1268,8 +1266,8 @@ TEST_F(LuaApiTest, CppInteraction_RenderTemplate)
 TEST_F(LuaApiTest, FrozenTableKeepsSnapshotUntilRefreshed)
 {
     sol::table vibe = getVibeTable();
-    sol::function const freeze = vibe["freezeTable"];
-    sol::function const render = vibe["renderTemplate"];
+    sol::function const freeze = vibe["templates"]["freeze"];
+    sol::function const render = vibe["templates"]["render"];
     sol::table sourcePages = lua_.create_table_with("original", "sources/1.html");
     sol::table data = lua_.create_table();
     data["sourcePages"] = freeze(sourcePages);
@@ -1297,7 +1295,7 @@ TEST_F(LuaApiTest, CppInteraction_RenderTemplateFile)
     sol::table const data = lua_.create_table_with("item", "Success");
 
     sol::table vibe = getVibeTable();
-    sol::function const renderFileFunc = vibe["renderTemplateFile"];
+    sol::function const renderFileFunc = vibe["templates"]["renderFile"];
     ASSERT_TRUE(renderFileFunc.valid());
 
     sol::object const resultSuccessObj = renderFileFunc(templateFile.string(), data);
@@ -1323,7 +1321,7 @@ TEST_F(LuaApiTest, CppInteraction_RenderTemplateFile)
 TEST_F(LuaApiTest, CachedTemplateFileRendersWithCurrentData)
 {
     auto const path = tempFs_.createFile("cached.html", "Hello {{ name }}!");
-    sol::function const render = getVibeTable()["renderCachedTemplateFile"];
+    sol::function const render = getVibeTable()["templates"]["renderCached"];
     ASSERT_TRUE(render.valid());
     auto const first = render(path.string(), lua_.create_table_with("name", "first"));
     auto const second = render(path.string(), lua_.create_table_with("name", "second"));
@@ -1337,8 +1335,8 @@ TEST_F(LuaApiTest, CachedTemplateFileRefreshesFrozenData)
 {
     auto const path = tempFs_.createFile("cached-frozen.html", "{{ sourcePages.original }}");
     sol::table vibe = getVibeTable();
-    sol::function const render = vibe["renderCachedTemplateFile"];
-    sol::function const freeze = vibe["freezeTable"];
+    sol::function const render = vibe["templates"]["renderCached"];
+    sol::function const freeze = vibe["templates"]["freeze"];
     sol::table pages = lua_.create_table_with("original", "first.html");
     sol::table data = lua_.create_table();
     data["sourcePages"] = freeze(pages);
@@ -1359,7 +1357,7 @@ TEST_F(LuaApiTest, CachedTemplateFileClearsAbsentFields)
 {
     auto const path =
         tempFs_.createFile("cached-optional.html", "{% if exists(\"extra\") %}yes{% else %}no{% endif %}");
-    sol::function const render = getVibeTable()["renderCachedTemplateFile"];
+    sol::function const render = getVibeTable()["templates"]["renderCached"];
     auto const withField = render(path.string(), lua_.create_table_with("extra", true));
     auto const withoutField = render(path.string(), lua_.create_table());
     ASSERT_TRUE(isLuaSuccess(withField));
@@ -1376,7 +1374,7 @@ TEST_F(LuaApiTest, CppInteraction_ProcessSources)
     fs::path const emptyFile = tempFs_.createFile("ps_empty.cpp", "");
 
     sol::table vibe = getVibeTable();
-    sol::function const processSourcesFunc = vibe["processSources"];
+    sol::function const processSourcesFunc = vibe["context"]["process"];
     ASSERT_TRUE(processSourcesFunc.valid());
 
     sol::table const filesOk = lua_.create_table_with(1, file1.string(), 2, file2.string());
@@ -1432,7 +1430,7 @@ TEST_F(LuaApiTest, SourceLocations)
     auto const result = lua_.safe_script(
         R"LUA(
         local vibe = vibe
-        local context = vibe.processSources({implementation, header}):value()
+        local context = vibe.context.process({implementation, header}):value()
         assert(#context.functions == 1)
         local fn = context.functions[1]
         assert(#fn.locations == 2)
@@ -1453,7 +1451,7 @@ TEST_F(LuaApiTest, SourceLocations)
         assert(owner.file == header and owner.start.byte == decl.start.byte)
         assert(owner["end"].byte == decl["end"].byte)
 
-        local snippet = vibe.extractContext(headerSource):value()
+        local snippet = vibe.context.extract(headerSource):value()
         assert(snippet.functions[1].locations[1].file == nil)
         assert(snippet.functions[1].documentation.location.file == nil)
         local brief = fn.documentation.briefLocation
@@ -1469,7 +1467,7 @@ TEST_F(LuaApiTest, SourceLocations)
             .. "     * @endcode\n"
             .. "     */\n"
             .. "    template <typename T> T identity(T x) { return x; }"
-        local templateDoc = vibe.extractContext(documentedTemplate):value().functions[1].documentation
+        local templateDoc = vibe.context.extract(documentedTemplate):value().functions[1].documentation
         local function checkStart(location, line, column, text)
             assert(location.start.line == line and location.start.column == column,
                 "unexpected position " .. location.start.line .. ":" .. location.start.column .. " for " .. text)
@@ -1481,11 +1479,11 @@ TEST_F(LuaApiTest, SourceLocations)
         checkStart(templateDoc.exampleLocations[1], 6, 8, "@code")
 
         local templated = "template <typename T> T identity(T x) { return x; }"
-        local templateContext = vibe.extractContext(templated):value()
+        local templateContext = vibe.context.extract(templated):value()
         local location = templateContext.functions[1].locations[1]
         assert(templated:sub(location.start.byte + 1, location["end"].byte) == templated)
 
-        local reopened = vibe.extractContext("namespace sample {}\nnamespace sample {}"):value()
+        local reopened = vibe.context.extract("namespace sample {}\nnamespace sample {}"):value()
         assert(#reopened.namespaces == 1)
         assert(#reopened.namespaces[1].locations == 2)
         assert(reopened.namespaces[1].locations[2].start.line == 2)
@@ -1507,8 +1505,8 @@ TEST_F(LuaApiTest, SourceLinkCallbacksPointAtSourceLines)
     lua_["sourcePages"] = lua_.create_table_with(first.string(), "one shared.html", second.string(), "two.html");
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources(files):value()
-        local html = vibe.renderTemplate([[
+        local context = vibe.context.process(files):value()
+        local html = vibe.templates.render([[
 {% for fn in functions %}
 {{ sourceLink(fn.locations, sourcePages, fn.name) }}
 {{ sourceLinks(fn.documentation.briefLocation, sourcePages, "Brief") }}
@@ -1534,7 +1532,7 @@ TEST_F(LuaApiTest, IncludeDirectivesAreAvailableToScripts)
     lua_["mainFile"] = main.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({headerFile, mainFile}):value()
+        local context = vibe.context.process({headerFile, mainFile}):value()
         local scanned
         for _, file in ipairs(context.files) do
             if file.name == mainFile then scanned = file end
@@ -1569,7 +1567,7 @@ int hidden();
     lua_["partitionFile"] = partition.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({primaryFile, partitionFile}):value()
+        local context = vibe.context.process({primaryFile, partitionFile}):value()
         assert(#context.modules == 2 and context.statistics.moduleCount == 2)
         local unit = context.modules[1]
         assert(unit.name == "api.net" and unit.isInterface)
@@ -1611,7 +1609,7 @@ TEST_F(LuaApiTest, FileDocumentationAndMacrosKeepSourceIdentity)
     lua_["otherFile"] = other.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({docsFile, apiFile, otherFile}):value()
+        local context = vibe.context.process({docsFile, apiFile, otherFile}):value()
         assert(#context.files == 3 and #context.macros == 5)
         local function find(list, matches)
             for _, item in ipairs(list) do
@@ -1656,7 +1654,7 @@ struct Record {
     lua_["todoFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({todoFile}):value()
+        local context = vibe.context.process({todoFile}):value()
         assert(#context.files == 1 and context.files[1].documentation)
         assert(#context.variables == 1)
         local tags = context.variables[1].documentation.tags
@@ -1677,13 +1675,13 @@ TEST_F(LuaApiTest, NodesKeepTheirTreeAliveAfterTheAstIsCollected)
         R"LUA(
         local source = 'namespace n { struct S { int a; void f(int x) { if (x) { g(x); } } }; }'
         -- Keep only nodes: the AST and its Result are garbage as soon as this line ends.
-        local root = vibe.parseCpp(source):value():rootNode()
+        local root = vibe.cpp.parse(source):value():rootNode()
         local field = root:query('(field_declaration) @field'):value()[1].field
         local call = root:query('(call_expression) @call'):value()[1].call
         collectgarbage('collect')
         -- Allocate other trees so that freed memory would be reused.
         local churn = {}
-        for i = 1, 2000 do churn[i] = vibe.parseCpp('int v' .. i .. ';'):value() end
+        for i = 1, 2000 do churn[i] = vibe.cpp.parse('int v' .. i .. ';'):value() end
         churn = nil
         collectgarbage('collect')
 
@@ -1727,7 +1725,7 @@ template<Large T> void inspect(T);)CPP"
     lua_["templateFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({templateFile}):value()
+        local context = vibe.context.process({templateFile}):value()
         assert(#context.structs == 6 and #context.functions == 5)
         local pack = context.structs[1].templateParameters
         assert(#pack == 4 and pack[2].name == "" and pack[2].defaultValue == "void")
@@ -1759,7 +1757,7 @@ TEST_F(LuaApiTest, OutOfClassDefinitionsFriendsLabelsAndInternalDocumentation)
 {
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.extractContext([[
+        local context = vibe.context.extract([[
 namespace n { struct I {}; struct A { friend bool operator==(I const&, I const&) { return true; } }; }
 /**
  * @brief Uses @ref n::A "the A" and @ref n::A.
@@ -1801,7 +1799,7 @@ int (*callback)(int);)CPP");
     lua_["callableFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({callableFile}):value()
+        local context = vibe.context.process({callableFile}):value()
         local conversion, deleted, defaulted, constexpr, consteval
         for _, member in ipairs(context.memberFunctions) do
             if member.isConversion then conversion = member end
@@ -1847,7 +1845,7 @@ TEST_F(LuaApiTest, ContractTagsExposeDirectionsDescriptionsAndLocations)
     lua_["contractSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({contractFile}):value()
+        local context = vibe.context.process({contractFile}):value()
         local doc = context.functions[1].documentation
         assert(doc.parameters[1].name == "input" and doc.parameters[1].direction == "in")
         assert(doc.parameters[1].location.file == contractFile and doc.parameters[1].location.start.line == 2)
@@ -1889,7 +1887,7 @@ TEST_F(LuaApiTest, LineAndBangDocumentationPreserveHostCoordinates)
     lua_["commentSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({commentFile}):value()
+        local context = vibe.context.process({commentFile}):value()
         assert(#context.comments == 5 and #context.functions == 1)
         local group = context.comments[1]
         assert(group.location.file == commentFile and group.location.start.column == 3)
@@ -1925,7 +1923,7 @@ union { char byte; };
     lua_["unionFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({unionFile}):value()
+        local context = vibe.context.process({unionFile}):value()
         assert(#context.unions == 2 and context.statistics.unionCount == 2)
         local un = context.unions[1]
         assert(un.isAnonymous and un.name == "" and un.enclosingRecord == "::Owner")
@@ -1960,7 +1958,7 @@ public:
     lua_["memberTypesFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({memberTypesFile}):value()
+        local context = vibe.context.process({memberTypesFile}):value()
         assert(#context.enums == 2 and #context.typeAliases == 2)
         assert(context.enums[1].access == "private" and context.enums[2].access == "public")
         assert(context.typeAliases[1].access == "private" and context.typeAliases[2].access == "public")
@@ -1995,7 +1993,7 @@ TEST_F(LuaApiTest, RecordsExposeInheritanceFriendsAndUnionMembers)
     lua_["derivedFile"] = derived.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({derivedFile, interfaceFile}):value()
+        local context = vibe.context.process({derivedFile, interfaceFile}):value()
         local structs = {}
         for _, record in ipairs(context.structs) do structs[record.name] = record end
         local pending = context.classes[1]
@@ -2042,7 +2040,7 @@ public:
     lua_["definition"] = definition.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({definition, declaration}):value()
+        local context = vibe.context.process({definition, declaration}):value()
         assert(context.statistics.variableCount == 4)
         local variables = {}
         for _, variable in ipairs(context.variables) do variables[variable.name] = variable end
@@ -2085,7 +2083,7 @@ enum { sentinel = 8 };
     lua_["inventoryFile"] = source.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({inventoryFile}):value()
+        local context = vibe.context.process({inventoryFile}):value()
         assert(#context.enums == 3 and #context.typeAliases == 4)
         local definition = context.enums[1]
         assert(definition.name == "::api::Mode" and definition.isScoped and definition.underlyingType == "unsigned")
@@ -2104,7 +2102,7 @@ enum { sentinel = 8 };
         assert(context.statistics.enumCount == 3 and context.statistics.enumeratorCount == 4)
 
         context.sourcePages = {[inventoryFile] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ linkedType("Mode", "::api", typeDeclarations, sourcePages, []) }}
             {{ linkedType("Ptr<int>", "::api", typeDeclarations, sourcePages, []) }}
         ]], context):value()
@@ -2135,7 +2133,7 @@ TEST_F(LuaApiTest, ConceptsExposeLocationsAndLinkFromConstraints)
 
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({conceptFile}):value()
+        local context = vibe.context.process({conceptFile}):value()
         assert(#context.concepts == 1)
         local definition = context.concepts[1]
         assert(definition.name == "::api::Addable")
@@ -2149,7 +2147,7 @@ TEST_F(LuaApiTest, ConceptsExposeLocationsAndLinkFromConstraints)
         assert(context.typeDeclarations[definition.name].start.line == 3)
 
         context.sourcePages = {[conceptFile] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {% for definition in concepts %}
             {{ sourceLink(definition.locations, sourcePages, definition.name) }}
             {% endfor %}
@@ -2186,7 +2184,7 @@ struct Logger {};
     lua_["headerSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({header}):value()
+        local context = vibe.context.process({header}):value()
         local doc = context.functions[1].documentation
         assert(doc.brief == "Log successful finish of RPC call with @ref Logger")
         assert(doc.description == "This paragraph remains in the details.")
@@ -2196,7 +2194,7 @@ struct Logger {};
         assert(doc.briefReferences[1].targetLocation.start.line == 8)
         assert(doc.parameters[1].description == "RPC command")
         context.sourcePages = {[header] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
           <strong>{{ renderDocumentation(functions.0.documentation, "brief", sourcePages) }}</strong>
           <p>{{ renderDocumentation(functions.0.documentation, "description", sourcePages) }}</p>
         ]], context):value()
@@ -2233,7 +2231,7 @@ void broken();
     lua_["wrapperFile"] = wrapper.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({wrapperFile, apiFile}):value()
+        local context = vibe.context.process({wrapperFile, apiFile}):value()
         local doc
         for _, fn in ipairs(context.functions) do
             if fn.name == "::wrapper" then doc = fn.documentation end
@@ -2251,7 +2249,7 @@ void broken();
         assert(context.documentationDiagnostics[1].location.start.line == 4)
         context.sourcePages = {[apiFile] = "api.html"}
         context.wrapperDocumentation = doc
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(wrapperDocumentation, "description", sourcePages) }}
             {{ sourceIcon(wrapperDocumentation.briefLocation, sourcePages) }}
         ]], context):value()
@@ -2369,7 +2367,7 @@ void example();
         (fs::path(__FILE__).parent_path().parent_path() / "tests" / "fixtures" / "html_site_harness.html").string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({doc, demo}):value()
+        local context = vibe.context.process({doc, demo}):value()
         local snippet = context.pages[1].documentation.includedCode[1]
         assert(snippet.code == 'auto value = "<widget>";\r\n  nested();\r\n')
         assert(snippet.lineNumbers and snippet.trimLeft)
@@ -2385,7 +2383,7 @@ void example();
         assert(includes[3].diagnostic:find("needs two markers", 1, true))
         assert(#context.documentationDiagnostics == 1)
         context.sourcePages = {[doc] = "guide.html", [demo] = "demo.html"}
-        local report = vibe.renderTemplateFile(template, context)
+        local report = vibe.templates.renderFile(template, context)
         assert(report:has_value(), report:has_error() and report:error())
         local html = report:value()
         local article = html:match('id="page%-Guide"(.-)</article>')
@@ -2433,12 +2431,12 @@ void copy();
         (fs::path(__FILE__).parent_path().parent_path() / "tests" / "fixtures" / "html_site_harness.html").string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({document}):value()
+        local context = vibe.context.process({document}):value()
         assert(context.pages[1].documentation.images[1].caption == "A & B")
         assert(context.pages[1].documentation.images[1].location.start.line == 3)
         assert(context.functions[1].documentation.images[1].location.start.line == 8)
         context.documentationImageUrls = {[document] = {["images/diagram one.svg"] = "Guide-assets/1.svg"}}
-        local report = vibe.renderTemplateFile(template, context)
+        local report = vibe.templates.renderFile(template, context)
         assert(report:has_value(), report:has_error() and report:error())
         local html = report:value()
         local bundled = 'src="Guide-assets/1.svg"'
@@ -2478,14 +2476,14 @@ TEST_F(LuaApiTest, MarkdownPagesRenderImagesThroughTheirUrlMap)
         (fs::path(__FILE__).parent_path().parent_path() / "tests" / "fixtures" / "html_site_harness.html").string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({document}):value()
+        local context = vibe.context.process({document}):value()
         local images = context.pages[1].images
         assert(#images == 5 and images[1].location.file == document and images[1].location.start.line == 3)
         context.documentationImageUrls = {[document] = {
             ["images/diagram%20one.svg?raw=true"] = "assets/1.svg",
             ["images/diagram%20one.svg#triangle"] = "assets/1.svg#triangle",
         }}
-        local report = vibe.renderTemplateFile(template, context)
+        local report = vibe.templates.renderFile(template, context)
         assert(report:has_value(), report:has_error() and report:error())
         local html = report:value()
         assert(html:find('src="assets/1.svg" alt="Diagram" title="Title"', 1, true), html)
@@ -2527,13 +2525,13 @@ int value = 1;
         (fs::path(__FILE__).parent_path().parent_path() / "tests" / "fixtures" / "html_site_harness.html").string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({guideFile, moreFile, apiFile}):value()
+        local context = vibe.context.process({guideFile, moreFile, apiFile}):value()
         assert(#context.pages == 2 and #context.functions == 1)
         local guide, more = table.unpack(context.pages)
         assert(guide.isMarkdown and guide.title == "Project Guide")
         assert(guide.location.file == guideFile and guide.location.start.line == 1)
         assert(context.functions[1].documentation.briefReferences[1].targetPage == guide.id)
-        local report = vibe.renderTemplateFile(reportTemplate, context)
+        local report = vibe.templates.renderFile(reportTemplate, context)
         assert(report:has_value(), report:has_error() and report:error())
         local html = report:value()
         assert(html:find('href="#page-' .. more.id .. '-heading-next-step">more</a>', 1, true))
@@ -2595,7 +2593,7 @@ void unrelated();)CPP");
     lua_["reportTemplate"] = templatePath.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({pageFile, indexFile, extraFile}):value()
+        local context = vibe.context.process({pageFile, indexFile, extraFile}):value()
         assert(#context.pages == 2 and not context.functions[1].hasDocumentation)
         local page = context.pages[1]
         assert(page.id == "Guide" and page.title == "<API guide>")
@@ -2610,7 +2608,7 @@ void unrelated();)CPP");
         assert(link.targetPage == "index" and link.targetLocation.file == indexFile)
         local section = index.documentation.descriptionReferences[2]
         assert(section.targetPage == "Guide" and section.targetAnchor == "start" and section.targetLocation.start.line == 4)
-        local rendered = vibe.renderTemplateFile(reportTemplate, context)
+        local rendered = vibe.templates.renderFile(reportTemplate, context)
         assert(rendered:has_value(), rendered:has_error() and rendered:error())
         local html = rendered:value()
         assert(html:find('id="page-index"', 1, true) < html:find('id="page-Guide"', 1, true))
@@ -2625,7 +2623,7 @@ void unrelated();)CPP");
         local fileLink = page.documentation.descriptionReferences[3]
         assert(fileLink.targetLocation.file == extraFile and fileLink.targetLocation.start.line == 1)
         local sources = {[extraFile] = "source.html"}
-        local fileHtml = vibe.renderTemplate("{{ renderAuthoredPage(pages.0, sources) }}",
+        local fileHtml = vibe.templates.render("{{ renderAuthoredPage(pages.0, sources) }}",
             {pages = context.pages, sources = sources}):value()
         assert(fileHtml:find('href="source.html#L1">an example</a>', 1, true))
     )LUA",
@@ -2669,11 +2667,11 @@ TEST_F(LuaApiTest, HtmlSiteBlocksRenderMembersOfEachRecord)
                 void reset();
             };
         ]]
-        local context = vibe.extractContext(source):value()
+        local context = vibe.context.extract(source):value()
         local friend = context.classes[1].friends[1]
         assert(friend.signature == "friend auto inspect(First const&) noexcept -> int;")
         assert(friend.declaration:find("return 424242;", 1, true))
-        local rendered = vibe.renderTemplateFile(reportTemplate, context)
+        local rendered = vibe.templates.renderFile(reportTemplate, context)
         assert(rendered:has_value(), rendered:has_error() and rendered:error())
         local html = rendered:value()
         local first = html:match('id="class%-::First"(.-)id="struct%-::Second"')
@@ -2708,7 +2706,7 @@ TEST_F(LuaApiTest, ReturnDocumentationWithInlineCodeRendersOnlyAsReturnText)
  * writing.
  */
 bool isOpen();]]
-        local context = vibe.extractContext(source):value()
+        local context = vibe.context.extract(source):value()
         local doc = context.functions[1].documentation
         assert(doc.brief == "Determine if a system file is associated with the log.")
         assert(not doc.description and not doc.descriptionLocation)
@@ -2717,7 +2715,7 @@ bool isOpen();]]
         assert(tag.description == "`true` if a system file is associated and opened for\nwriting.")
         assert(source:sub(tag.location.start.byte + 1, tag.location["end"].byte) ==
             "@return `true` if a system file is associated and opened for\n * writing.")
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(functions.0.documentation, "brief", {}) }}
             {{ renderDocumentation(functions.0.documentation, "description", {}) }}
             <dt>Returns</dt><dd>{{ escapeHtml(functions.0.documentation.tags.0.description) }}</dd>
@@ -2755,7 +2753,7 @@ unsigned char* Buffer::data() noexcept { return nullptr; }
     lua_["bufferSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({bufferImplementation, bufferHeader}):value()
+        local context = vibe.context.process({bufferImplementation, bufferHeader}):value()
         assert(#context.memberFunctions == 3)
         local first, second, outside = table.unpack(context.memberFunctions)
         assert(first.isConst and not second.isConst)
@@ -2771,7 +2769,7 @@ unsigned char* Buffer::data() noexcept { return nullptr; }
         end
         assert(outside.name == "outside" and not outside.memberGroupLocation)
 
-        local shared = vibe.processSources({bufferImplementation, bufferHeader}, true):value()
+        local shared = vibe.context.process({bufferImplementation, bufferHeader}, true):value()
         local original, inherited = table.unpack(shared.memberFunctions)
         assert(not original.documentation.inheritedFromMemberGroup)
         assert(inherited.hasDocumentation and inherited.documentation.inheritedFromMemberGroup)
@@ -2807,7 +2805,7 @@ std::ostream& operator<<(std::ostream&, Value const&);
     lua_["writer"] = writer.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({writer, reader}):value()
+        local context = vibe.context.process({writer, reader}):value()
         for _, fn in ipairs(context.functions) do
             if fn.name == "::json::operator<<" then context.writerDocumentation = fn.documentation end
         end
@@ -2818,7 +2816,7 @@ std::ostream& operator<<(std::ostream&, Value const&);
             assert(link.targetLocation.file == reader and link.targetLocation.start.line == 3)
         end
         context.sourcePages = {[reader] = "reader.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(writerDocumentation, "description", sourcePages) }}
         ]], context):value()
         assert(html:find('href="reader.html#L3">json::operator&gt;&gt;(std::istream&amp;, json::Value&amp;)</a>', 1, true))
@@ -2845,7 +2843,7 @@ template<class T> T use(T value);
     lua_["inlineCodeFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({inlineCodeFile}):value()
+        local context = vibe.context.process({inlineCodeFile}):value()
         local doc = context.functions[1].documentation
         assert(#doc.briefReferences == 6 and #context.documentationDiagnostics == 0)
         assert(doc.briefReferences[1].isCode and doc.briefReferences[1].target == "value")
@@ -2856,7 +2854,7 @@ template<class T> T use(T value);
         assert(doc.briefReferences[6].isEmphasis and doc.briefReferences[6].target == "z")
         assert(doc.parameters[1].name == "value")
         assert(doc.templateParameters[1].name == "T")
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(functions.0.documentation, "brief", {}) }}
         ]], context):value()
         assert(html:find("<code>value</code>", 1, true))
@@ -2865,7 +2863,7 @@ template<class T> T use(T value);
         assert(html:find("<em>x</em>", 1, true))
         assert(html:find("<em>y</em>", 1, true))
         assert(html:find("<em>z</em>", 1, true))
-        local details = vibe.renderTemplate([[
+        local details = vibe.templates.render([[
             {{ renderDocText(functions.0.documentation.parameters.0.description) }}
             {{ renderDocText(functions.0.documentation.templateParameters.0.description) }}
             {{ renderDocText(functions.0.documentation.tags.0.description) }}
@@ -2875,7 +2873,7 @@ template<class T> T use(T value);
         assert(details:find("<code>true</code>", 1, true))
         assert(details:find("<strong>required</strong>", 1, true))
         assert(details:find("<strong>success</strong>", 1, true))
-        local extra = vibe.renderTemplate([[
+        local extra = vibe.templates.render([[
             {{ renderDocText("A @c std::optional, then \\p value, then @em emphasis.") }}
         ]], context):value()
         assert(extra:find("<code>std::optional</code>, then <code>value</code>, then <em>emphasis</em>.", 1, true))
@@ -2906,21 +2904,21 @@ void duplicate();
     lua_["duplicateAnchorFile"] = duplicate.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({apiAnchorFile}):value()
+        local context = vibe.context.process({apiAnchorFile}):value()
         local anchor = context.functions[1].documentation.descriptionAnchors[1]
         assert(anchor.id == "api_note" and anchor.location.file == apiAnchorFile and anchor.location.start.line == 4)
         local link = context.functions[2].documentation.briefReferences[1]
         assert(link.targetAnchor == "api_note" and link.targetLocation.start.line == 4)
         assert(#context.documentationDiagnostics == 0)
-        local description = vibe.renderTemplate([[
+        local description = vibe.templates.render([[
             {{ renderDocumentation(functions.0.documentation, "description", {}) }}
         ]], context):value()
-        local brief = vibe.renderTemplate([[
+        local brief = vibe.templates.render([[
             {{ renderDocumentation(functions.1.documentation, "brief", {}) }}
         ]], context):value()
         assert(description:find('id="anchor-api_note"', 1, true))
         assert(brief:find('href="#anchor-api_note"', 1, true))
-        local ambiguous = vibe.processSources({apiAnchorFile, duplicateAnchorFile}):value()
+        local ambiguous = vibe.context.process({apiAnchorFile, duplicateAnchorFile}):value()
         local duplicatedLink = ambiguous.functions[2].documentation.briefReferences[1]
         assert(duplicatedLink.targetAnchor == nil and duplicatedLink.diagnostic:find("Ambiguous", 1, true))
     )LUA",
@@ -2945,9 +2943,9 @@ int use(int value);
     lua_["markdownInlineFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({markdownInlineFile}):value()
+        local context = vibe.context.process({markdownInlineFile}):value()
         context.sourcePages = {[markdownInlineFile] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(functions.0.documentation, "brief", sourcePages) }}
             {{ renderDocText(functions.0.documentation.parameters.0.description) }}
             {{ renderDocText(functions.0.documentation.tags.0.description) }}
@@ -2987,7 +2985,7 @@ template<class T> T make(int value);
     lua_["inlineFieldsFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({inlineFieldsFile}):value()
+        local context = vibe.context.process({inlineFieldsFile}):value()
         local doc = context.functions[2].documentation
         assert(doc.parameters[1].references[1].targetLocation,
             tostring(context.functions[2].name) .. ': ' .. tostring(doc.parameters[1].references[1].target)
@@ -2995,7 +2993,7 @@ template<class T> T make(int value);
         assert(doc.templateParameters[1].references[1].targetLocation)
         assert(doc.tags[1].references[1].targetLocation)
         local pages = {[inlineFieldsFile] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentationFragment(functions.1.documentation.parameters.0, pages) }}
             {{ renderDocumentationFragment(functions.1.documentation.templateParameters.0, pages) }}
             {{ renderDocumentationFragment(functions.1.documentation.tags.0, pages) }}
@@ -3027,7 +3025,7 @@ struct Issue {
     lua_["issueFile"] = file.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({issueFile}):value()
+        local context = vibe.context.process({issueFile}):value()
         local links = context.structs[1].documentation.seeAlso
         assert(#links == 5 and #context.documentationDiagnostics == 1)
         local lines = {6, 8, 2, 4, 3}
@@ -3039,7 +3037,7 @@ struct Issue {
             end
         end
         context.sourcePages = {[issueFile] = "issue.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(structs.0.documentation, "description", sourcePages) }}
         ]], context):value()
         for i, link in ipairs(links) do
@@ -3080,7 +3078,7 @@ void read(double);
     lua_["referenceSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({referenceDocs, referenceTargets}):value()
+        local context = vibe.context.process({referenceDocs, referenceTargets}):value()
         local doc = context.functions[1].documentation
         assert(#doc.briefReferences == 2 and #doc.descriptionReferences == 1)
         local alias = doc.briefReferences[1]
@@ -3097,7 +3095,7 @@ void read(double);
         assert(context.documentationDiagnostics[1].location.file == referenceDocs)
 
         context.sourcePages = {[referenceTargets] = "targets.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {{ renderDocumentation(functions.0.documentation, "brief", sourcePages) }}
             {{ renderDocumentation(functions.0.documentation, "description", sourcePages) }}
         ]], context):value()
@@ -3159,7 +3157,7 @@ namespace api {
     lua_["apiFile"] = api.string();
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({docsFile, apiFile}):value()
+        local context = vibe.context.process({docsFile, apiFile}):value()
         local targets = {context.structs[1], context.variables[1], context.enums[1], context.macros[1]}
         for i, target in ipairs(targets) do
             assert(target.documentation.location.file == docsFile)
@@ -3209,7 +3207,7 @@ TEST_F(LuaApiTest, ExplicitConceptDocumentationKeepsBothFileLocations)
     lua_["documentationSource"] = source;
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({documentation, declaration}):value()
+        local context = vibe.context.process({documentation, declaration}):value()
         assert(#context.concepts == 1 and #context.comments == 1)
         assert(not context.functions[1].hasDocumentation)
         local definition = context.concepts[1]
@@ -3247,9 +3245,9 @@ TEST_F(LuaApiTest, HtmlTypeLinksResolveInScope)
 
     auto const result = lua_.safe_script(
         R"LUA(
-        local context = vibe.processSources({typeFile}):value()
+        local context = vibe.context.process({typeFile}):value()
         context.sourcePages = {[typeFile] = "source.html"}
-        local html = vibe.renderTemplate([[
+        local html = vibe.templates.render([[
             {% for fn in functions %}
             {% for param in fn.parameters %}
             {{ linkedType(param.type, fn.name, typeDeclarations, sourcePages, fn.templateParameters) }}
@@ -3305,8 +3303,8 @@ TEST_F(LuaApiTest, FatalReportsAnErrorAndStopsTheSpell)
 {
     auto const script = tempFs_.createFile(
         "fatal.lua",
-        "vibe.fatal(\"invalid paths\")\n"
-        "vibe.message(\"info\", \"unreachable\")\n"
+        "vibe.log.fatal(\"invalid paths\")\n"
+        "vibe.log.info(\"unreachable\")\n"
         "return true\n"
     );
 
@@ -3350,7 +3348,7 @@ TEST_F(LuaApiTest, SavesRelicsForTheCurrentDirectoryUnlessAProjectRootIsNamed)
     };
 
     using Counts = std::pair<std::size_t, std::size_t>;
-    cast(own, "vibe.processSources(files)");
+    cast(own, "vibe.context.process(files)");
     EXPECT_EQ(takeRelics(), Counts(1, 0));
     cast(own, "vibe.project(files)");
     EXPECT_EQ(takeRelics(), Counts(1, 0));
@@ -3440,7 +3438,7 @@ TEST_F(LuaApiTest, WaitsForChangedFiles)
 
         local events = vibe.events({ paths = { watched }, patterns = { ".*\\.hpp$" } }):value()
         assert(events:next(0) == nil)
-        assert(not vibe.writeFile(added, "int added();"):has_error())
+        assert(not vibe.files.write(added, "int added();"):has_error())
         assert(events:next(0) == nil)
         local event = changes:next(10)
         assert(event.kind == "changed" and #event.files == 1 and event.files[1]:match("added%.hpp$"))

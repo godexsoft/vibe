@@ -15,11 +15,11 @@ function M.run(env)
             finding.rule = finding.category
             findings[#findings + 1] = finding
         end
-        if vibe.addFixit then
+        if vibe.fixits then
             for _, fix in ipairs(fixes) do
-                vibe.addFixit({
+                vibe.fixits.add({
                     title = "Normalize documentation comment",
-                    edits = { vibe.replaceSpan(env.project, fix.first, fix.last, fix.text) },
+                    edits = { vibe.fixits.replaceSpan(env.project, fix.first, fix.last, fix.text) },
                 })
             end
         end
