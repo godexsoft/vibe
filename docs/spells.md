@@ -496,7 +496,9 @@ is a check; adding a file is enough to include it in `*`. Vibe's own modules add
 `code-layout`, `bool-names`, `string-format`, `magic-literals`, `no-cout`,
 `prefer-has-value`, `raw-concurrency`, `schema-coverage`, and `doc-style` there.
 Each module exports `name`, `run(env)`, and flags such as `tree` or
-`documentation` when it needs those inputs. A returned finding may carry a
+`documentation` when it needs those inputs. `run` returns a list of findings with the
+fields of [`vibe.findings.add`](lua_api.md#findings); give `endLine` and `endColumn` when the
+check knows them, so that editors mark the right code. A returned finding may carry a
 `fix`, a `vibe.fixits.add` spec that the runner registers, so `fix=preview`,
 `fix=apply`, and `diff-review view=fixits` offer it. `prefer-has-value` reports
 `std::optional` and `std::expected` values tested implicitly as an `if`

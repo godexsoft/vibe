@@ -138,7 +138,10 @@ local loopCheck = dofile("spells/lib/lint_checks/no_raw_loops.lua")
 local loopFindings = loopCheck.run({ project = loopProject, targets = { loopFile } })
 assert(#loopFindings == 6 and loopFindings[1].line == 7, "checks return findings before NOLINT filtering")
 assert(runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint" }), "NOLINTNEXTLINE hides the finding")
-assert(runner.run({ checks = "optional-access", paths = "tests/fixtures/nolint" }), "direct warnings honor NOLINT")
+assert(
+    runner.run({ checks = "optional-access", paths = "tests/fixtures/nolint" }),
+    "NOLINT hides the finding of a flow check"
+)
 assert(not runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint_unmatched" }))
 
 local newFile = "tests/fixtures/lint_runner/raw_new.cpp"
@@ -170,6 +173,45 @@ local viewText = table.concat(viewFound, ", ")
 -- NOLINT is applied by the runner, after the check.
 assert(viewText == "bad1, bad2, bad3, bad4, bad5, bad6, bad7, bad8, bad9, name", "string view: " .. viewText)
 
+-- Findings that know their end mark exactly the code they are about.
+local marked = {}
+local markedList = os.tmpname()
+for check, markedFile in pairs({
+    ["no-raw-new"] = newFile,
+    ["prefer-string-view"] = viewFile,
+    ["use-after-move"] = file,
+    ["optional-access"] = "tests/fixtures/optional_access/conditions.cpp",
+    ["doc"] = "tests/fixtures/lint_runner/documented/api.hpp",
+}) do
+    vibe.findings.clear()
+    local args = vibe.args
+    assert(not vibe.files.write(markedList, markedFile):has_error())
+    vibe.args = { files = markedList, checks = check }
+    runner.run({})
+    vibe.args = args
+    local source = {}
+    for line in io.lines(markedFile) do
+        source[#source + 1] = line
+    end
+    for _, finding in ipairs(vibe.findings.list()) do
+        assert(finding.rule == check, finding.rule)
+        if finding.endLine == finding.line then
+            marked[check .. " " .. source[finding.line]:sub(finding.column, finding.endColumn - 1)] = true
+        end
+    end
+end
+vibe.findings.clear()
+os.remove(markedList)
+for _, text in ipairs({
+    "doc @param wrong Nothing",
+    "no-raw-new new Item(1)",
+    "optional-access obj.getDomain()",
+    "prefer-string-view char const* bad1",
+    "use-after-move text",
+}) do
+    assert(marked[text], text .. " is not marked")
+end
+
 local guardFile = "tests/fixtures/lint_runner/guard.hpp"
 local guardProject = vibe.project({ guardFile }):value()
 local guardCheck = dofile("spells/lib/lint_checks/pragma_once.lua")
@@ -179,22 +221,26 @@ assert(#guardFindings == 2 and guardFindings[1].line == 1 and guardFindings[2].l
 -- Naming one file, with the rest of its directory as symbols, must find what scanning the directory finds in it.
 local documented = "tests/fixtures/lint_runner/documented"
 local function findings(name, arguments)
-    local args, warn, found = vibe.args, vibe.log.warn, {}
+    local args, found = vibe.args, {}
     vibe.args = arguments
-    vibe.log.warn = function(text)
-        local file, rest = text:match("^[^:]*/([^:/]*)(:.*)")
-        -- Messages about duplicates name the other file, and the spelling of paths may differ.
-        if file == name then found[#found + 1] = rest:gsub("%S*/", "") end
-    end
+    vibe.findings.clear()
     local ok, problem = pcall(runner.run, { checks = "doc:doc-coverage" })
-    vibe.args, vibe.log.warn = args, warn
+    vibe.args = args
     assert(ok, problem)
+    for _, finding in ipairs(vibe.findings.list()) do
+        if finding.file:match("[^/]*$") == name then
+            local place = ("%d:%d: %s: "):format(finding.line, finding.column or 0, finding.rule)
+            -- Messages about duplicates name the other file, and the spelling of paths may differ.
+            found[#found + 1] = place .. finding.message:gsub("%S*/", "")
+        end
+    end
+    vibe.findings.clear()
     table.sort(found)
     return table.concat(found, "\n")
 end
 local expected = {
     ["api.hpp"] = { "unknown @param wrong", "missing @param left", "unknown @tparam U", "unknown @param missing" },
-    ["owner.hpp"] = { ":22:1: documentation: Duplicate documentation" },
+    ["owner.hpp"] = { "22:1: doc: documentation: Duplicate documentation" },
 }
 local listing = os.tmpname()
 for name, texts in pairs(expected) do

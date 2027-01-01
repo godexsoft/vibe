@@ -48,6 +48,8 @@ function M.check(project, file)
                 file = file,
                 line = point.row + 1,
                 column = point.column + 1,
+                endLine = match.value:endPoint().row + 1,
+                endColumn = match.value:endPoint().column + 1,
                 expression = value:text(source),
                 suggestion = prefix .. " (" .. test .. ")",
                 startByte = match.value:startByte(),
