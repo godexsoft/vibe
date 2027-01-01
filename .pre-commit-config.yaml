@@ -31,7 +31,7 @@ repos:
 
   # Autoformat: YAML, JSON, Markdown, etc.
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.10.1
+    rev: v3.10.3
     hooks:
       - id: prettier
 
@@ -43,20 +43,20 @@ repos:
         args: ["--disable", "MD013"]
 
   - repo: https://github.com/crate-ci/typos
-    rev: v1.52.2 # frozen v1
+    rev: v1.53.0 # frozen v1
     hooks:
       - id: typos
         exclude: ^spells/templates/html_site/vendor/
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v23.1.8
     hooks:
       - id: clang-format
         args: [--style=file]
         types: [c++]
 
   - repo: https://github.com/JohnnyMorganz/StyLua
-    rev: v2.6.0
+    rev: v2.7.0
     hooks:
       - id: stylua-github
 
