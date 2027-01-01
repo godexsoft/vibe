@@ -144,8 +144,8 @@ local function stageHunk(file, hunk)
 end
 
 -- Runs the lint spell on the given files and returns its warnings keyed by "file:line". The lint spell
--- reports through vibe.message, so its messages are captured instead of printed; inside the interface
--- they would otherwise pile up until it ends.
+-- registers findings, and some checks use vibe.message, so both are taken instead of printed; inside the
+-- interface they would otherwise pile up until it ends.
 local function lint(paths)
     local byLine, count = {}, 0
     if #paths == 0 then return byLine, count, nil end
@@ -158,6 +158,12 @@ local function lint(paths)
 
     local message, status, fatal, files = vibe.message, vibe.status, vibe.fatal, args.files
     local reportedError
+    local function keep(file, line, column, text)
+        local key = file:gsub("^%./", "") .. ":" .. line
+        byLine[key] = byLine[key] or {}
+        table.insert(byLine[key], { column = column, text = text })
+        count = count + 1
+    end
     vibe.message = function(level, text)
         if level == "error" then
             reportedError = text
@@ -167,11 +173,7 @@ local function lint(paths)
         local file, line, rest = text:match("^(.-):(%d+):(.*)$")
         if not file then return end
         local column, detail = rest:match("^(%d+):%s*(.*)$")
-        local finding = { column = tonumber(column), text = detail or rest:gsub("^%s+", "") }
-        local key = file:gsub("^%./", "") .. ":" .. line
-        byLine[key] = byLine[key] or {}
-        table.insert(byLine[key], finding)
-        count = count + 1
+        keep(file, line, tonumber(column), detail or rest:match("^%s*(.*)"))
     end
     vibe.fatal = function(text)
         reportedError = text
@@ -182,6 +184,10 @@ local function lint(paths)
     local ok, failure = pcall(dofile, vibe.spellDir .. "/lint.lua")
     vibe.message, vibe.status, vibe.fatal, args.files = message, status, fatal, files
     os.remove(list)
+    for _, finding in ipairs(vibe.findings.list()) do
+        keep(finding.file, finding.line, finding.column, finding.rule .. ": " .. finding.message)
+    end
+    vibe.findings.clear()
     return byLine, count, not ok and tostring(failure) or reportedError
 end
 

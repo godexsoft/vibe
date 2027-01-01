@@ -188,37 +188,46 @@ local function check(file)
     local message, status, fatal = vibe.message, vibe.status, vibe.fatal
     vibe.project = sharedProject
     local diagnostics, failure = array({}), nil
-    vibe.status = function() end
-    vibe.message = function(level, text)
-        local at, line, rest = text:match("^(.-):(%d+):(.*)")
-        if level ~= "warn" or at ~= file then return end
-        local column, tail = rest:match("^(%d+):(.*)")
-        line = tonumber(line)
+    local function diagnose(line, column, text)
         local content = lines[line] or ""
-        local from = column and tonumber(column) - 1 or #content:match("^%s*")
+        local from = column and column - 1 or #content:match("^%s*")
         diagnostics[#diagnostics + 1] = {
             source = "vibe",
             severity = 2,
-            message = (tail or rest):gsub("^%s+", ""),
+            message = text,
             range = {
                 start = { line = line - 1, character = utf16(content:sub(1, from)) },
                 ["end"] = { line = line - 1, character = utf16(content) },
             },
         }
     end
+    vibe.status = function() end
+    -- Some checks still report through messages.
+    vibe.message = function(level, text)
+        local at, line, rest = text:match("^(.-):(%d+):(.*)")
+        if level ~= "warn" or at ~= file then return end
+        local column, tail = rest:match("^(%d+):(.*)")
+        diagnose(tonumber(line), tonumber(column), (tail or rest):match("^%s*(.*)"))
+    end
     vibe.fatal = function(text)
         failure = text
         error(text, 0)
     end
     vibe.clearFixits()
+    vibe.findings.clear()
     vibe.args.files = list
     local ok, problem = pcall(dofile, lint)
     vibe.message, vibe.status, vibe.fatal, vibe.project = message, status, fatal, openProject
     os.remove(list)
+    local findings = vibe.findings.list()
+    vibe.findings.clear()
     linted[file] = live and live.project:source(file)
     if not ok then
         message("error", tostring(failure or problem))
         return
+    end
+    for _, finding in ipairs(findings) do
+        if finding.file == file then diagnose(finding.line, finding.column, finding.rule .. ": " .. finding.message) end
     end
     for _, fix in ipairs(vibe.fixits()) do
         local edits = array({})

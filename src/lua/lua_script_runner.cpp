@@ -3,6 +3,7 @@
 #include "core/types.hpp"
 #include "lua/detail/project_bindings_types.hpp"
 #include "lua/detail/treesitter_bindings.hpp"
+#include "lua/finding_session.hpp"
 #include "lua/fixit.hpp"
 #include "lua/lua_api.hpp"
 
@@ -29,6 +30,10 @@ constexpr auto kUnexpectedResultTypeLog = "Lua script returned an unexpected typ
 constexpr auto kInvalidResultError = "Lua script did not return a boolean";
 constexpr auto kLuaErrorPrefix = "lua: error: ";
 constexpr auto kUnknownExceptionError = "Lua unknown exception";
+constexpr auto kFindings = "findings";
+constexpr auto kAdd = "add";
+constexpr auto kList = "list";
+constexpr auto kClear = "clear";
 constexpr auto kAddFixit = "addFixit";
 constexpr auto kFixits = "fixits";
 constexpr auto kApplyFixits = "applyFixits";
@@ -97,6 +102,18 @@ LuaScriptRunner::LuaScriptRunner(
 std::expected<ScriptOutcome, std::string>
 LuaScriptRunner::execute()
 {
+    FindingSession findings;
+    auto outcome = run(findings);
+
+    // An error or a fatal message does not take back what the spell found before.
+    findings.report();
+
+    return outcome;
+}
+
+std::expected<ScriptOutcome, std::string>
+LuaScriptRunner::run(FindingSession& findings)
+{
     static constexpr auto kVibe = "vibe";
     static constexpr auto kArgs = "args";
     static constexpr auto kSpellDir = "spellDir";
@@ -140,6 +157,11 @@ LuaScriptRunner::execute()
                 throw sol::error(done.error());
         };
         lua_[kVibe][kClearFixits] = [&fixits] { fixits.clear(); };
+        auto findingsModule = lua_.create_table();
+        findingsModule[kAdd] = [&](sol::table const& spec) { findings.add(spec, fixits); };
+        findingsModule[kList] = [&](sol::this_state state) { return findings.list(state); };
+        findingsModule[kClear] = [&] { findings.clear(); };
+        lua_[kVibe][kFindings] = findingsModule;
         lua_[kVibe][kInsert] = [](sol::this_state state, std::string const& file, std::size_t byte, std::string text) {
             return sol::state_view(state)
                 .create_table_with(kFile, file, kStartByte, byte, kEndByte, byte, kText, std::move(text));
@@ -176,6 +198,7 @@ LuaScriptRunner::execute()
         if (resultType == sol::type::boolean) {
             for (auto const& [key, value] : arguments_) {
                 if (key == kFix) {
+                    findings.report();
                     if (auto done = fixits.finish(value); not done.has_value())
                         return std::unexpected(done.error());
 

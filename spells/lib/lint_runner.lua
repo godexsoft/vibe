@@ -1,9 +1,8 @@
 -- One scan and project for the selected, independently loaded lint checks.
 -- Each check module in lint_checks/ exports run(env), where env holds args, project, and the check's own
 -- targets and targetSet after ignore rules, and declarations(), the declarations in the targets.
--- It returns a list of findings ({ file, line, [column], rule, message, [fix] }) for the runner to print, or
--- reports on its own and returns true or false. A finding's fix is a vibe.addFixit spec that the runner registers,
--- so fix=preview and fix=apply cover every check.
+-- It returns a list of specs for vibe.findings.add, which the runner registers unless NOLINT covers them, or reports on its
+-- own and returns true or false. A spec can have a fix, so fix=preview and fix=apply cover every check.
 local M = {}
 local nolint = dofile((... or vibe.spellDir) .. "/lib/nolint.lua")
 
@@ -190,20 +189,22 @@ local function sortedUnique(files)
     return result
 end
 
+-- The pre-commit hook can run this file with an older image of Vibe. Remove this once the image has vibe.findings.
+local register = vibe.findings and vibe.findings.add
+    or function(finding)
+        local column = finding.column and (":" .. finding.column) or ""
+        vibe.message(
+            "warn",
+            ("%s:%d%s: %s: %s"):format(finding.file, finding.line, column, finding.rule, finding.message)
+        )
+        if finding.fix then vibe.addFixit(finding.fix) end
+    end
+
 local function emit(check, findings, suppressed)
-    table.sort(findings, function(a, b)
-        if a.file ~= b.file then return a.file < b.file end
-        if a.line ~= b.line then return a.line < b.line end
-        if (a.column or 0) ~= (b.column or 0) then return (a.column or 0) < (b.column or 0) end
-        return (a.rule or "") < (b.rule or "")
-    end)
     local count = 0
     for _, finding in ipairs(findings) do
         if not suppressed(finding.file, finding.line, check.name) then
-            local location = ("%s:%d"):format(finding.file, finding.line)
-            if finding.column then location = location .. ":" .. finding.column end
-            vibe.message("warn", ("%s: %s: %s"):format(location, finding.rule, finding.message))
-            if finding.fix and vibe.addFixit then vibe.addFixit(finding.fix) end
+            register(finding)
             count = count + 1
         end
     end
@@ -446,7 +447,7 @@ function M.run(options)
             suppressionRules[file], suppressionIssues[file] = nolint.parse(project:source(file))
         end
         for _, issue in ipairs(suppressionIssues[file]) do
-            vibe.message("warn", ("%s:%d: nolint: %s"):format(file, issue.line, issue.message))
+            register({ file = file, line = issue.line, rule = "nolint", message = issue.message })
             found = true
         end
     end
