@@ -29,7 +29,7 @@ namespace fs = std::filesystem;
 constexpr auto kSpellExtension = ".lua";
 
 std::optional<fs::path>
-environmentPath(char const* name)
+environmentPath(char const* name)  // NOLINT(prefer-string-view) getenv needs the terminating null
 {
     if (auto const* value = std::getenv(name); value != nullptr && *value != '\0')
         return fs::path(value);
