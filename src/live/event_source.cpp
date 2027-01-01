@@ -19,8 +19,7 @@ namespace {
 
 using namespace std::chrono_literals;
 
-constexpr auto kCheckInterval = 1s;
-constexpr auto kLongestCheckInterval = 5s;
+constexpr auto kLongestCheckInterval = 5000ms;
 
 // Looking at the files takes about one part in this many of the time, unless that would delay changes for too long.
 constexpr auto kCheckShare = 50;
@@ -33,10 +32,15 @@ wait(std::chrono::milliseconds duration)
 
 }  // namespace
 
-EventSource::EventSource(std::optional<InputReader> input, std::optional<FileWatch> watch)
+EventSource::EventSource(
+    std::optional<InputReader> input,
+    std::optional<FileWatch> watch,
+    std::chrono::milliseconds checkInterval
+)
     : input_(input)
     , watch_(std::move(watch))
-    , nextCheck_(Clock::now() + kCheckInterval)
+    , checkInterval_(checkInterval)
+    , nextCheck_(Clock::now() + checkInterval)
 {
 }
 
@@ -55,7 +59,7 @@ EventSource::next(std::optional<std::chrono::milliseconds> timeout)
             if (input_->isClosed())
                 return Event{.kind = Event::Kind::Closed};
         } else if (pause != 0ms) {
-            wait(pause.value_or(kCheckInterval));
+            wait(pause.value_or(checkInterval_));
         }
 
         if (watch_.has_value() && Clock::now() >= nextCheck_) {
@@ -80,9 +84,10 @@ EventSource::checkFiles(FileWatch& watch)
     auto const start = Clock::now();
     auto files = watch.check();
     auto const stop = Clock::now();
-    auto const interval =
-        std::clamp<Clock::duration>((stop - start) * kCheckShare, kCheckInterval, kLongestCheckInterval);
-    nextCheck_ = stop + (watch.hasPending() ? kCheckInterval : interval);
+    auto const interval = std::clamp<Clock::duration>(
+        (stop - start) * kCheckShare, checkInterval_, std::max(checkInterval_, kLongestCheckInterval)
+    );
+    nextCheck_ = stop + (watch.hasPending() ? checkInterval_ : interval);
 
     return files;
 }

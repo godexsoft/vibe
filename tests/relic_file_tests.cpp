@@ -32,10 +32,15 @@ keyWith(std::uint64_t hash)
 std::string
 relicOf(relic::ScanKey const& key, std::string const& name)
 {
+    // The tests read a relic once for each of its bytes, so it has to be small.
+    static constexpr auto kPartCount = 3uz;
+
     vibe::Context context;
     context.functions.push_back({.name = name});
 
-    return relic::detail::encodeRelic(key, context, {"warning"}) | std::views::join | std::ranges::to<std::string>();
+    return relic::detail::encodeRelic(key, context, {"warning"}, kPartCount)
+        | std::views::join
+        | std::ranges::to<std::string>();
 }
 
 std::optional<relic::SavedScan>

@@ -1,4 +1,5 @@
 #include "core/types.hpp"
+#include "live/event_source.hpp"
 #include "lua/lua_api.hpp"
 #include "lua/lua_script_runner.hpp"
 #include "lua/lua_types.hpp"
@@ -9,6 +10,7 @@
 #include "temp_directory.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
+#include "watch_directory.hpp"
 
 #include <gtest/gtest.h>
 #include <lua.h>
@@ -23,12 +25,14 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <memory>  // For std::shared_ptr
+#include <optional>
 #include <ranges>
 #include <sstream>
 #include <stdexcept>
@@ -3420,6 +3424,7 @@ TEST_F(LuaApiTest, WaitsForChangedFiles)
 {
     auto const watched = tempFs_.createDir("watched");
     lua_["watched"] = watched.string();
+    lua_["changes"] = live::EventSource(std::nullopt, testing::watchCpp(watched), std::chrono::milliseconds(5));
     lua_["added"] = (watched / "added.hpp").string();
     auto const result = lua_.safe_script(
         R"LUA(
@@ -3436,9 +3441,10 @@ TEST_F(LuaApiTest, WaitsForChangedFiles)
         local events = vibe.events({ paths = { watched }, patterns = { ".*\\.hpp$" } }):value()
         assert(events:next(0) == nil)
         assert(not vibe.writeFile(added, "int added();"):has_error())
-        local event = events:next(10)
-        assert(event.kind == "changed" and #event.files == 1 and event.files[1]:match("added%.hpp$"))
         assert(events:next(0) == nil)
+        local event = changes:next(10)
+        assert(event.kind == "changed" and #event.files == 1 and event.files[1]:match("added%.hpp$"))
+        assert(changes:next(0) == nil)
         )LUA",
         sol::script_pass_on_error
     );

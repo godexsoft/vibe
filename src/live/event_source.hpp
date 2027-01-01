@@ -59,14 +59,19 @@ public:
      *
      * @param input The input to read, if any
      * @param watch The files to watch, if any
+     * @param checkInterval How often to look at the files
      */
-    EventSource(std::optional<InputReader> input, std::optional<FileWatch> watch);
+    EventSource(
+        std::optional<InputReader> input,
+        std::optional<FileWatch> watch,
+        std::chrono::milliseconds checkInterval = std::chrono::seconds(1)
+    );
 
     /**
      * @brief Waits for the next event.
      *
-     * Input comes first. The files are looked at once a second, or up to every five seconds when a look takes long,
-     * and only while this function runs. After the input has ended, every call returns `Event::Kind::Closed`.
+     * Input comes first. The files are looked at once per check interval, or up to every five seconds when a look takes
+     * long, and only while this function runs. After the input has ended, every call returns `Event::Kind::Closed`.
      *
      * @param timeout How long to wait at most; zero only takes what is already there, nothing waits for any time
      * @return The event, or nothing when the time is up
@@ -82,6 +87,7 @@ private:
 
     std::optional<InputReader> input_;
     std::optional<FileWatch> watch_;
+    std::chrono::milliseconds checkInterval_;
     Clock::time_point nextCheck_;
 };
 

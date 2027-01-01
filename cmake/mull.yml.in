@@ -1,2 +1,4 @@
 includePaths:
   - "^@VIBE_MULL_SOURCE_REGEX@/src/"
+# The time limit for one run of vibe_tests, in milliseconds.
+timeout: 10000
