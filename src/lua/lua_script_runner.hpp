@@ -22,14 +22,8 @@ inline constexpr auto kDefaultSpellRoot = ".";
  * @brief The result of a Lua spell that ran to completion.
  */
 enum class ScriptOutcome {
-    /**
-     * @brief The spell returned true.
-     */
-    Passed,
-    /**
-     * @brief The spell returned false.
-     */
-    Failed,
+    Passed,  ///< The spell returned true.
+    Failed,  ///< The spell returned false.
 };
 
 /**

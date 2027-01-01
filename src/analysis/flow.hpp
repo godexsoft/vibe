@@ -27,26 +27,11 @@ public:
      * @brief What an element of the graph stands for.
      */
     enum class Kind {
-        /**
-         * @brief Where every path starts.
-         */
-        Entry,
-        /**
-         * @brief Where returns, throws, and the end of the body lead.
-         */
-        Exit,
-        /**
-         * @brief A simple statement, or the initializer or update of a loop.
-         */
-        Statement,
-        /**
-         * @brief A branch condition; its outgoing edges carry the value it took.
-         */
-        Condition,
-        /**
-         * @brief A point where paths meet, such as the head of a `do` loop.
-         */
-        Join,
+        Entry,      ///< Where every path starts.
+        Exit,       ///< Where returns, throws, and the end of the body lead.
+        Statement,  ///< A simple statement, or the initializer or update of a loop.
+        Condition,  ///< A branch condition; its outgoing edges carry the value it took.
+        Join,       ///< A point where paths meet, such as the head of a `do` loop.
     };
 
     /**
@@ -93,18 +78,9 @@ public:
      * @brief What a spell's classifier says about an element or a branch.
      */
     enum class Verdict {
-        /**
-         * @brief The element neither establishes nor destroys the fact.
-         */
-        None,
-        /**
-         * @brief The element establishes the fact.
-         */
-        Gen,
-        /**
-         * @brief The element destroys the fact.
-         */
-        Kill,
+        None,  ///< The element neither establishes nor destroys the fact.
+        Gen,   ///< The element establishes the fact.
+        Kill,  ///< The element destroys the fact.
     };
 
     /**
@@ -159,22 +135,10 @@ public:
          * path reaches the node.
          */
         enum class Status {
-            /**
-             * @brief Every path passes a gen after its last kill.
-             */
-            Guarded,
-            /**
-             * @brief Some path passes a kill with no gen after it.
-             */
-            Unguarded,
-            /**
-             * @brief Some path reaches the start of the function with neither.
-             */
-            Entry,
-            /**
-             * @brief No path reaches the node.
-             */
-            Unreachable,
+            Guarded,      ///< Every path passes a gen after its last kill.
+            Unguarded,    ///< Some path passes a kill with no gen after it.
+            Entry,        ///< Some path reaches the start of the function with neither.
+            Unreachable,  ///< No path reaches the node.
         };
 
         /**

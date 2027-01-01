@@ -603,6 +603,11 @@ other directories. Findings give file, line, category, and suggested correction.
 `lint-code-layout` uses the parsed C++ tree to check spacing rules. A
 member with a standalone preceding comment needs a blank line after its
 declaration when another member follows; a trailing inline comment is exempt.
+The documentation of an enumeration is either all behind the enumerators, as `///<`, or all above
+them. It goes behind when every comment is a single-line summary that fits into 120 columns;
+one that does not fit moves all of them above, with a blank line after each enumerator. The fixes
+convert in both directions. While `doc-style` still has fixes for these comments, only those are
+offered, so a second `fix=apply` may be needed.
 A function or lambda body with more than two nonblank lines and an earlier statement
 needs a blank line before its final top-level `return`. A multiline `if`
 statement needs a blank line before the next statement, whether or not it uses

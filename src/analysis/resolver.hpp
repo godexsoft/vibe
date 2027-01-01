@@ -28,30 +28,12 @@ struct Declaration {
      * @brief Where the name is declared.
      */
     enum class Kind {
-        /**
-         * @brief A local variable of the enclosing function.
-         */
-        Local,
-        /**
-         * @brief A parameter of the enclosing function or lambda.
-         */
-        Parameter,
-        /**
-         * @brief An init-capture of the enclosing lambda.
-         */
-        Capture,
-        /**
-         * @brief A member of the enclosing class, reached through implicit `this`.
-         */
-        Field,
-        /**
-         * @brief A namespace-scope variable or static member.
-         */
-        Global,
-        /**
-         * @brief The callee of a call; see `callTargets`.
-         */
-        Function,
+        Local,      ///< A local variable of the enclosing function.
+        Parameter,  ///< A parameter of the enclosing function or lambda.
+        Capture,    ///< An init-capture of the enclosing lambda.
+        Field,      ///< A member of the enclosing class, reached through implicit `this`.
+        Global,     ///< A namespace-scope variable or static member.
+        Function,   ///< The callee of a call; see `callTargets`.
     };
 
     /**

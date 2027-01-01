@@ -14,6 +14,9 @@ local memberKinds = {
     union_specifier = true,
 }
 
+-- Longest line that an enumerator comment may make, as in .clang-format.
+local columnLimit = 120
+
 -- 1-based line where node starts or ends.
 local function position(node, which)
     local point = which == "start" and node:startPoint() or node:endPoint()
@@ -34,6 +37,26 @@ local function nonComment(items, index, step)
         if items[index]:type() ~= "comment" then return items[index] end
         index = index + step
     end
+end
+
+-- The text of a documentation block that only holds a one-line summary, or nil.
+local function summaryOf(comment)
+    local inner = comment:match("^/%*%*([^*<].*)%*/$")
+    if not inner then return nil end
+
+    local text
+    for line in (inner .. "\n"):gmatch("(.-)\n") do
+        local content = line:gsub("^%s*%*?%s*", ""):gsub("%s*$", "")
+        if content ~= "" then
+            if text then return nil end
+            text = content
+        end
+    end
+    text = text and text:gsub("^[@\\]brief%s+", "")
+    -- Any other command, such as @deprecated or @{, needs its block.
+    if not text or text:find("^[@\\]") then return nil end
+
+    return text
 end
 
 -- The declarator of the function definition that contains node.
@@ -69,6 +92,7 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
     local function add(line, rule, message)
         local finding = { line = line, rule = rule, message = message }
         findings[#findings + 1] = finding
+        return finding
     end
 
     -- True when only whitespace precedes node on its line.
@@ -84,8 +108,9 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
         end
     end
 
+    -- False when the caller cannot take the fix now.
     local function offerReplacementFix(first, last, text, rule)
-        if addReplacementFix then addReplacementFix(first, last, text, rule) end
+        return not addReplacementFix or addReplacementFix(first, last, text, rule) ~= false
     end
 
     -- Rewrite only whitespace around a punctuation token. A comment in the gap makes the edit ambiguous.
@@ -131,6 +156,235 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
                     end
                 end
             end
+        end
+    end
+
+    -- Merge edits, which must not overlap, into one replacement for the finding.
+    local function offerEdits(edits, finding)
+        table.sort(edits, function(left, right) return left.first < right.first end)
+        local parts, written = {}, edits[1].first
+        for _, edit in ipairs(edits) do
+            parts[#parts + 1] = source:sub(written + 1, edit.first) .. edit.text
+            written = edit.last
+        end
+        if not offerReplacementFix(edits[1].first, written, table.concat(parts), finding.rule) then
+            finding.message = finding.message .. " (fix their doc-style findings first)"
+        end
+    end
+
+    local function lineStart(node) return node:startByte() - node:startPoint().column end
+
+    -- The byte after the last character of the line on which node starts.
+    local function lineEnd(node) return lineStart(node) + #lines[position(node, "start")]:gsub("\r$", "") end
+
+    -- The ///< comments behind the enumerator at index, including the lines that continue the first.
+    local function trailingComments(items, index)
+        local found = {}
+        local row = position(items[index], "end")
+        for next = index + 1, #items do
+            local item = items[next]
+            if
+                item:type() ~= "comment"
+                or position(item, "start") ~= row
+                or item:text(source):sub(1, 4) ~= "///<"
+                or (#found > 0 and not startsLine(item))
+            then
+                break
+            end
+            found[#found + 1] = item
+            row = row + 1
+        end
+
+        return found
+    end
+
+    -- The text of ///< comments as one line, or nil when a later line starts a command or a paragraph.
+    local function trailingSummary(comments)
+        local parts = {}
+        for index, comment in ipairs(comments) do
+            local text = comment:text(source):sub(5):gsub("^%s+", ""):gsub("%s+$", "")
+            if index == 1 then text = text:gsub("^[@\\]brief%s+", "") end
+            if text == "" or (index > 1 and text:find("^[@\\]")) then return nil end
+            parts[index] = text
+        end
+
+        return table.concat(parts, " ")
+    end
+
+    -- The documented enumerators, and whether their comments can be moved.
+    local function documentedEnumerators(items)
+        local entries, movable = {}, true
+        for index, item in ipairs(items) do
+            local kind = item:type()
+            if kind == "enumerator" then
+                local previous = items[index - 1]
+                local above = previous
+                    and previous:type() == "comment"
+                    and startsLine(previous)
+                    and position(previous, "end") + 1 == position(item, "start")
+                    and previous:text(source):find("^/[%*/][%*!/]")
+                    and not previous:text(source):find("^///<")
+                    and previous
+                local trailing = trailingComments(items, index)
+                if above or trailing[1] then
+                    local codeEnd = trailing[1] and trailing[1]:startByte() or lineEnd(item)
+                    local code = source:sub(item:startByte() + 1, codeEnd):gsub("%s*$", "")
+                    movable = movable
+                        and startsLine(item)
+                        and position(item, "start") == position(item, "end")
+                        and code:sub(item:endByte() - item:startByte() + 1):match("^%s*,?$")
+                        and not (above and trailing[1])
+                        and not (above and above:text(source):sub(1, 3) ~= "/**")
+                    entries[#entries + 1] = {
+                        item = item,
+                        above = above,
+                        trailing = trailing,
+                        hasNext = nonComment(items, index + 1, 1) ~= nil,
+                        codeEnd = item:startByte() + #code,
+                        summary = trailing[1] and trailingSummary(trailing) or above and summaryOf(above:text(source)),
+                    }
+                    movable = movable and not (trailing[1] and not entries[#entries].summary)
+                end
+            elseif kind ~= "comment" then
+                movable = false
+            end
+        end
+
+        return entries, movable
+    end
+
+    -- Edits that put every comment behind its enumerator, or nil when one does not fit there.
+    local function editsForBehind(entries)
+        local width = 0
+        for _, entry in ipairs(entries) do
+            width = math.max(width, entry.codeEnd - lineStart(entry.item))
+        end
+
+        -- The first byte of each blank line to remove, by row.
+        local edits, blanks = {}, {}
+        for _, entry in ipairs(entries) do
+            if not entry.summary or width + #"  ///< " + #entry.summary > columnLimit then return nil end
+
+            local padding = string.rep(" ", width - (entry.codeEnd - lineStart(entry.item)))
+            local last = entry.trailing[1] and lineEnd(entry.trailing[#entry.trailing]) or lineEnd(entry.item)
+            edits[#edits + 1] = { first = entry.codeEnd, last = last, text = padding .. "  ///< " .. entry.summary }
+            if entry.above then
+                -- Blank lines around the enumerator only set its comment apart, so they go too.
+                local first = lineStart(entry.above)
+                local row = position(entry.above, "start") - 1
+                while blank(row) do
+                    first = first - #lines[row] - 1
+                    blanks[row] = first
+                    row = row - 1
+                end
+                local below = lineStart(entry.item)
+                row = position(entry.item, "start")
+                while entry.hasNext and blank(row + 1) do
+                    below = below + #lines[row] + 1
+                    row = row + 1
+                    blanks[row] = below
+                end
+                edits[#edits + 1] = { first = lineStart(entry.above), last = lineStart(entry.item), text = "" }
+            end
+        end
+
+        for row, first in pairs(blanks) do
+            edits[#edits + 1] = { first = first, last = first + #lines[row] + 1, text = "" }
+        end
+
+        return edits
+    end
+
+    -- A documentation block with the summary, wrapped at the column limit.
+    local function blockOf(summary, indent)
+        local text = summary:find("^[@\\]") and summary or "@brief " .. summary
+        local rows = { indent .. " *" }
+        for word in text:gmatch("%S+") do
+            if #rows[#rows] + 1 + #word > columnLimit then rows[#rows + 1] = indent .. " *" end
+            rows[#rows] = rows[#rows] .. " " .. word
+        end
+
+        return indent .. "/**" .. newline .. table.concat(rows, newline) .. newline .. indent .. " */" .. newline
+    end
+
+    -- Edits that put every comment above its enumerator, with a blank line after each.
+    local function editsForAbove(entries)
+        local edits = {}
+        for _, entry in ipairs(entries) do
+            local item = entry.item
+            local last = entry.trailing[#entry.trailing]
+            if last then
+                local indent = source:sub(lineStart(item) + 1, item:startByte())
+                local text = blockOf(entry.summary, indent)
+                edits[#edits + 1] = { first = lineStart(item), last = lineStart(item), text = text }
+            end
+            local gap = entry.hasNext and not blank(position(last or item, "start") + 1) and newline or ""
+            if last or gap ~= "" then
+                edits[#edits + 1] =
+                    { first = last and entry.codeEnd or lineEnd(item), last = lineEnd(last or item), text = gap }
+            end
+        end
+
+        return edits
+    end
+
+    -- Each enumerator with a comment above it needs a blank line after it.
+    local function checkEnumeratorSpacing(items)
+        for index, item in ipairs(items) do
+            local previous = items[index - 1]
+            local following = nonComment(items, index + 1, 1)
+            if
+                item:type() == "enumerator"
+                and previous
+                and previous:type() == "comment"
+                and startsLine(previous)
+                and position(previous, "end") + 1 == position(item, "start")
+                and following
+                and following:type() == "enumerator"
+                and position(item, "end") < position(following, "start")
+                and not blank(position(item, "end") + 1)
+            then
+                add(
+                    position(item, "end"),
+                    "member-spacing",
+                    "add a blank line after an enumerator with a preceding comment"
+                )
+                local below = items[index + 1]
+                if startsLine(below) then offerSpacingFix(below, "member-spacing") end
+            end
+        end
+    end
+
+    -- All comments of an enumeration go behind its enumerators when every one fits there, and above them otherwise.
+    local function checkEnumerators(node)
+        local items = children(node)
+        local entries, movable = documentedEnumerators(items)
+        local above, behind, fits = nil, nil, true
+        for _, entry in ipairs(entries) do
+            above = above or entry.above
+            behind = behind or entry.trailing[1]
+            fits = fits and #entry.trailing == 1 and lineEnd(entry.item) - lineStart(entry.item) <= columnLimit
+        end
+        if behind and not above and fits then return end
+
+        local edits = movable and entries[1] and editsForBehind(entries)
+        local line = entries[1] and position(entries[1].above or entries[1].item, "start")
+        if edits then
+            local finding = add(
+                line,
+                "enumerator-comment",
+                "put the comments of this enumeration behind its enumerators with ///<; all of them fit"
+            )
+            offerEdits(edits, finding)
+        elseif behind and (above or movable) then
+            local finding = add(
+                line,
+                "enumerator-comment",
+                "put the comments of this enumeration above its enumerators; not all of them fit behind"
+            )
+            if movable then offerEdits(editsForAbove(entries), finding) end
+        else
+            checkEnumeratorSpacing(items)
         end
     end
 
@@ -319,6 +573,7 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
         if kind == "translation_unit" or kind == "declaration_list" or kind == "field_declaration_list" then
             checkMembers(node)
         end
+        if kind == "enumerator_list" then checkEnumerators(node) end
         if kind == "function_definition" or kind == "lambda_expression" then checkFunction(node) end
         if kind == "class_specifier" then checkClassAccess(node) end
         if kind == "field_initializer_list" then checkConstructorInitializers(node) end

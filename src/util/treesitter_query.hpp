@@ -27,38 +27,14 @@ namespace ts {
  * @brief The category of a query compilation error.
  */
 enum class QueryErrorKind {
-    /**
-     * @brief The pattern is not valid S-expression query syntax.
-     */
-    Syntax,
-    /**
-     * @brief The pattern names a node type the grammar does not have.
-     */
-    NodeType,
-    /**
-     * @brief The pattern names a field the grammar does not have.
-     */
-    Field,
-    /**
-     * @brief A predicate refers to a capture the pattern does not define.
-     */
-    Capture,
-    /**
-     * @brief The pattern describes a tree structure the grammar cannot produce.
-     */
-    Structure,
-    /**
-     * @brief The grammar is incompatible with the Tree-sitter library.
-     */
-    Language,
-    /**
-     * @brief The pattern uses predicates, which Vibe does not evaluate.
-     */
-    Predicate,
-    /**
-     * @brief The pattern lacks a capture the caller requires.
-     */
-    MissingCapture,
+    Syntax,          ///< The pattern is not valid S-expression query syntax.
+    NodeType,        ///< The pattern names a node type the grammar does not have.
+    Field,           ///< The pattern names a field the grammar does not have.
+    Capture,         ///< A predicate refers to a capture the pattern does not define.
+    Structure,       ///< The pattern describes a tree structure the grammar cannot produce.
+    Language,        ///< The grammar is incompatible with the Tree-sitter library.
+    Predicate,       ///< The pattern uses predicates, which Vibe does not evaluate.
+    MissingCapture,  ///< The pattern lacks a capture the caller requires.
 };
 
 /**

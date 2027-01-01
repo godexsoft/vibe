@@ -45,18 +45,9 @@ struct TypeRef {
      * @brief The reference qualifier.
      */
     enum class Reference {
-        /**
-         * @brief Not a reference.
-         */
-        None,
-        /**
-         * @brief An lvalue reference, `&`.
-         */
-        LValue,
-        /**
-         * @brief An rvalue or forwarding reference, `&&`.
-         */
-        RValue,
+        None,    ///< Not a reference.
+        LValue,  ///< An lvalue reference, `&`.
+        RValue,  ///< An rvalue or forwarding reference, `&&`.
     };
 
     /**

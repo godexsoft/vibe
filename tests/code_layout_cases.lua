@@ -478,4 +478,125 @@ local coutFindings = noCout.check(coutSource, parsed:rootNode())
 assert(#coutFindings == 2, "no-cout findings: " .. #coutFindings)
 assert(coutFindings[1].line == 3 and coutFindings[2].line == 4)
 
+-- Lint a snippet and apply the fixes that the rules offer, from the last to the first.
+local function fixed(source)
+    local parsed = vibe.cpp.parse(source)
+    assert(parsed:has_value())
+    local edits = {}
+    local issues = layout.check(
+        source,
+        parsed:value():rootNode(),
+        function(byte) edits[#edits + 1] = { first = byte, last = byte, text = "\n" } end,
+        function(first, last, text) edits[#edits + 1] = { first = first, last = last, text = text } end
+    )
+    table.sort(edits, function(a, b) return a.first > b.first end)
+    for _, edit in ipairs(edits) do
+        source = source:sub(1, edit.first) .. edit.text .. source:sub(edit.last + 1)
+    end
+    return source, issues
+end
+
+-- Short enumerator comments go behind the enumerators, aligned.
+local shortEnum = [[
+enum class State : int {
+    /**
+     * @brief Nothing to do.
+     */
+    Idle,
+
+    /** Work is running. */
+    Running = 4,
+
+    Hidden,
+    /**
+     * @brief All done.
+     */
+    Done
+};
+]]
+local shortFixed, shortIssues = fixed(shortEnum)
+assert(#shortIssues == 1 and shortIssues[1].rule == "enumerator-comment" and shortIssues[1].line == 2)
+assert(shortFixed == [[
+enum class State : int {
+    Idle,         ///< Nothing to do.
+    Running = 4,  ///< Work is running.
+    Hidden,
+    Done          ///< All done.
+};
+]], shortFixed)
+assert(#findings(shortFixed) == 0)
+
+-- One comment that does not fit keeps all of them above, with blank lines between the enumerators.
+local function longEnum(comment)
+    return "enum State {\n    /**\n     * @brief Short.\n     */\n    Idle,\n"
+        .. comment
+        .. "    Running,\n    Hidden, Last\n};\n"
+end
+for _, comment in ipairs({
+    "    /**\n     * @brief " .. string.rep("x", 110) .. "\n     */\n",
+    "    /**\n     * @brief Short.\n     *\n     * More.\n     */\n",
+    "    /**\n     * @deprecated Use another.\n     */\n",
+}) do
+    local source, issues = fixed(longEnum(comment))
+    assert(#issues == 2, "expected two enumerator findings, got " .. #issues)
+    assert(issues[1].rule == "member-spacing" and issues[1].line == 5 and issues[2].rule == "member-spacing")
+    assert(source:find("Idle,\n\n", 1, true) and source:find("Running,\n\n    Hidden, Last\n}", 1, true), source)
+    assert(#findings(source) == 0)
+end
+
+-- Ordinary comments do not decide where the documentation goes.
+assert(#findings("enum E {\n    // Group.\n    A,  ///< First.\n    B,  ///< Second.\n    // Group.\n    C\n};\n") == 0)
+assert(findings("enum E {\n    // Group.\n    A,\n    B\n};\n")[1].rule == "member-spacing")
+
+-- Comments in both places all go behind when they fit.
+assert(
+    fixed("enum E {\n    First,  ///< One.\n    /** Two. */\n    B,\n    C,  ///< Three,\n        ///< wrapped.\n};\n")
+        == "enum E {\n    First,  ///< One.\n    B,      ///< Two.\n    C,      ///< Three, wrapped.\n};\n"
+)
+
+-- One comment that does not fit moves all of them above, wherever they were.
+local words = ("word "):rep(22) .. "end."
+local wrapped = "     * @brief " .. ("word "):rep(20) .. "word\n     * word end.\n"
+for _, long in ipairs({
+    "    B,  ///< " .. words .. "\n",
+    "    B,  ///< " .. ("word "):rep(11) .. "\n        ///< " .. ("word "):rep(11) .. "end.\n",
+}) do
+    local source, issues =
+        fixed("enum E {\n    A,  ///< Short.\n" .. long .. "    C,\n    D  ///< @deprecated Old.\n};\n")
+    assert(#issues == 1 and issues[1].rule == "enumerator-comment" and issues[1].line == 2)
+    local expected = "enum E {\n    /**\n     * @brief Short.\n     */\n    A,\n\n    /**\n"
+        .. wrapped
+        .. "     */\n    B,\n\n    C,\n    /**\n     * @deprecated Old.\n     */\n    D\n};\n"
+    assert(source == expected, source)
+    assert(#findings(source) == 0)
+end
+
+-- The documentation above an enumerator stays when comments behind the others join it.
+local mixed =
+    fixed("enum E {\n    /**\n     * @brief One.\n     *\n     * More.\n     */\n    A,\n    B  ///< Two.\n};\n")
+assert(
+    mixed
+        == "enum E {\n    /**\n     * @brief One.\n     *\n     * More.\n     */\n    A,\n\n"
+            .. "    /**\n     * @brief Two.\n     */\n    B\n};\n",
+    mixed
+)
+
+-- Conditional code is reported but not rewritten.
+local conditional = "enum E {\n    /** One. */\n    A,\n#ifdef X\n    B,\n#endif\n    C  ///< Two.\n};\n"
+local conditionalFixed, conditionalIssues = fixed(conditional)
+assert(#conditionalIssues == 1 and conditionalFixed == conditional)
+
+-- Exactly as long as a line may be still fits; one more does not.
+local function oneComment(length)
+    return "enum E {\n    /**\n     * @brief " .. string.rep("x", length) .. "\n     */\n    A,\n    B\n};\n"
+end
+assert(findings(oneComment(107))[1].rule == "enumerator-comment")
+assert(findings(oneComment(108))[1].rule == "member-spacing")
+
+-- Comments that are already behind, enumerations without comments, and CRLF files.
+assert(#findings("enum E {\n    A,  ///< First.\n    B   ///< Second.\n};\nenum F { C, D };\n") == 0)
+assert(
+    fixed("enum E {\r\n    /** First. */\r\n    A,\r\n    B\r\n};\r\n")
+        == "enum E {\r\n    A,  ///< First.\r\n    B\r\n};\r\n"
+)
 return true
