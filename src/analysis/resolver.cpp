@@ -603,6 +603,7 @@ Resolver::resolveName(TypeRef const& written, Scope const& scope, int depth)
 
     if (first == kStd || first == kBoost) {
         result.global = false;
+
         // std::conditional_t<C, A, B> is whatever A and B have in common.
         if (result.head() == kStdConditionalT && result.args().size() == 3) {
             if (auto common = agree({result.args()[1], result.args()[2]}))
@@ -1221,6 +1222,7 @@ Resolver::declarationIn(ts::Node const& node, std::string_view name, bool byName
                         if (rule != nullptr && rule->indexedGet && index < decayed.args().size()) {
                             result.type = decayed.args()[index];
                             result.type->reference = TypeRef::Reference::LValue;
+
                             // `auto const& [a, b]` makes every binding const.
                             for (auto const& qualifier : namedChildren(node)) {
                                 if (qualifier.type() == kTypeQualifier
@@ -1532,6 +1534,7 @@ Resolver::declarationOf(ts::Node identifier, bool byName)
                 .record = variable.className,
             };
             global.type = parseResolved(variable.type, scopeOf(parentScope(variable.name)));
+
             return global;
         };
         for (auto const& space : scope.lookup) {
@@ -1600,6 +1603,7 @@ Resolver::computeType(ts::Node node, bool byName)
     static constexpr auto kTrue = "true";
     static constexpr auto kFalse = "false";
     static constexpr auto kBool = "bool";
+
     // The grammar's `null` node also covers C's `NULL`, which is not a std::nullptr_t.
     static constexpr auto kNull = "null";
     static constexpr auto kNullptr = "nullptr";
@@ -1684,6 +1688,7 @@ Resolver::computeType(ts::Node node, bool byName)
                 result->byName = result->byName || receiverByName;
                 return result;
             }
+
             // A known record that lacks the field, with every base known too, does not have it.
 
             if (ruleFor(*base) != nullptr || (base->global && index_.record(qualifiedHead(*base)) != nullptr))
@@ -1849,6 +1854,7 @@ Resolver::computeType(ts::Node node, bool byName)
             auto const* variable = index_.global(*bound.name);
             return parseResolved(variable->type, scopeOf(parentScope(variable->name)));
         }
+
         // `Enum::value` has the enumeration's type.
 
         auto const owner = parentScope(name);
@@ -2141,6 +2147,7 @@ Resolver::callTargets(ts::Node call, bool byName)
     std::erase_if(candidates, [&](Callable const* candidate) {
         return argc < candidate->minArgs || argc > candidate->maxArgs || (explicitTemplate && !candidate->isTemplate);
     });
+
     // With explicit template arguments, a primary template stands for its explicit specializations.
     if (explicitTemplate
         && std::ranges::any_of(candidates, [](Callable const* c) { return !c->templateParams.empty(); }))
@@ -2240,6 +2247,7 @@ Resolver::callResult(ts::Node call, bool byName)
             auto result = simpleType(templateName);
             result.components.back().hasArgs = true;
             result.components.back().args.push_back(arg);
+
             return result;
         };
         if (name == kMakeOptional) {

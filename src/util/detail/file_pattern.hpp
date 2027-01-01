@@ -101,6 +101,7 @@ public:
                         // NOLINTNEXTLINE(misc-const-correctness)
                         auto matchingFiles = files | vs::filter([&](SourceFile const& file) {
                                                  auto path = file.value_of().string();
+
                                                  return rg::any_of(compiledPatterns, [&](auto const& pattern) {
                                                      return std::regex_match(path, pattern);
                                                  });

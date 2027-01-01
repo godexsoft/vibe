@@ -150,6 +150,7 @@ ScanRelic::parseKeptFiles() const
     std::atomic_bool isIntact{true};
     core::parallelFor(files.size(), [&](std::size_t index) {
         auto const path = std::filesystem::path(files[index]);
+
         // A scan keeps no tree for an empty file.
         if (!isTreeKept(options_, path) || key_.state.files[index].size == 0)
             return;

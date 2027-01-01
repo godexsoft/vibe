@@ -174,6 +174,7 @@ TEST(TypeIdentityTest, ResolvesDependentAndInjectedNamesInClassTemplates)
         types.type(type_identity::TypeSpelling{"Box<U>::value_type"}, ScopeName{"::api"}, typeParameters({"U"})),
         "$1::value_type"
     );
+
     // `Box` has a scanned specialization, so `Box<int>::value_type` might not be the primary's member.
     EXPECT_EQ(
         types.type(type_identity::TypeSpelling{"Box<int>::value_type"}, ScopeName{"::api"}, {}),

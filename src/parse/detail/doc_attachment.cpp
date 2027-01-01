@@ -51,6 +51,7 @@ DocAttachment::documentationFor(Context& ctx, SourceRange const& declaration, At
     auto const following = std::ranges::lower_bound(ctx.comments, declaration.end.byte, {}, [](Comment const& comment) {
         return comment.location.start.byte;
     });
+
     // A comment written inside the declaration, before its declarator, is owned by it as well.
     if (position != Position::Trailing) {
         auto const inside = std::ranges::lower_bound(

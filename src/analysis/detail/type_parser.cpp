@@ -244,6 +244,7 @@ public:
         }
 
         cv(type.baseConst, type.baseVolatile);
+
         // A function type or a pointer to function keeps its spelling.
         if (pos_ < tokens_.size() && peek() == kOpenParenthesis) {
             while (pos_ < tokens_.size() && !isArgumentEnd())

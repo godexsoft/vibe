@@ -647,6 +647,7 @@ resolveCopies(Context& context, TargetIndex const& index, PageIndex const& pages
 
         local.resolvedCopy = std::make_shared<Document>(std::move(effective));
         state = cyclic ? CopyState::Cyclic : CopyState::Resolved;
+
         return !cyclic;
     };
     visitDocumentation(context, [&](Document& doc, std::string_view) {
@@ -765,6 +766,7 @@ resolveDocumentation(Context& context)
     MarkdownIndex markdown;
     for (auto& page : context.pages) {
         page.parentPage.reset();
+
         // Resolution can run again after contexts are merged.
         if (page.diagnostic.has_value() && page.diagnostic->starts_with(kDuplicateAuthoredPage))
             page.diagnostic.reset();

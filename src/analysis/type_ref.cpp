@@ -192,6 +192,7 @@ substitute(TypeRef const& type, std::unordered_map<std::string, TypeRef> const& 
     }
 
     TypeRef result = type;
+
     // `T::value_type` with T bound: splice the bound type's components in front of the rest.
     if (result.components.size() > 1 && !result.global && !result.components.front().hasArgs) {
         if (auto const found = bindings.find(result.components.front().name);

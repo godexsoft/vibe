@@ -70,6 +70,7 @@ TEST(RelicFileTest, BelongsToExactlyOneKey)
     auto const isFound = [&](std::function<void(relic::ScanKey&)> const& change) {
         auto other = key;
         change(other);
+
         return read(bytes, other).has_value();
     };
     EXPECT_TRUE(isFound([](auto&) {}));

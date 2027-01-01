@@ -1248,6 +1248,7 @@ captures(Query const& query, Names... names)
         [&query, indices](Node const& node) {
             auto const complete = [indices](QueryMatch const& match) {
                 auto captured = detail::optionalCaptureTuple(match, indices);
+
                 return std::apply(
                     [](auto const&... nodes) {
                         if constexpr (sizeof...(Names) == 1) {
@@ -1259,6 +1260,7 @@ captures(Query const& query, Names... names)
                     captured
                 );
             };
+
             return MatchesView(query, node, {}) | vibe::util::ranges::filterMap(complete);
         },
     };

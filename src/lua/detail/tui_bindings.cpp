@@ -457,6 +457,7 @@ run(sol::table const& spec, sol::this_state state)
     sol::object result = sol::lua_nil;
     std::optional<std::string> failure;
     auto app = ftxui::App::Fullscreen();
+
     // Ctrl-C ends the interface like Esc would, so the spell continues and output is restored;
     // by default FTXUI would raise SIGINT and end the whole process.
     app.ForceHandleCtrlC(false);
@@ -518,6 +519,7 @@ run(sol::table const& spec, sol::this_state state)
     }
 
     output::resume();
+
     // The message already carries Lua's error prefix; rethrow it as it is.
     if (failure.has_value())
         throw sol::error(sol::detail::direct_error, *failure);

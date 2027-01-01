@@ -130,6 +130,7 @@ requirementExpression(std::string_view clause)
     int depth = 0;
     char quote = 0;
     bool escaped = false;
+
     // NOLINTNEXTLINE(no-raw-loops): Quote and nesting state determine when the scan can stop.
     for (std::size_t index = 0; index < clause.size(); ++index) {
         auto const character = clause[index];
@@ -294,6 +295,7 @@ renderInlineMarkdownToHtml(std::string_view source)
     );
     if (!root)
         return std::string(source);
+
     // The source is already HTML-escaped. Markdown decodes entities in text but keeps code literally,
     // so code would be escaped twice; decode it here so cmark escapes it once.
 
@@ -543,6 +545,7 @@ TemplateEngine::TemplateEngine()
     // begins with `{` into a statement. A control character never starts a template line, so `##` stays Markdown.
     static constexpr auto kNoLineStatement = "\x01";
     env_.set_line_statement(kNoLineStatement);
+
     // HTML autoescape stays off: this environment also renders Markdown and TSV outputs, and the HTML
     // templates escape values with escapeHtml() while inserting pre-rendered fragments verbatim.
 
@@ -575,6 +578,7 @@ TemplateEngine::TemplateEngine()
 
             auto const line = std::to_string(range.at(kStart).at(kLine).get<std::size_t>());
             auto const href = std::format("{}#L{}", render::escapeHtml(page->get<std::string>()), line);
+
             return renderFragment(
                 kSourceLink,
                 {
@@ -722,6 +726,7 @@ TemplateEngine::TemplateEngine()
         }
 
         html += render::escapeHtml(std::string_view(type).substr(cursor));
+
         return html;
     };
     env_.add_callback(kLinkedType, kBasicLinkedTypeArity, linkedType);
@@ -779,6 +784,7 @@ TemplateEngine::TemplateEngine()
             auto const id = anchor.at(kHasUniqueId).get<bool>()
                 ? render::escapeHtml(anchor.at(kId).get_ref<std::string const&>())
                 : std::string{};
+
             return renderFragment(
                 kAnchorTemplate,
                 {
@@ -938,6 +944,7 @@ TemplateEngine::TemplateEngine()
     };
     auto const renderDocumentation = [renderDocument](inja::Arguments& args) {
         static auto const kEmpty = inja::json::object();
+
         return renderDocument(
             *args.at(0),
             args.at(1)->get_ref<std::string const&>(),
@@ -961,6 +968,7 @@ TemplateEngine::TemplateEngine()
         static auto const kEmpty = inja::json::object();
         auto const& page = *args.at(0);
         auto const anchors = page.find(kAnchorsSection);
+
         return renderDocument(
             page.at(kDocumentation),
             kDescription,
@@ -1029,6 +1037,7 @@ TemplateEngine::TemplateEngine()
             return {};
         };
         auto const headingPrefix = render::escapeHtml(prefix);
+
         return util::renderMarkdownToHtml(
             util::MarkdownText{text},
             util::HeadingPrefix{headingPrefix},
@@ -1068,6 +1077,7 @@ TemplateEngine::setupSplitCallback()
         }
 
         result.push_back(input.substr(prev));
+
         return result;
     });
 }
@@ -1080,6 +1090,7 @@ TemplateEngine::setupMatchesCallback()
         std::string const pattern = args.at(1)->get<std::string>();
 
         std::regex const re(pattern);
+
         return std::regex_search(input, re);
     });
 }
@@ -1090,6 +1101,7 @@ TemplateEngine::setupContainsCallback()
     env_.add_callback(kContainsCallback, 2, [](inja::Arguments& args) {
         std::string const input = args.at(0)->get<std::string>();
         std::string const substring = args.at(1)->get<std::string>();
+
         return input.contains(substring);
     });
 }
@@ -1100,6 +1112,7 @@ TemplateEngine::setupStartsWithCallback()
     env_.add_callback(kStartsWithCallback, 2, [](inja::Arguments& args) {
         std::string const input = args.at(0)->get<std::string>();
         std::string const prefix = args.at(1)->get<std::string>();
+
         return input.starts_with(prefix);
     });
 }

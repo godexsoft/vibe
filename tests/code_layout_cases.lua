@@ -72,6 +72,29 @@ end
 assert(counts["member-spacing"] == 2)
 assert(counts["if-spacing"] == 1)
 assert(counts["return-spacing"] == 1)
+
+local comments = findings([[
+void run(int value)
+{
+    // The first line of a body.
+    value += 1;
+    // Directly below code.
+    value += 2;
+
+    // Separated,
+    // on two lines.
+    value += 3;  // Beside code.
+    // Continues the comment above.
+    if (value > 0) {
+        value = 0;
+        /* A block. */
+        value += 4;
+    }
+}
+]])
+assert(#comments == 2, "comment-spacing findings: " .. #comments)
+assert(comments[1].rule == "comment-spacing" and comments[1].line == 5 and comments[2].line == 14)
+
 local consecutive = [[
 void check(int value) {
     if (value > 0)
@@ -107,7 +130,8 @@ layout.check(
     vibe.parseCpp(withComment):value():rootNode(),
     function(byte) commentOffsets[#commentOffsets + 1] = byte end
 )
-assert(#commentOffsets == 0, "do not split a comment from its statement")
+assert(#commentOffsets == 1, "one gap needs one blank line")
+assert(withComment:sub(commentOffsets[1] + 1):find("^    // Keep"), "do not split a comment from its statement")
 local guard = [[
 void check(Node root) {
     if (root.isNull())
@@ -132,6 +156,21 @@ int guarded(int value) {
 ]]
 local returnFindings = findings(finalReturn)
 assert(#returnFindings == 1 and returnFindings[1].rule == "return-spacing")
+local lambdaReturn = [[
+void run() {
+    auto const longer = [](int value) {
+        value += 1;
+        value *= 2;
+        return value;
+    };
+    auto const shorter = [](int value) {
+        value += 1;
+        return value;
+    };
+}
+]]
+local lambdaFindings = findings(lambdaReturn)
+assert(#lambdaFindings == 1 and lambdaFindings[1].rule == "return-spacing" and lambdaFindings[1].line == 5)
 local loops = [[
 void process() {
     for (auto const& entry : entries) {

@@ -443,11 +443,13 @@ Scanner::collect(ts::Node const& root, DocumentationResolution resolution)
 
         return dispatch(node, source, ctx, scopeManager);
     };
+
     // Bind comments before emitting declarations so trailing docs are available too.
     auto const walk = [&](auto selected) {
         auto const isEmitted = [&](ts::Node const& node) {
             return selected(node) && not isMarker(node) && isVisible(node);
         };
+
         return views::descendants(root) | std::views::filter(isEmitted) | ranges::tryEach(emit);
     };
     if (auto result = walk(isComment) | fn::and_then([&] { return walk(std::not_fn(isComment)); });
@@ -549,6 +551,7 @@ collectScopeBindings(
             continue;
 
         auto name = target.substr(end + constants::kNamespaceDelimiter.size());
+
         // `using Base::Base;` inherits constructors; it does not make `Base` name anything new.
         if (end > 0 && type_identity::baseName(std::string_view(target).substr(0, end)) == name)
             continue;

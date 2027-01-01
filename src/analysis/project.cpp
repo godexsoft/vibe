@@ -58,6 +58,10 @@ fileKey(std::filesystem::path const& path, std::filesystem::path const& director
     return (directory / path).lexically_normal().string();
 }
 
+Project::Project(Key /*key*/)
+{
+}
+
 std::expected<std::shared_ptr<Project>, std::string>
 Project::load(std::vector<SourceFile> const& files, Options const& options)
 {
@@ -69,7 +73,7 @@ Project::load(std::vector<SourceFile> const& files, Options const& options)
             unique.push_back(file);
     }
 
-    auto project = std::shared_ptr<Project>(new Project());
+    auto project = std::make_shared<Project>(Key{});
     project->options_ = options;
     auto processed = parse::processSources(unique, options);
     if (not processed.has_value())
@@ -112,11 +116,12 @@ Project::update(std::vector<std::filesystem::path> const& files)
     auto& update = **updated;
     result.declarationsChanged = !hasSameDeclarations(context_, update.sources.context);
     result.changed = std::move(update.changed);
+
     // Every file is new to the first scan.
     if (isFirst)
         std::erase_if(result.changed, [&](auto const& file) { return !inputs.touched.contains(file); });
 
-    result.project = std::shared_ptr<Project>(new Project());
+    result.project = std::make_shared<Project>(Key{});
     auto& project = *result.project;
     project.options_ = options_;
     project.scan_ = std::move(scan_);

@@ -68,6 +68,7 @@ relicsByLastUse(fs::path const& directory)
     auto const lastUse = [](fs::directory_entry const& entry) {
         std::error_code error;
         auto const time = entry.last_write_time(error);
+
         return error ? fs::file_time_type::min() : time;
     };
     auto relics = entriesIn(directory) | std::views::filter(isRelic) | std::ranges::to<std::vector>();
@@ -206,6 +207,7 @@ Store::purge() const
 
         auto const size = entry.file_size(error);
         auto const bytes = error ? 0 : size;
+
         // Another process may have removed the file already.
         auto const removed = fs::remove(entry.path(), error);
         if (error)

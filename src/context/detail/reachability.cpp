@@ -84,6 +84,7 @@ isPlausible(TargetIndex const& index, std::string_view selector, std::size_t dep
 
     auto const isPlausibleAfter = [&](std::string_view replaced, auto const& accept) {
         auto const rewrites = index.rewrites.find(hash(replaced));
+
         return rewrites != index.rewrites.end()
             && std::ranges::any_of(rewrites->second, [&](BindingRewrite const& rewrite) {
                    return depth < (rewrite.isDirective ? kMaxDirectiveDepth : kMaxBindingDepth) && accept(rewrite);
@@ -98,6 +99,7 @@ isPlausible(TargetIndex const& index, std::string_view selector, std::size_t dep
            )
         || std::ranges::any_of(splits(selector), [&](auto const& split) {
                auto const& [replaced, rest] = split;
+
                return isPlausibleAfter(replaced, [&](BindingRewrite const& rewrite) {
                    return isPlausible(index, std::format("{}{}{}", rewrite.target, kScopeDelimiter, rest), depth + 1);
                });

@@ -176,6 +176,7 @@ rewriteProseCommands(std::string& text)
 
     auto const isCommand = [&](std::size_t at, std::string_view name) {
         auto const end = at + 1 + name.size();
+
         return at + 1 < text.size()
             && (text[at] == '@' || text[at] == '\\')
             && std::string_view(text).substr(at + 1, name.size()) == name
@@ -964,6 +965,7 @@ struct DocExtractor::Impl {
                 auto const nextInclude = std::ranges::upper_bound(
                     page.doc.includedCode, reference.offset, {}, [](auto const& include) { return *include.offset; }
                 );
+
                 return nextInclude != page.doc.includedCode.begin()
                     && reference.offset < *std::prev(nextInclude)->offset + std::prev(nextInclude)->length;
             });
@@ -1049,6 +1051,7 @@ private:
                 references.clear();
                 anchors.clear();
                 extractInlineReferences(text, start, raw, references, &anchors);
+
                 return text;
             };
         doc.brief = extractProse(*briefStart, briefEnd, doc.locations.brief, doc.briefReferences, doc.briefAnchors);
@@ -1234,6 +1237,7 @@ private:
             auto const prefix = std::string_view(source_).substr(0, byte);
             auto const previousLine = prefix.rfind('\n');
             auto const column = previousLine == std::string_view::npos ? byte : byte - previousLine - 1;
+
             return hostPosition(byte, static_cast<std::size_t>(std::ranges::count(prefix, '\n')), column);
         };
 
@@ -1626,8 +1630,10 @@ private:
             auto const start = static_cast<std::size_t>(captured.raw.data() - source_.data());
             location = trimProse ? referenceRange(start, start + captured.raw.size()) : hostRange(captured.node);
             extractInlineReferences(captured.text, start, captured.raw, references, anchors);
+
             return std::move(captured.text);
         };
+
         // Only the first match is documentation text; later matches belong to nested blocks.
 
         return root_
@@ -1697,6 +1703,7 @@ private:
         static constexpr auto kCxx = "cxx";
 
         std::vector<DocumentationCodeBlock> blocks;
+
         // The tree-sitter-doxygen grammar does not expose every code and verbatim block
         // consistently. Read their original lines to retain source ranges.
         auto offset = 0uz;
@@ -2082,6 +2089,7 @@ private:
                 *start, proseEnd(*start), locations_.description, descriptionReferences_, &descriptionAnchors_
             );
         }
+
         // The grammar can also start the details late, inside the paragraph after the brief or on
         // the continuation of a command's paragraph, and end them early, losing the lines after a
         // `*` that opens a word such as `*this`. The details are the prose after the brief, up to

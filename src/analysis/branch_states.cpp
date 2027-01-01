@@ -118,6 +118,7 @@ branchStates(std::filesystem::path const& file, CompileCommand const& command)
         input.remove_prefix(1);
         auto const directive = takeIdentifier(input);
         states.push_back(current);
+
         // Header definitions are not available in this source-only view. Do not keep
         // treating earlier definitions as certain after a potentially active include.
         if (directive == kIncludeDirective && current != State::Inactive) {

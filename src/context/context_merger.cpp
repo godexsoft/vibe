@@ -579,6 +579,7 @@ mergeCallable(Callable source, std::vector<Callable>& target, CallableIndex& ind
     }
 
     auto& existing = target[entry->second.position];
+
     // Equivalent declarations may spell types differently; show one occurrence's spelling consistently.
     if (auto const spelling = spellingOf(source, entry->second.position, inClass);
         isPreferredSpelling(spelling, entry->second)) {
@@ -699,6 +700,7 @@ keyedCallables(
             auto member = canonicalMember(original, aliases);
             auto key = callable_identity::canonicalKey(member, types);
             auto const inClass = isDeclaredInClass(member, source.namedTypes);
+
             return KeyedCallables::Member{.member = std::move(member), .key = std::move(key), .inClass = inClass};
         })
     );
@@ -1011,6 +1013,7 @@ try {
                     group.donorByte = location->start.byte;
                 }
             };
+
             // Look callables up under the same canonical identity they were merged with.
             for (auto const& original : source.functions) {
                 if (not original.memberGroupLocation.has_value())

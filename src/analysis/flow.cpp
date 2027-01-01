@@ -386,6 +386,7 @@ Flow::build(ts::Node statement, Frontier in)
     auto const simple = [&] {
         auto const element = add(Kind::Statement, statement, true);
         connect(in, element);
+
         return element;
     };
     auto const join = [](Frontier left, Frontier const& right) {
@@ -596,6 +597,7 @@ Flow::build(ts::Node statement, Frontier in)
         for (auto const& handler : statementsOf(statement, {kBody})) {
             if (handler.type() != kCatchClause)
                 continue;
+
             // A handler may start after any statement of the try block.
 
             Frontier entry{{.from = head, .exceptional = true}};
@@ -978,6 +980,7 @@ Flow::between(ts::Node const& from, ts::Node const& to) const
     auto const reaching = walk(*end, false);
     auto const isBetween = [&](std::size_t element) {
         auto const kind = elements_[element].kind;
+
         return element != *start
             && element != *end
             && after[element]

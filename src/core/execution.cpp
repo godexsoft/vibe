@@ -70,6 +70,7 @@ ExecutionContext::getInstance()
     static ExecutionContext instance = [] {
         gContextCreated.store(true);
         auto const configured = gConfiguredThreads.load();
+
         return ExecutionContext(configured != 0 ? configured : defaultThreadCount());
     }();
 

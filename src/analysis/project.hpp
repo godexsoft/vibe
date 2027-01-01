@@ -144,6 +144,22 @@ public:
     };
 
     /**
+     * @brief Lets only `Project` itself construct projects, although `std::make_shared` needs a public constructor.
+     */
+    class Key {
+        friend class Project;
+
+        explicit Key() = default;
+    };
+
+    /**
+     * @brief Makes an empty project; use `load`.
+     *
+     * @param key Shows that `Project` asks for it
+     */
+    explicit Project(Key key);
+
+    /**
      * @brief Scans files in parallel and merges their declarations.
      *
      * @param files The files to scan
@@ -282,8 +298,6 @@ public:
     replaceFlowPolicy(ExitCalls const& exits, AssertCalls const& assertions);
 
 private:
-    Project() = default;
-
     void
     beforePolicyChange() const;
 

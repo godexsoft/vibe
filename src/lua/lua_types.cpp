@@ -89,6 +89,7 @@ registerLuaResultType(sol::state_view lua)
 
             sol::state_view const luaState(state);
             luaL_error(luaState, kSuccessfulErrorAccess);
+
             return kEmptyString;
         },
         sol::meta_function::to_string,

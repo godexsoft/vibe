@@ -117,6 +117,7 @@ templateTemplateParameter(ts::Node const& syntax, std::string_view source)
     auto asTemplate = [&](TemplateParameter&& parameter) {
         parameter.kind = kTemplateParameterKind;
         parameter.templateParams = ParserHelper::extractTemplateParameters(syntax, source);
+
         return std::move(parameter);
     };
 
@@ -180,6 +181,7 @@ parameterType(ts::Node const& parameter, std::string_view source)
                                  | std::views::filter(ts::ofType(kPrimitiveType, kQualifiedIdentifier, kTypeIdentifier))
                                  | ranges::first;
                          });
+
     // Qualifiers are written east of the type, `T const`, whichever side the source spells them on.
     auto const qualify = [](std::string type, std::string qualifier) {
         return type.empty() ? std::move(qualifier) : std::format("{}{}{}", type, kTypeSeparator, qualifier);

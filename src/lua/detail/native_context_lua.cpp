@@ -90,6 +90,7 @@ contextToLuaDirect(sol::state_view lua, Context const& context, ContextSelection
     setLuaValueState(lua.lua_state());
     try {
         LuaValue value = LuaValue::object();
+
         // Many locations name the same few files.
         std::unordered_map<std::string, bool> known;
         auto const directory = std::filesystem::current_path();

@@ -228,6 +228,7 @@ tableCells(std::string_view line)
     auto start = 0uz;
     bool escaped = false;
     bool inCode = false;
+
     // NOLINTNEXTLINE(no-raw-loops): Cell boundaries depend on escape and code-span state.
     for (auto i = 0uz; i < line.size(); ++i) {
         if (escaped) {

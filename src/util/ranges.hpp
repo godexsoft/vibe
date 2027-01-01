@@ -261,6 +261,7 @@ inline constexpr detail::Terminal first{
     []<std::ranges::input_range R>(R&& range) {
         using Value = std::ranges::range_value_t<R>;
         auto const it = std::ranges::begin(range);
+
         return it == std::ranges::end(range) ? std::optional<Value>{} : std::optional<Value>{*it};
     },
 };

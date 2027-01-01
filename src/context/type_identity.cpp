@@ -554,6 +554,7 @@ struct TypeNormalizer::Impl {
         auto const target = analysis::parseType(alias.targetType);
         auto const isPack = std::ranges::any_of(alias.templateParams, &TemplateParameter::isPack);
         auto const& args = written.args();
+
         // Packs and extra arguments need more than substitution.
         if (!target.has_value() || isPack || args.size() > alias.templateParams.size())
             return {.found = true, .type = qualifiedAs(written, name)};
