@@ -20,7 +20,7 @@ not a schedule.
   HTML reference site, Doxygen-compatible XML, and context for coding agents.
 - Flow-sensitive checks for use after move and unchecked `std::optional` access.
 - A Nix package and a container image. CI runs clang-tidy, sanitizers, and coverage on
-  pull requests; mutation testing (about 86% of mutants killed) runs on the default branch.
+  pull requests; mutation testing (about 86% of mutants killed) runs nightly on the default branch.
 
 ## Next
 
