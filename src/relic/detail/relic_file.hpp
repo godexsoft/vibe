@@ -5,6 +5,7 @@
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <istream>
 #include <optional>
@@ -12,6 +13,11 @@
 #include <vector>
 
 namespace vibe::relic::detail {
+
+/**
+ * @brief How many parts a context is split into.
+ */
+inline constexpr auto kPartCount = 64uz;
 
 /**
  * @brief Makes the content of a relic file.
@@ -22,10 +28,16 @@ namespace vibe::relic::detail {
  * @param key Identifies the scan
  * @param context The merged context
  * @param warnings The warnings the scan gave, in file order
+ * @param partCount How many parts to split the context into, which are read in parallel
  * @return The pieces to write one after another
  */
 std::vector<std::string>
-encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string> const& warnings);
+encodeRelic(
+    ScanKey const& key,
+    Context const& context,
+    std::vector<std::string> const& warnings,
+    std::size_t partCount = kPartCount
+);
 
 /**
  * @brief Reads the header of a relic file, and checks that the file has the size it tells.

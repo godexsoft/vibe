@@ -58,7 +58,7 @@ TEST(EventSourceTest, ReportsChangedFilesWhileItWaits)
     TempDirectory const directory("vibe_event_source_test");
     auto const file = directory.createFile("file.hpp", "int a;\n");
     Pipe const pipe;
-    EventSource events(InputReader(pipe.output()), watchCpp(directory.root()));
+    EventSource events(InputReader(pipe.output()), watchCpp(directory.root()), 5ms);
     directory.createFile("file.hpp", "int edited;\n");
     auto const event = events.next(10s);
     ASSERT_TRUE(event.has_value());

@@ -28,7 +28,6 @@ namespace {
 // Change the last digit when the encoding changes in a way that the build identity does not tell.
 constexpr std::string_view kMagic = "VIBERLC2";
 
-constexpr auto kPartCount = 64uz;
 constexpr auto kPrefixSize = kMagic.size() + (2 * sizeof(std::uint64_t));
 
 std::string
@@ -43,9 +42,9 @@ readBytes(std::istream& stream, std::uint64_t size)
 }  // namespace
 
 std::vector<std::string>
-encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string> const& warnings)
+encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string> const& warnings, std::size_t partCount)
 {
-    auto parts = encodeParts(context, kPartCount);
+    auto parts = encodeParts(context, partCount);
     RelicHeader header{.key = key, .warnings = warnings, .parts = std::vector<RelicPart>(parts.size())};
     core::parallelFor(parts.size(), [&](std::size_t index) {
         header.parts[index] = {.size = parts[index].size(), .checksum = util::checksum(parts[index])};
