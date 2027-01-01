@@ -173,6 +173,8 @@ local function publish(file, diagnostics)
     send({ method = "textDocument/publishDiagnostics", params = { uri = open[file], diagnostics = diagnostics } })
 end
 
+local severities = { error = 1, warning = 2, note = 3 }
+
 local function check(file)
     if not open[file] then return end
     fixes[file], linted[file] = {}, nil
@@ -187,29 +189,9 @@ local function check(file)
     vibe.files.write(list, file)
     local log = vibe.log
     vibe.project = sharedProject
-    local diagnostics, failure = array({}), nil
-    local function diagnose(line, column, text)
-        local content = lines[line] or ""
-        local from = column and column - 1 or #content:match("^%s*")
-        diagnostics[#diagnostics + 1] = {
-            source = "vibe",
-            severity = 2,
-            message = text,
-            range = {
-                start = { line = line - 1, character = utf16(content:sub(1, from)) },
-                ["end"] = { line = line - 1, character = utf16(content) },
-            },
-        }
-    end
+    local failure
     local function ignore() end
-    vibe.log = { info = ignore, error = ignore, status = ignore }
-    -- Some checks still report through messages.
-    vibe.log.warn = function(text)
-        local at, line, rest = text:match("^(.-):(%d+):(.*)")
-        if at ~= file then return end
-        local column, tail = rest:match("^(%d+):(.*)")
-        diagnose(tonumber(line), tonumber(column), (tail or rest):match("^%s*(.*)"))
-    end
+    vibe.log = { info = ignore, status = ignore, warn = log.warn, error = log.error }
     vibe.log.fatal = function(text)
         failure = text
         error(text, 0)
@@ -227,8 +209,25 @@ local function check(file)
         vibe.log.error(tostring(failure or problem))
         return
     end
+    local diagnostics = array({})
     for _, finding in ipairs(findings) do
-        if finding.file == file then diagnose(finding.line, finding.column, finding.rule .. ": " .. finding.message) end
+        if finding.file == file then
+            local first = lines[finding.line] or ""
+            local last = lines[finding.endLine or finding.line] or ""
+            -- Without an exact place, the whole line is marked.
+            local from = finding.column and finding.column - 1 or #first:match("^%s*")
+            local to = finding.endColumn and finding.endColumn - 1 or #last
+            diagnostics[#diagnostics + 1] = {
+                source = "vibe",
+                code = finding.rule,
+                severity = severities[finding.severity],
+                message = finding.message,
+                range = {
+                    start = { line = finding.line - 1, character = utf16(first:sub(1, from)) },
+                    ["end"] = { line = (finding.endLine or finding.line) - 1, character = utf16(last:sub(1, to)) },
+                },
+            }
+        end
     end
     for _, fix in ipairs(vibe.fixits.list()) do
         local edits = array({})

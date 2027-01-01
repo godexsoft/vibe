@@ -498,7 +498,8 @@ is a check; adding a file is enough to include it in `*`. Vibe's own modules add
 Each module exports `name`, `run(env)`, and flags such as `tree` or
 `documentation` when it needs those inputs. `run` returns a list of findings with the
 fields of [`vibe.findings.add`](lua_api.md#findings); give `endLine` and `endColumn` when the
-check knows them, so that editors mark the right code. A returned finding may carry a
+check knows them, so that editors mark the right code. Messages that a check prints itself
+are not findings: `NOLINT` and editors ignore them. A returned finding may carry a
 `fix`, a `vibe.fixits.add` spec that the runner registers, so `fix=preview`,
 `fix=apply`, and `diff-review view=fixits` offer it. `prefer-has-value` reports
 `std::optional` and `std::expected` values tested implicitly as an `if`
@@ -547,6 +548,7 @@ instead of `report`.
 
 `lsp` is an experimental language server. It runs the `lint` checks on a C++ file when you open or save it, shows the
 findings in the editor, and offers their fixits as quick fixes.
+Each finding comes with its rule and, where the check knows it, the exact code it is about; otherwise its whole line is marked.
 
 ```sh
 vibe cast lsp paths=include:src
