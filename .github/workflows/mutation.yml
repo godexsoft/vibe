@@ -1,8 +1,9 @@
 name: Mutation Testing
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    # Nightly, an hour after fuzzing. A run takes too long to repeat for every merge.
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 concurrency:
