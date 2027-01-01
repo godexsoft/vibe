@@ -66,6 +66,12 @@ foreach(target vibe_lib vibe vibe_tests)
     PROPERTY OBJECT_DEPENDS "${VIBE_MULL_CONFIG}")
 endforeach()
 
+# Every mutant repeats the tests. These start so many threads that they take
+# most of the time of a run, so mull.yml.in leaves out the sources they cover.
+set(_mutation_filter
+    "--gtest_filter=-Relic*:ProjectUpdateTest.AnswersLikeANewProjectAfterAnyChange"
+)
+
 # The default result cache lives in the nix shell's temporary directory.
 set(_mutation_dir "${CMAKE_BINARY_DIR}/mutation")
 add_custom_target(
@@ -78,7 +84,7 @@ add_custom_target(
     --reporters Elements --report-dir ${_mutation_dir} --report-name vibe_tests
     --test-program ${CMAKE_SOURCE_DIR}/cmake/mull-isolate.py
     $<TARGET_FILE:vibe_tests> -- ${_mutation_dir}/scratch
-    $<TARGET_FILE:vibe_tests>
+    $<TARGET_FILE:vibe_tests> ${_mutation_filter}
   COMMAND ${CMAKE_COMMAND} -E rm -rf ${_mutation_dir}/scratch
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
   DEPENDS vibe_tests
