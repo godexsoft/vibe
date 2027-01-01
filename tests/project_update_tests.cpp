@@ -384,6 +384,8 @@ TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
     auto const update = live->update({box_, lid});
     ASSERT_TRUE(update.has_value() && update->project != nullptr);
     EXPECT_FALSE(live->save().has_value()) << "this project is not the current one";
+    auto const earlier = options_.relics->list();
+    ASSERT_EQ(earlier.size(), 1);
     EXPECT_TRUE(update->project->save().has_value());
 
     // The key a new scan of the same files makes finds the relic, which holds what the scan would find.
@@ -392,9 +394,12 @@ TEST_F(ProjectUpdateTest, SavesTheCurrentProjectForTheNextStart)
     auto const restored = load({box_, lid, user_});
     EXPECT_EQ(options_.relics->list().size(), 2) << "the scan was not repeated under another key";
     EXPECT_EQ(jsonOf(*restored), jsonOf(*update->project));
-    auto const key = summaries.front().key;
-    ASSERT_TRUE(key.has_value());
-    auto const saved = options_.relics->load(*key);
+
+    // Both relics may have the same file time, so their order does not tell which one is new.
+    auto const isNew = [&](auto const& summary) { return summary.key != earlier.front().key; };
+    auto const added = std::ranges::find_if(summaries, isNew);
+    ASSERT_TRUE(added != summaries.end() && added->key.has_value());
+    auto const saved = options_.relics->load(*added->key);
     ASSERT_TRUE(saved.has_value());
     EXPECT_EQ(saved->warnings.size(), 1) << "the empty file gives a warning";
 
