@@ -18,9 +18,9 @@ local tui = vibe.tui
 local base = args.base
 local initialMode = (args.view == "result" or args.view == "findings") and "lens" or args.view or "diff"
 if initialMode ~= "diff" and initialMode ~= "lens" and initialMode ~= "fixits" then
-    vibe.fatal("view must be diff, lens, or fixits")
+    vibe.log.fatal("view must be diff, lens, or fixits")
 end
-if args.fix ~= nil then vibe.fatal("diff-review applies selected fixes from the fixits view; omit fix=...") end
+if args.fix ~= nil then vibe.log.fatal("diff-review applies selected fixes from the fixits view; omit fix=...") end
 -- Lines of code shown on each side of a change or finding in the lens.
 local kContext = 5
 local cppExtensions = { h = true, hh = true, hpp = true, hxx = true, ipp = true, cpp = true, cc = true, cxx = true }
@@ -37,11 +37,11 @@ local function readCommand(command)
 end
 
 local rootOk, repositoryRoot = pcall(readCommand, "git rev-parse --show-toplevel")
-if not rootOk then vibe.fatal(repositoryRoot) end
+if not rootOk then vibe.log.fatal(repositoryRoot) end
 repositoryRoot = repositoryRoot:gsub("%s+$", "")
 -- Diff paths are relative to the current directory (git diff --relative); fix paths are made to match them.
 local prefixOk, prefix = pcall(readCommand, "git rev-parse --show-prefix")
-if not prefixOk then vibe.fatal(prefix) end
+if not prefixOk then vibe.log.fatal(prefix) end
 local currentDirectory = repositoryRoot .. "/" .. prefix:gsub("%s+$", "")
 
 -- The file's lines without their terminators, or nil when it cannot be read or is binary.
@@ -144,7 +144,7 @@ local function stageHunk(file, hunk)
 end
 
 -- Runs the lint spell on the given files and returns its warnings keyed by "file:line". The lint spell
--- registers findings, and some checks use vibe.message, so both are taken instead of printed; inside the
+-- registers findings, and some checks use vibe.log.warn, so both are taken instead of printed; inside the
 -- interface they would otherwise pile up until it ends.
 local function lint(paths)
     local byLine, count = {}, 0
@@ -156,7 +156,7 @@ local function lint(paths)
     handle:write(table.concat(paths, "\n"), "\n")
     handle:close()
 
-    local message, status, fatal, files = vibe.message, vibe.status, vibe.fatal, args.files
+    local log, files = vibe.log, args.files
     local reportedError
     local function keep(file, line, column, text)
         local key = file:gsub("^%./", "") .. ":" .. line
@@ -164,25 +164,22 @@ local function lint(paths)
         table.insert(byLine[key], { column = column, text = text })
         count = count + 1
     end
-    vibe.message = function(level, text)
-        if level == "error" then
-            reportedError = text
-            return
-        end
-        if level ~= "warn" then return end
+    local function ignore() end
+    vibe.log = { info = ignore, status = ignore }
+    vibe.log.error = function(text) reportedError = text end
+    vibe.log.warn = function(text)
         local file, line, rest = text:match("^(.-):(%d+):(.*)$")
         if not file then return end
         local column, detail = rest:match("^(%d+):%s*(.*)$")
         keep(file, line, tonumber(column), detail or rest:match("^%s*(.*)"))
     end
-    vibe.fatal = function(text)
+    vibe.log.fatal = function(text)
         reportedError = text
         error(text, 0)
     end
-    vibe.status = function() end
     args.files = list
     local ok, failure = pcall(dofile, vibe.spellDir .. "/lint.lua")
-    vibe.message, vibe.status, vibe.fatal, args.files = message, status, fatal, files
+    vibe.log, args.files = log, files
     os.remove(list)
     for _, finding in ipairs(vibe.findings.list()) do
         keep(finding.file, finding.line, finding.column, finding.rule .. ": " .. finding.message)
@@ -389,7 +386,7 @@ local function fixRows(fixes, selected)
         end
         local source = sources[path]
         if not source then
-            source = vibe.readFile(path):value()
+            source = vibe.files.read(path):value()
             sources[path] = source
         end
         local line = select(2, source:sub(1, primary.startByte):gsub("\n", "")) + 1
@@ -405,7 +402,7 @@ local function fixRows(fixes, selected)
         for _, edit in ipairs(fix.edits) do
             source = sources[edit.file]
             if not source then
-                source = vibe.readFile(edit.file):value()
+                source = vibe.files.read(edit.file):value()
                 sources[edit.file] = source
             end
             local editLine = select(2, source:sub(1, edit.startByte):gsub("\n", "")) + 1
@@ -486,7 +483,7 @@ local function changedFiles(against)
 end
 
 local function collect()
-    vibe.clearFixits()
+    vibe.fixits.clear()
     local files = changedFiles(base)
     local lensFiles = base and files or changedFiles(lensBase())
     local targets, seen = {}, {}
@@ -498,9 +495,9 @@ local function collect()
             end
         end
     end
-    vibe.status("diff-review", ("Linting %d changed C++ file(s)"):format(#targets))
+    vibe.log.status("diff-review", ("Linting %d changed C++ file(s)"):format(#targets))
     local findings, total, failure = lint(targets)
-    local fixes = vibe.fixits()
+    local fixes = vibe.fixits.list()
     table.sort(fixes, function(a, b)
         local left, right = a.edits[1], b.edits[1]
         if left.file ~= right.file then return left.file < right.file end
@@ -542,15 +539,15 @@ local function activate(data, mode)
 end
 
 local collected, data = pcall(collect)
-if not collected then vibe.fatal(tostring(data)) end
+if not collected then vibe.log.fatal(tostring(data)) end
 local model = activate(data, initialMode)
 
-if not vibe.isInteractive() then
+if not vibe.tui.isInteractive() then
     for _, row in ipairs(model.rows) do
         io.write(row.plain, "\n")
     end
-    if model.failure then vibe.message("error", "lint failed: " .. model.failure) end
-    vibe.message("info", ("%d finding(s) shown; %d in the linted files overall"):format(model.shown, model.total))
+    if model.failure then vibe.log.error("lint failed: " .. model.failure) end
+    vibe.log.info(("%d finding(s) shown; %d in the linted files overall"):format(model.shown, model.total))
     return model.shown == 0 and not model.failure
 end
 
@@ -767,7 +764,7 @@ local function update(state, event)
     elseif key == "enter" and state.mode == "fixits" then
         local ids = selectedIds()
         if #ids > 0 then
-            local applied, problem = pcall(vibe.applyFixits, ids)
+            local applied, problem = pcall(vibe.fixits.apply, ids)
             if not applied then
                 local reason = tostring(problem):gsub("^lua: error: ", "")
                 state.notice = { text = "No fixes applied: " .. reason, color = "red" }

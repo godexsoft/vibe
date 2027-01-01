@@ -30,8 +30,7 @@ function M.run(env)
         for _, access in ipairs(results[index]) do
             counts[access.status] = counts[access.status] + 1
             if access.status == "unchecked" then
-                vibe.message(
-                    "warn",
+                vibe.log.warn(
                     ("%s:%d:%d: unchecked access to optional '%s'"):format(
                         file,
                         access.line,
@@ -40,8 +39,7 @@ function M.run(env)
                     )
                 )
             elseif access.status == "checked" and args.show_checked == "true" then
-                vibe.message(
-                    "info",
+                vibe.log.info(
                     ("%s:%d:%d: '%s' checked at line %d (%s)"):format(
                         file,
                         access.line,
@@ -68,11 +66,10 @@ function M.run(env)
     end
 
     if args.report then
-        local written = vibe.writeFile(args.report, table.concat(report, "\n") .. "\n")
+        local written = vibe.files.write(args.report, table.concat(report, "\n") .. "\n")
         if written:has_error() then error(written:error()) end
     end
-    vibe.message(
-        "info",
+    vibe.log.info(
         ("Checked %d files: %d optional accesses, %d checked, %d unchecked, %d in unparsed functions"):format(
             #targets,
             counts.checked + counts.unchecked + counts.unparsed,

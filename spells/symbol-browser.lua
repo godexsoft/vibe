@@ -9,7 +9,7 @@ local args = vibe.args or {}
 local tui = vibe.tui
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = codebase.files(args.paths or "src")
-vibe.status("Symbol browser", string.format("Loading %d files", #files))
+vibe.log.status("Symbol browser", string.format("Loading %d files", #files))
 local symbols = dofile(vibe.spellDir .. "/lib/symbols.lua")
 local entries = symbols.collect(symbols.load(files))
 for _, entry in ipairs(entries) do
@@ -57,7 +57,7 @@ end
 local function location(entry) return entry.file .. ":" .. entry.line end
 
 -- Without a terminal, or with query= given, print the matches like symbol-jump's index.
-if args.query or not vibe.isInteractive() then
+if args.query or not vibe.tui.isInteractive() then
     for _, entry in ipairs(matching(args.query or "")) do
         io.write(entry.tsv, "\n")
     end
@@ -161,6 +161,6 @@ if not chosen then return true end
 -- Open the editor on the chosen line; most terminal editors accept +LINE.
 local editor = os.getenv("VISUAL") or os.getenv("EDITOR") or "vi"
 local quoted = "'" .. chosen.file:gsub("'", "'\\''") .. "'"
-vibe.message("info", string.format("Opening %s in %s", location(chosen), editor))
+vibe.log.info(string.format("Opening %s in %s", location(chosen), editor))
 os.execute(string.format("%s +%d %s", editor, chosen.line, quoted))
 return true

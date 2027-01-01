@@ -11,16 +11,16 @@ function M.run(env)
         if source:find("%S") then
             local newline = source:find("\r\n", 1, true) and "\r\n" or "\n"
             local function addSpacingFix(byte, rule)
-                if vibe.addFixit then
-                    vibe.addFixit({
+                if vibe.fixits then
+                    vibe.fixits.add({
                         title = "Add blank line for " .. rule,
-                        edits = { vibe.insert(file, byte, newline) },
+                        edits = { vibe.fixits.insert(file, byte, newline) },
                     })
                 end
             end
             local function addReplacementFix(first, last, text, rule)
-                if vibe.addFixit then
-                    vibe.addFixit({
+                if vibe.fixits then
+                    vibe.fixits.add({
                         title = "Fix " .. rule,
                         edits = { { file = file, startByte = first, endByte = last, text = text } },
                     })

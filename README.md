@@ -78,7 +78,7 @@ time. Edits replace the smallest source range and preserve line endings; Vibe do
 
 The bundled `pragma-once` check adds `#pragma once` and converts simple include guards. Vibe's own checks in
 [`.spells/`](.spells) fix code layout, doc comment style, and implicit `std::optional` and `std::expected`
-tests. To add a fix to your own check, return a `fix` with the finding or call `vibe.addFixit`; see the
+tests. To add a fix to your own check, return a `fix` with the finding or call `vibe.fixits.add`; see the
 [Lua API](docs/lua_api.md).
 
 ## Write your own spell
@@ -87,8 +87,8 @@ This spell requires functions that return `bool` to read like questions:
 
 ```lua
 -- Usage: vibe cast bool-names paths=src
-local files = vibe.findFiles({ vibe.args.paths or 'src' }, { '.*\\.(h|hpp|cpp)$' }):value()
-local context = vibe.processSources(files, true):value()
+local files = vibe.files.find({ vibe.args.paths or 'src' }, { '.*\\.(h|hpp|cpp)$' }):value()
+local context = vibe.context.process(files, true):value()
 
 local function readsLikeQuestion(name)
     for _, prefix in ipairs({ 'is', 'has', 'can', 'should', 'contains', 'matches' }) do
@@ -102,7 +102,7 @@ for _, fn in ipairs(context.functions or {}) do
     local name = fn.name:match('([^:]+)$')
     if fn.returnType == 'bool' and not readsLikeQuestion(name) then
         local at = (fn.locations or {})[1] or fn.location
-        vibe.message('warn', ('%s:%d: name %s like a question'):format(at.file, at.start.line, name))
+        vibe.log.warn(('%s:%d: name %s like a question'):format(at.file, at.start.line, name))
         findings = findings + 1
     end
 end

@@ -2,9 +2,10 @@
 -- calls, and files read on request rather than scanned.
 local path = "build/project-api-case.cpp"
 local empty = "build/project-api-empty.cpp"
-assert(not vibe.writeFile(
-    path,
-    [[
+assert(not vibe.files
+    .write(
+        path,
+        [[
 namespace lib { template <class T> struct Wrapper {}; }
 struct Item { int weight; };
 void stop();
@@ -21,8 +22,9 @@ void f(lib::Wrapper<Item> w, bool ok) {
     check(ok);
 }
 ]]
-):has_error())
-assert(not vibe.writeFile(empty, ""):has_error())
+    )
+    :has_error())
+assert(not vibe.files.write(empty, ""):has_error())
 
 local project = vibe.project({ path }, { documentation = false }):value()
 local source = project:source(path)
@@ -122,16 +124,19 @@ assert(not missingOk, "a missing file is an error")
 -- also when the rule arrives after the name was looked up.
 local header = "build/project-api-directives.hpp"
 local user = "build/project-api-directives.cpp"
-assert(not vibe.writeFile(
-    header,
-    [[
+assert(not vibe.files
+    .write(
+        header,
+        [[
 namespace api { struct Widget { int size; }; int read(); long total; }
 namespace unrelated { struct Other {}; }
 ]]
-):has_error())
-assert(not vibe.writeFile(
-    user,
-    [[
+    )
+    :has_error())
+assert(not vibe.files
+    .write(
+        user,
+        [[
 using namespace unrelated;
 using namespace api;
 using namespace ext;
@@ -142,7 +147,8 @@ void g(Widget w, Box<Widget> box) {
     use(*box);
 }
 ]]
-):has_error())
+    )
+    :has_error())
 project = vibe.project({ header, user }, { documentation = false }):value()
 path, source = user, project:source(user)
 assert(typeText("w.size") == "int&", typeText("w.size"))
@@ -164,7 +170,7 @@ same = project:update({ user, header }):value()
 assert(#same.changed == 0 and #same.removed == 0 and not same.declarationsChanged)
 
 local edited = source:gsub("use%(total%);", "/* longer */ use(total);")
-assert(not vibe.writeFile(user, edited):has_error())
+assert(not vibe.files.write(user, edited):has_error())
 local update = project:update({ user }):value()
 assert(#update.changed == 1 and update.changed[1] == user)
 assert(not update.declarationsChanged, "a function body declares nothing for other files")
@@ -188,5 +194,5 @@ assert(project:source(user) == edited, "a failed update leaves the project as it
 assert(project:update({ 42, {} }):has_error())
 assert(project:save():has_error(), "files that are gone cannot be saved")
 
-vibe.message("info", "project API cases pass")
+vibe.log.info("project API cases pass")
 return true

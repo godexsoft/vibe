@@ -3,7 +3,7 @@
 --        vibe cast api-changes paths=include baseline=api.txt
 assert(vibe, "Vibe Lua API is unavailable")
 local args = vibe.args or {}
-if not (args.snapshot or args.baseline) then vibe.fatal("pass snapshot=PATH or baseline=PATH") end
+if not (args.snapshot or args.baseline) then vibe.log.fatal("pass snapshot=PATH or baseline=PATH") end
 
 -- Headers under public_paths (default: paths) define the public API.
 local util = dofile(vibe.spellDir .. "/lib/codebase.lua")
@@ -61,15 +61,15 @@ for row in pairs(rows) do
 end
 table.sort(sorted)
 if args.snapshot then
-    local written = vibe.writeFile(args.snapshot, table.concat(sorted, "\n") .. "\n")
-    if written:has_error() then vibe.fatal(written:error()) end
-    vibe.message("info", string.format("Saved %d declarations to %s", #sorted, args.snapshot))
+    local written = vibe.files.write(args.snapshot, table.concat(sorted, "\n") .. "\n")
+    if written:has_error() then vibe.log.fatal(written:error()) end
+    vibe.log.info(string.format("Saved %d declarations to %s", #sorted, args.snapshot))
     return true
 end
 
 local old = {}
-local baseline = vibe.readFile(args.baseline)
-if baseline:has_error() then vibe.fatal(baseline:error()) end
+local baseline = vibe.files.read(args.baseline)
+if baseline:has_error() then vibe.log.fatal(baseline:error()) end
 for row in baseline:value():gmatch("[^\r\n]+") do
     old[row] = true
 end
@@ -79,14 +79,14 @@ local removed, added = 0, 0
 for row in pairs(old) do
     if not rows[row] then
         removed = removed + 1
-        vibe.message("warn", "Removed or changed: " .. row)
+        vibe.log.warn("Removed or changed: " .. row)
     end
 end
 for row in pairs(rows) do
     if not old[row] then
         added = added + 1
-        vibe.message("info", "Added or changed: " .. row)
+        vibe.log.info("Added or changed: " .. row)
     end
 end
-vibe.message("info", string.format("API changes: %d removed/changed, %d added/changed", removed, added))
+vibe.log.info(string.format("API changes: %d removed/changed, %d added/changed", removed, added))
 return removed == 0

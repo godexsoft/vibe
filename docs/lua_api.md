@@ -7,42 +7,44 @@ covers templates and their callbacks.
 
 ## Functions
 
-| Function                                            | Returns                                                                                            |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `vibe.findFiles(dirs, patterns)`                    | Paths under `dirs` whose path matches one of the regex `patterns`                                  |
-| `vibe.absolutePath(path)`                           | The path from the root, without `.`, `..`, and a final `/`; it need not exist (not a Result)       |
-| `vibe.readFile(path)`                               | The file's contents                                                                                |
-| `vibe.writeFile(path, content)`                     | Nothing; creates parent directories                                                                |
-| `vibe.writeFilesParallel(files)`                    | Nothing; writes `{ path = ..., content = ... }` entries on worker threads                          |
-| `vibe.findings.add(spec)`                           | Registers something found in a file, which is shown when the spell ends; see [Findings](#findings) |
-| `vibe.findings.list()`                              | The registered findings                                                                            |
-| `vibe.findings.clear()`                             | Forgets the registered findings, so that they are not shown                                        |
-| `vibe.addFixit(spec)`                               | Registers a grouped source fix for end-of-spell preview or application                             |
-| `vibe.fixits()`                                     | Registered fix groups with one-based IDs, titles, and edits                                        |
-| `vibe.applyFixits(ids)`                             | Validates and applies selected fix groups                                                          |
-| `vibe.clearFixits()`                                | Clears registered fixes before another analysis run                                                |
-| `vibe.insert(file, byte, text)`                     | Creates an insertion edit at a zero-based byte offset                                              |
-| `vibe.replace(project, node, text)`                 | Creates an edit replacing a node from that project                                                 |
-| `vibe.replaceSpan(project, first, last, text)`      | Creates an edit spanning two nodes in the same project file                                        |
-| `vibe.decodeJson(text)`                             | Lua tables and values for the JSON text                                                            |
-| `vibe.parseCpp(source)`                             | A syntax tree; see [Syntax trees](#syntax-trees)                                                   |
-| `vibe.extractContext(source)`                       | The documentation context of one source string                                                     |
-| `vibe.processSources(files[, distributeGroupDocs])` | The merged documentation context of several files                                                  |
-| `vibe.project(files[, options])`                    | A project for type and flow queries; see [Projects](#projects-experimental)                        |
-| `vibe.parseType(text)`                              | A structured type parsed from its spelling, or `nil` (not a Result)                                |
-| `vibe.mergeContexts(contexts)`                      | One context merged from an array of contexts                                                       |
-| `vibe.renderTemplate(text, data)`                   | Rendered text; see [Templates](#templates)                                                         |
-| `vibe.renderTemplateFile(path, data)`               | Rendered text                                                                                      |
-| `vibe.renderCachedTemplateFile(path, data)`         | Rendered text, reusing the parsed template and frozen data                                         |
-| `vibe.renderTemplatesParallel(path, dataList)`      | An array of rendered texts                                                                         |
-| `vibe.freezeTable(table)`                           | A frozen copy of `table` for cached rendering (not a Result)                                       |
-| `vibe.status(section, text)`                        | Nothing (not a Result); see [Progress and messages](#progress-and-messages)                        |
-| `vibe.message(level, text)`                         | Nothing (not a Result)                                                                             |
-| `vibe.fatal(text)`                                  | Reports an error and stops the spell with a failed outcome                                         |
-| `vibe.monotonicSeconds()`                           | Seconds on a monotonic clock (not a Result)                                                        |
-| `vibe.events(options)`                              | Editor messages and file changes; see [Waiting for events](#waiting-for-events)                    |
-| `vibe.isInteractive()`                              | Whether stdin and stdout are a terminal (not a Result)                                             |
-| `vibe.tui.run(app)`                                 | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)                |
+The functions are grouped in modules, such as `vibe.files` and `vibe.log`.
+
+| Function                                                             | Returns                                                                                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `vibe.files.find(dirs, patterns)`                                    | Paths under `dirs` whose path matches one of the regex `patterns`                                  |
+| `vibe.files.absolute(path)`                                          | The path from the root, without `.`, `..`, and a final `/`; it need not exist (not a Result)       |
+| `vibe.files.read(path)`                                              | The file's contents                                                                                |
+| `vibe.files.write(path, content)`                                    | Nothing; creates parent directories                                                                |
+| `vibe.files.writeAll(files)`                                         | Nothing; writes `{ path = ..., content = ... }` entries on worker threads                          |
+| `vibe.findings.add(spec)`                                            | Registers something found in a file, which is shown when the spell ends; see [Findings](#findings) |
+| `vibe.findings.list()`                                               | The registered findings                                                                            |
+| `vibe.findings.clear()`                                              | Forgets the registered findings, so that they are not shown                                        |
+| `vibe.fixits.add(spec)`                                              | Registers a grouped source fix for end-of-spell preview or application                             |
+| `vibe.fixits.list()`                                                 | Registered fix groups with one-based IDs, titles, and edits                                        |
+| `vibe.fixits.apply(ids)`                                             | Validates and applies selected fix groups                                                          |
+| `vibe.fixits.clear()`                                                | Clears registered fixes before another analysis run                                                |
+| `vibe.fixits.insert(file, byte, text)`                               | Creates an insertion edit at a zero-based byte offset                                              |
+| `vibe.fixits.replace(project, node, text)`                           | Creates an edit replacing a node from that project                                                 |
+| `vibe.fixits.replaceSpan(project, first, last, text)`                | Creates an edit spanning two nodes in the same project file                                        |
+| `vibe.log.status(section, text)`                                     | Nothing (not a Result); see [Progress and messages](#progress-and-messages)                        |
+| `vibe.log.info(text)`, `vibe.log.warn(text)`, `vibe.log.error(text)` | Nothing (not a Result)                                                                             |
+| `vibe.log.fatal(text)`                                               | Reports an error and stops the spell with a failed outcome                                         |
+| `vibe.cpp.parse(source)`                                             | A syntax tree; see [Syntax trees](#syntax-trees)                                                   |
+| `vibe.cpp.parseType(text)`                                           | A structured type parsed from its spelling, or `nil` (not a Result)                                |
+| `vibe.context.extract(source)`                                       | The documentation context of one source string                                                     |
+| `vibe.context.process(files[, distributeGroupDocs])`                 | The merged documentation context of several files                                                  |
+| `vibe.context.merge(contexts)`                                       | One context merged from an array of contexts                                                       |
+| `vibe.project(files[, options])`                                     | A project for type and flow queries; see [Projects](#projects-experimental)                        |
+| `vibe.templates.render(text, data)`                                  | Rendered text; see [Templates](#templates)                                                         |
+| `vibe.templates.renderFile(path, data)`                              | Rendered text                                                                                      |
+| `vibe.templates.renderCached(path, data)`                            | Rendered text, reusing the parsed template and frozen data                                         |
+| `vibe.templates.renderAll(path, dataList)`                           | An array of rendered texts                                                                         |
+| `vibe.templates.freeze(table)`                                       | A frozen copy of `table` for cached rendering (not a Result)                                       |
+| `vibe.events(options)`                                               | Editor messages and file changes; see [Waiting for events](#waiting-for-events)                    |
+| `vibe.tui.isInteractive()`                                           | Whether stdin and stdout are a terminal (not a Result)                                             |
+| `vibe.tui.run(app)`                                                  | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)                |
+| `vibe.decodeJson(text)`                                              | Lua tables and values for the JSON text                                                            |
+| `vibe.monotonicSeconds()`                                            | Seconds on a monotonic clock (not a Result)                                                        |
 
 ## Working with the Result Type
 
@@ -58,17 +60,17 @@ result:error()      -- the error message; raises a Lua error if the operation su
 Check for an error before reading the value:
 
 ```lua
-local result = vibe.readFile("src/main.cpp")
+local result = vibe.files.read("src/main.cpp")
 if result:has_error() then
-    vibe.fatal("cannot read main.cpp: " .. result:error())
+    vibe.log.fatal("cannot read main.cpp: " .. result:error())
 end
 
 local source = result:value()
 ```
 
 Calling `value()` directly raises a Lua execution error if the operation failed. Use
-`vibe.fatal(result:error())` to report an expected input or file error as a failed spell.
-Functions that return nothing, such as `writeFile`, still return a Result: check
+`vibe.log.fatal(result:error())` to report an expected input or file error as a failed spell.
+Functions that return nothing, such as `vibe.files.write`, still return a Result: check
 `has_error()`, because `value()` raises an error on a Result that holds no value.
 
 ## Spell environment
@@ -96,48 +98,48 @@ and exits with status 2. Command setup errors also exit with status 2.
 
 ```lua
 -- Find headers and sources under src and tests; patterns are regular expressions
-local files = vibe.findFiles({ "src", "tests" }, { ".*\\.cpp$", ".*\\.hpp$" }):value()
+local files = vibe.files.find({ "src", "tests" }, { ".*\\.cpp$", ".*\\.hpp$" }):value()
 
-local content = vibe.readFile("src/main.cpp"):value()
+local content = vibe.files.read("src/main.cpp"):value()
 
-local written = vibe.writeFile("output/report.md", "# Report\n")
+local written = vibe.files.write("output/report.md", "# Report\n")
 if written:has_error() then error(written:error()) end
 
 -- Write many files at once
-local batch = vibe.writeFilesParallel({
+local batch = vibe.files.writeAll({
     { path = "output/a.html", content = "<p>a</p>" },
     { path = "output/b.html", content = "<p>b</p>" },
 })
 if batch:has_error() then error(batch:error()) end
 
-local commands = vibe.compilationDatabase("build/compile_commands.json"):value()
+local commands = vibe.cpp.compilationDatabase("build/compile_commands.json"):value()
 ```
 
-`vibe.compilationDatabase([path]):value()` loads and normalizes `compile_commands.json`.
+`vibe.cpp.compilationDatabase([path]):value()` loads and normalizes `compile_commands.json`.
 It looks in the working directory, then `build/`, when no path is given. Each entry has
 an absolute `file`, an absolute `directory`, and an `arguments` array. Both database
 forms (`arguments` and shell-quoted `command`) work. Include discovery and
 `check-examples` use this loader.
 
-`vibe.branchStates(file, command):value()` returns one `"active"`, `"inactive"`,
+`vibe.cpp.branchStates(file, command):value()` returns one `"active"`, `"inactive"`,
 or `"unknown"` string per original source line. `command` is an entry from
-`vibe.compilationDatabase()`. Choose the relevant translation unit's entry when
+`vibe.cpp.compilationDatabase()`. Choose the relevant translation unit's entry when
 querying a header or when several configurations compile the same file. This is a
-separate view: `processSources` and `project` still see
+separate view: `vibe.context.process` and `project` still see
 all branches. The query evaluates `-D`/`-U`, local `#define`/`#undef`, `#if 0/1`,
 `defined`, `!`, `&&`, and `||`. It returns `unknown` for conditions it cannot prove,
 including macros supplied by included headers and unsupported expressions. It does
 not preprocess or expand source text.
 
-`findFiles` fails when `dirs` or `patterns` is empty or a directory does not exist.
+`vibe.files.find` fails when `dirs` or `patterns` is empty or a directory does not exist.
 `writeFilesParallel` fails with the first error in input order.
 
 ### Source fix-its
 
-Spells can call `vibe.addFixit{ title = "...", edits = { ... } }` while reporting a
+Spells can call `vibe.fixits.add{ title = "...", edits = { ... } }` while reporting a
 finding. Each edit has `file`, `startByte`, `endByte`, and `text`; it replaces the
-half-open byte range in the original file. `vibe.insert(file, byte, text)` and
-`vibe.replace(project, node, text)` and `vibe.replaceSpan(project, first, last, text)` create common edits. For other text
+half-open byte range in the original file. `vibe.fixits.insert(file, byte, text)` and
+`vibe.fixits.replace(project, node, text)` and `vibe.fixits.replaceSpan(project, first, last, text)` create common edits. For other text
 transformations, a spell can read `project:source(file)`, compute replacement text
 with Lua string functions, and register the resulting range. Group all edits that
 must happen together in one fix-it.
@@ -147,7 +149,7 @@ local source = project:source(file)
 local old = node:text(source)
 local updated, count = old:gsub("oldName", "newName")
 if count == 1 then
-    vibe.addFixit({ title = "Update call", edits = { vibe.replace(project, node, updated) } })
+    vibe.fixits.add({ title = "Update call", edits = { vibe.fixits.replace(project, node, updated) } })
 end
 ```
 
@@ -158,10 +160,10 @@ spell's decision.
 `vibe cast lint fix=preview` prints proposed edits without writing. `fix=apply`
 validates and applies them after the spell completes, then runs the spell again
 against fresh source to report remaining findings. Overlapping edits and files
-changed since registration are rejected. `vibe.fixits()` returns the grouped
+changed since registration are rejected. `vibe.fixits.list()` returns the grouped
 fixes registered in the current cast, with one-based IDs and their edits.
-`vibe.applyFixits({ id, ... })` applies only the selected groups with the same
-validation. `vibe.clearFixits()` clears the groups and source snapshots before
+`vibe.fixits.apply({ id, ... })` applies only the selected groups with the same
+validation. `vibe.fixits.clear()` clears the groups and source snapshots before
 running a fresh analysis. `vibe cast diff-review view=fixits` previews these
 groups in the terminal interface: space selects a fix, `a` selects all, and
 Enter applies the selection, lints again, and lists the fixes that remain. A
@@ -170,12 +172,12 @@ reported in the view, so the fixes can be applied one at a time.
 
 ## Syntax trees
 
-`vibe.parseCpp(source)` parses C++ with Tree-sitter and returns a tree. `tree:rootNode()`
+`vibe.cpp.parse(source)` parses C++ with Tree-sitter and returns a tree. `tree:rootNode()`
 returns its root node.
 
 ```lua
-local source = vibe.readFile("src/main.cpp"):value()
-local root = vibe.parseCpp(source):value():rootNode()
+local source = vibe.files.read("src/main.cpp"):value()
+local root = vibe.cpp.parse(source):value():rootNode()
 
 for _, child in ipairs(root:namedChildren()) do
     if child:type() == "function_definition" then
@@ -216,7 +218,7 @@ quantified capture matches more than once, the table holds the last node.
 local matches = root:query("(call_expression function: (identifier) @callee)"):value()
 for _, match in ipairs(matches) do
     if match.callee:text(source) == "abort" then
-        vibe.message("warn", ("abort() at line %d"):format(match.callee:startPoint().row + 1))
+        vibe.log.warn(("abort() at line %d"):format(match.callee:startPoint().row + 1))
     end
 end
 ```
@@ -226,7 +228,7 @@ end
 - Predicates such as `#eq?` and `#match?` are rejected with an error, because Vibe does not evaluate them. Filter the matched nodes in Lua instead.
 
 Every node keeps its tree alive, so a spell can keep nodes after it drops the tree, as in
-`local root = vibe.parseCpp(source):value():rootNode()`. Nodes from the same tree compare equal with `==`
+`local root = vibe.cpp.parse(source):value():rootNode()`. Nodes from the same tree compare equal with `==`
 when they are the same node, for example `child:parent() == root`.
 
 A few helpers keep hot loops on the C++ side:
@@ -246,7 +248,7 @@ A few helpers keep hot loops on the C++ side:
 
 ## Projects (experimental)
 
-`vibe.project(files, options)` scans files like `processSources`, but keeps the merged model in C++ so a
+`vibe.project(files, options)` scans files like `vibe.context.process`, but keeps the merged model in C++ so a
 spell can ask what type an expression has, what an identifier names, and what holds at a point in a
 function. Nothing is typed or analysed until a spell asks, and answers are cached for the project's
 lifetime. This API is experimental and may change. Flow handles remain valid across type-rule and
@@ -255,7 +257,7 @@ Its answers inherit the [limits of Vibe's source model](limitations.md), includi
 incomplete build configuration and C++ semantic resolution.
 
 Options: `documentation = false` skips documentation resolution for spells that only need declarations,
-`distributeGroupDocs` works as for `processSources`, and `trees = true` (or a list of files) keeps those
+`distributeGroupDocs` works as for `vibe.context.process`, and `trees = true` (or a list of files) keeps those
 files' syntax trees from the scan instead of parsing them again later.
 `markdownRoot = "/path/to/project"` makes Markdown page IDs relative to that
 directory, so they stay stable when the spell runs from another working directory.
@@ -278,7 +280,7 @@ end
 
 | Method                                  | Result                                                                                                                                                                                                                                    |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `context([options])`                    | The full `processSources` table, or selected entity arrays with `categories`, optional per-category `fields`, and optional `files`                                                                                                        |
+| `context([options])`                    | The full `vibe.context.process` table, or selected entity arrays with `categories`, optional per-category `fields`, and optional `files`                                                                                                  |
 | `files()`, `tree(path)`, `source(path)` | The scanned files, and a file's tree and text; other files are read and parsed on request                                                                                                                                                 |
 | `update(files)`                         | A Result with `{ changed, removed, declarationsChanged }`; see [Updating a project](#updating-a-project)                                                                                                                                  |
 | `save()`                                | A Result without a value once a relic holds the project as it is now; see [Updating a project](#updating-a-project)                                                                                                                       |
@@ -442,20 +444,20 @@ position, fails the whole call with its error.
 ### Extracting Context from Source
 
 ```lua
-local context = vibe.extractContext("/** @brief Adds. */ int add(int a, int b);"):value()
+local context = vibe.context.extract("/** @brief Adds. */ int add(int a, int b);"):value()
 print(context.functions[1].name, context.statistics.totalEntities)
 ```
 
 ### Processing Multiple Sources
 
 ```lua
-local files = vibe.findFiles({ "src" }, { ".*\\.hpp$", ".*\\.cpp$" }):value()
-local mergedContext = vibe.processSources(files):value()
+local files = vibe.files.find({ "src" }, { ".*\\.hpp$", ".*\\.cpp$" }):value()
+local mergedContext = vibe.context.process(files):value()
 print("Total entities: " .. mergedContext.statistics.totalEntities)
 ```
 
-`processSources` parses the files in parallel, merges declarations with their definitions across
-files, and then resolves detached documentation and references. `extractContext` handles one
+`vibe.context.process` parses the files in parallel, merges declarations with their definitions across
+files, and then resolves detached documentation and references. `vibe.context.extract` handles one
 source string and has no file paths. `mergeContexts` merges contexts that a spell extracted
 itself.
 
@@ -491,8 +493,8 @@ local context = project:context({
 
 The selected result contains only the listed categories. Categories without a
 `fields` entry contain complete entities. This request uses the project's existing
-scan and converts the selected C++ entities directly to Lua tables. `processSources`
-and `extractContext` also convert directly to Lua; rendering with Inja still
+scan and converts the selected C++ entities directly to Lua tables. `vibe.context.process`
+and `vibe.context.extract` also convert directly to Lua; rendering with Inja still
 converts the returned Lua data to JSON.
 `files = { path, ... }` further selects entities whose declaration or documentation has
 at least one location in those files, before conversion. The category
@@ -578,7 +580,7 @@ opening marker can document the first declaration. Each other callable keeps its
 documentation, when present. The bundled HTML template shows grouped overloads even when
 they have no individual documentation.
 
-Pass `true` as the second argument to `processSources(files, true)` to share the first documented callable's
+Pass `true` as the second argument to `vibe.context.process(files, true)` to share the first documented callable's
 documentation with undocumented callables in the same group. The inherited `documentation` has
 `inheritedFromMemberGroup = true` and retains the source ranges of the original comment.
 
@@ -595,8 +597,8 @@ blocks that are illustrative rather than compilable; spells can select marked
 blocks without scanning source comments themselves.
 
 A range has `start` and `end` positions, with an exclusive end. Each position has a zero-based `byte`
-offset, a one-based `line`, and a one-based byte `column`. With `processSources`, each range also includes
-the supplied `file` path. Source strings passed to `extractContext` have no file path, so `file` is `nil`.
+offset, a one-based `line`, and a one-based byte `column`. With `vibe.context.process`, each range also includes
+the supplied `file` path. Source strings passed to `vibe.context.extract` have no file path, so `file` is `nil`.
 
 ```lua
 for _, func in ipairs(mergedContext.functions) do
@@ -703,7 +705,7 @@ missing pages, multiple parents, and cycles. `renderAuthoredPage(page, sourcePag
 renders the body with its headings and links.
 
 Files ending in `.md` or `.markdown` also appear in `context.pages` when included
-in the input patterns or passed directly to `processSources`. These entries have
+in the input patterns or passed directly to `vibe.context.process`. These entries have
 `isMarkdown = true` and retain the original Markdown in `documentation.description`.
 The opening level-one heading supplies the title and its source location when present.
 The generated page ID uses the file path relative to the working directory.
@@ -877,35 +879,34 @@ mergedContext.project = { name = "demo", generated = os.date("%Y-%m-%d") }
 Render a template string or file with any table as its data:
 
 ```lua
-local text = vibe.renderTemplate("{{ length(functions) }} functions", mergedContext):value()
-local page = vibe.renderTemplateFile(vibe.spellDir .. "/templates/report.md", mergedContext):value()
+local text = vibe.templates.render("{{ length(functions) }} functions", mergedContext):value()
+local page = vibe.templates.renderFile(vibe.spellDir .. "/templates/report.md", mergedContext):value()
 ```
 
-For many pages, use `vibe.freezeTable` with `vibe.renderCachedTemplateFile`, or
-`vibe.renderTemplatesParallel`. The [template guide](template_format.md) describes the
+For many pages, use `vibe.templates.freeze` with `vibe.templates.renderCached`, or
+`vibe.templates.renderAll`. The [template guide](template_format.md) describes the
 template syntax, the data templates see, the Vibe callbacks, and these rendering functions.
 
 ## Progress and messages
 
-Use `vibe.status(section, text)` for progress that the next status replaces. Use
-`vibe.message(level, text)` for a permanent line; `level` is `"info"`, `"warn"`, or `"error"`,
-and any other level raises a Lua error. Both write to stderr, or to the file given with
+Use `vibe.log.status(section, text)` for progress that the next status replaces. Use
+`vibe.log.info(text)`, `vibe.log.warn(text)`, or `vibe.log.error(text)` for a permanent line. All write to stderr, or to the file given with
 `--log-file`, and choose an animated or plain format for the terminal, so spells should not use
 `print` for progress or diagnostics. Report what a spell finds in source code with
 [`vibe.findings.add`](#findings) instead.
 
-Use `vibe.fatal(text)` when the spell cannot continue. It displays an `error` message and
+Use `vibe.log.fatal(text)` when the spell cannot continue. It displays an `error` message and
 immediately ends the spell with a failed outcome, without a Lua execution error. Unlike
-`vibe.message("error", text)`, it does not return to the caller.
+`vibe.log.error(text)`, it does not return to the caller.
 
 Use `vibe.monotonicSeconds()` to measure elapsed time between stages; its absolute value has
 no calendar meaning.
 
 ```lua
 local started = vibe.monotonicSeconds()
-vibe.status("scan", #files .. " files")
-local context = vibe.processSources(files):value()
-vibe.message("info", ("scanned in %.2fs"):format(vibe.monotonicSeconds() - started))
+vibe.log.status("scan", #files .. " files")
+local context = vibe.context.process(files):value()
+vibe.log.info(("scanned in %.2fs"):format(vibe.monotonicSeconds() - started))
 ```
 
 ## Findings
@@ -923,18 +924,18 @@ vibe.findings.add({
 })
 ```
 
-| Field                  | Meaning                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `file`, `line`         | Where it starts; lines count from one                                                 |
-| `column`               | Optional: the byte in the line, counted from one                                      |
-| `endLine`, `endColumn` | Optional: the position after its last byte; `endColumn` needs `endLine`               |
-| `rule`                 | The name of the rule that the source breaks                                           |
-| `message`              | What is wrong, without the location and the rule                                      |
-| `severity`             | Optional: `"error"`, `"warning"` (the default), or `"note"`                           |
-| `fix`                  | Optional: a fix as for `vibe.addFixit`, which is registered together with the finding |
+| Field                  | Meaning                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `file`, `line`         | Where it starts; lines count from one                                                   |
+| `column`               | Optional: the byte in the line, counted from one                                        |
+| `endLine`, `endColumn` | Optional: the position after its last byte; `endColumn` needs `endLine`                 |
+| `rule`                 | The name of the rule that the source breaks                                             |
+| `message`              | What is wrong, without the location and the rule                                        |
+| `severity`             | Optional: `"error"`, `"warning"` (the default), or `"note"`                             |
+| `fix`                  | Optional: a fix as for `vibe.fixits.add`, which is registered together with the finding |
 
 `vibe.findings.list()` returns the findings in the order in which they were registered, with the same fields. A finding with a fix
-has the ID of that fix in `vibe.fixits()` as `fixit` instead of `fix`. A spell that runs another one and shows its findings
+has the ID of that fix in `vibe.fixits.list()` as `fixit` instead of `fix`. A spell that runs another one and shows its findings
 itself calls `vibe.findings.clear()` afterwards.
 
 ## Waiting for events
@@ -955,10 +956,10 @@ while true do
 end
 ```
 
-| Option              | Meaning                                                                            |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `input`             | Read standard input; do not use `io.read` too                                      |
-| `paths`, `patterns` | The directories to watch, and what their files are called, as for `vibe.findFiles` |
+| Option              | Meaning                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `input`             | Read standard input; do not use `io.read` too                                       |
+| `paths`, `patterns` | The directories to watch, and what their files are called, as for `vibe.files.find` |
 
 `events:next([seconds])` waits for the next event, at most for the given time, and returns `nil` when that is over.
 `events:next(0)` only returns what is already there, so a spell can check for newer work between two steps.
@@ -1009,7 +1010,7 @@ Mouse input arrives as `event.key == "mouse"`, with zero-based `x` and `y`, `but
 to map clicks to rows.
 
 While the interface runs, status lines and messages are held and shown after it ends.
-`run` raises an error without a terminal, so check `vibe.isInteractive()` first and fall back to
+`run` raises an error without a terminal, so check `vibe.tui.isInteractive()` first and fall back to
 plain output in pipes and CI. `vibe.tui.render(view, width, height)` draws a view as plain text
 without a terminal, which is useful for tests.
 

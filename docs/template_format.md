@@ -13,15 +13,15 @@ The template engine serves HTML, Markdown, and TSV output, so:
 
 ## Rendering from Lua
 
-| Function                                       | Use                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `vibe.renderTemplate(text, data)`              | Render template source held in a string.                                 |
-| `vibe.renderTemplateFile(path, data)`          | Parse and render a template file.                                        |
-| `vibe.renderCachedTemplateFile(path, data)`    | Render a file parsed once per path, reusing frozen data between calls.   |
-| `vibe.renderTemplatesParallel(path, dataList)` | Render one file template for each table in `dataList` on worker threads. |
+| Function                                   | Use                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| `vibe.templates.render(text, data)`        | Render template source held in a string.                                 |
+| `vibe.templates.renderFile(path, data)`    | Parse and render a template file.                                        |
+| `vibe.templates.renderCached(path, data)`  | Render a file parsed once per path, reusing frozen data between calls.   |
+| `vibe.templates.renderAll(path, dataList)` | Render one file template for each table in `dataList` on worker threads. |
 
 Each function returns a [Result](lua_api.md#working-with-the-result-type): the rendered text, or
-an error from reading, parsing, or rendering. `renderTemplatesParallel` returns an array of
+an error from reading, parsing, or rendering. `vibe.templates.renderAll` returns an array of
 rendered strings in the order of `dataList` and fails if any entry fails.
 
 `{% include "path" %}` in a file template resolves relative to the including file. Templates
@@ -32,17 +32,17 @@ so the spell works from any directory.
 ### Rendering many pages
 
 Converting a large Lua table to template data on every call dominates the cost of rendering
-thousands of pages. `vibe.freezeTable(table)` converts a table once and returns a frozen
+thousands of pages. `vibe.templates.freeze(table)` converts a table once and returns a frozen
 value. Pass frozen values as top-level fields of the data given to
 `renderCachedTemplateFile`; a field whose frozen value has not changed since the previous
 call for the same template is not converted again.
 
 ```lua
-local shared = { sourcePages = vibe.freezeTable(source_pages), typeDeclarations = vibe.freezeTable(context.typeDeclarations) }
+local shared = { sourcePages = vibe.templates.freeze(source_pages), typeDeclarations = vibe.templates.freeze(context.typeDeclarations) }
 for _, item in ipairs(items) do
     shared.item = item -- ordinary fields are converted on each call
-    local html = vibe.renderCachedTemplateFile(template_dir .. "symbol.html", shared):value()
-    vibe.writeFile(output .. "/" .. item.url, html)
+    local html = vibe.templates.renderCached(template_dir .. "symbol.html", shared):value()
+    vibe.files.write(output .. "/" .. item.url, html)
 end
 ```
 
@@ -50,14 +50,14 @@ Every `{% include %}` copies the loop variables and `{% set %}` variables of the
 template, but not the data passed to the render call. Pass large values as data instead of
 naming them with `{% set %}`, especially when a loop includes other templates.
 
-`renderTemplatesParallel` suits independent pages that share no frozen data. `html-doc`
-uses it for source pages and `vibe.writeFilesParallel` to write the results.
+`vibe.templates.renderAll` suits independent pages that share no frozen data. `html-doc`
+uses it for source pages and `vibe.files.writeAll` to write the results.
 
 ## Template data
 
 A template sees the table it is given, converted to JSON. Lua arrays become arrays and other
 tables become objects, so `functions.0.name` addresses the first function. Most spells pass the
-context returned by `vibe.processSources` or `vibe.extractContext`, often with extra fields of
+context returned by `vibe.context.process` or `vibe.context.extract`, often with extra fields of
 their own. Its top-level fields are:
 
 - `namespaces`, `classes`, `structs`, `unions`, `concepts`, `functions`, `memberFunctions`,
@@ -171,9 +171,9 @@ Edit them to change the markup of every generated link, code block, or image.
 A spell that writes a Markdown summary of documented functions:
 
 ```lua
-local files = vibe.findFiles({ "src" }, { ".*\\.hpp$" }):value()
-local context = vibe.processSources(files):value()
-local markdown = vibe.renderTemplate([[
+local files = vibe.files.find({ "src" }, { ".*\\.hpp$" }):value()
+local context = vibe.context.process(files):value()
+local markdown = vibe.templates.render([[
 # Functions
 
 {% for function in functions %}{% if function.hasDocumentation %}
@@ -182,6 +182,6 @@ local markdown = vibe.renderTemplate([[
 
 {{ statistics.documentedFunctionCount }} of {{ statistics.functionCount }} functions are documented.
 ]], context):value()
-vibe.writeFile("output/functions.md", markdown)
+vibe.files.write("output/functions.md", markdown)
 return true
 ```

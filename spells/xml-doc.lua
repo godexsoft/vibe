@@ -14,7 +14,7 @@ local paths = {}
 for path in input:gmatch("[^:]+") do
     paths[#paths + 1] = path
 end
-if #paths == 0 then vibe.fatal("No XML input paths") end
+if #paths == 0 then vibe.log.fatal("No XML input paths") end
 local strip = {}
 for path in (args.strip or input):gmatch("[^:]+") do
     strip[#strip + 1] = (path:gsub("^%./", ""):gsub("^%.%./", ""):gsub("/+$", ""))
@@ -24,12 +24,12 @@ local function check(result)
     if result:has_error() then error(result:error()) end
 end
 
-local found = vibe.findFiles(paths, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
-if found:has_error() then vibe.fatal(found:error()) end
+local found = vibe.files.find(paths, { ".*\\.(h|hh|hpp|hxx|ipp|c|cc|cpp|cxx)$" })
+if found:has_error() then vibe.log.fatal(found:error()) end
 local files = found:value()
-if #files == 0 then vibe.fatal("No C or C++ source files found") end
+if #files == 0 then vibe.log.fatal("No C or C++ source files found") end
 local projectResult = vibe.project(files)
-if projectResult:has_error() then vibe.fatal(projectResult:error()) end
+if projectResult:has_error() then vibe.log.fatal(projectResult:error()) end
 local project = projectResult:value()
 local context = project:context()
 
@@ -984,7 +984,7 @@ for _, compound in ipairs(compounds) do
         compound.item.documentation,
         { scopes = scopes, tparams = templateNames(compound.item) }
     ) .. location(compound.item) .. "</compounddef></doxygen>"
-    check(vibe.writeFile(output .. "/" .. compound.id .. ".xml", table.concat(body)))
+    check(vibe.files.write(output .. "/" .. compound.id .. ".xml", table.concat(body)))
     index[#index + 1] = "<compound refid=\""
         .. compound.id
         .. "\" kind=\""
@@ -1003,6 +1003,6 @@ for _, compound in ipairs(compounds) do
     index[#index + 1] = "</compound>"
 end
 index[#index + 1] = "</doxygenindex>"
-check(vibe.writeFile(output .. "/index.xml", table.concat(index)))
-vibe.message("info", string.format("Generated %d compounds in %s", #compounds, output))
+check(vibe.files.write(output .. "/index.xml", table.concat(index)))
+vibe.log.info(string.format("Generated %d compounds in %s", #compounds, output))
 return true

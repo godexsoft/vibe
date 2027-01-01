@@ -1,6 +1,6 @@
 -- Exercise magic literal findings and the deliberately narrow exemptions.
 local checker = dofile(".spells/lib/magic_literals.lua")
-local function findings(source) return checker.check(source, vibe.parseCpp(source):value():rootNode()) end
+local function findings(source) return checker.check(source, vibe.cpp.parse(source):value():rootNode()) end
 
 local source = [[
 #include "header.hpp"

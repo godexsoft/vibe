@@ -3,13 +3,13 @@
 local optionalAccess = dofile("spells/lib/optional_access.lua")
 local expectations = dofile("tests/lib/fixture_expectations.lua")
 
-local fixtures = vibe.findFiles({ "tests/fixtures/optional_access" }, { ".*\\.cpp$" }):value()
+local fixtures = vibe.files.find({ "tests/fixtures/optional_access" }, { ".*\\.cpp$" }):value()
 table.sort(fixtures)
 assert(#fixtures > 0, "no optional-access fixtures found")
 
 local totals = expectations.totals()
 for _, file in ipairs(fixtures) do
-    local source = vibe.readFile(file):value()
+    local source = vibe.files.read(file):value()
     local project = vibe.project({ targets = { file }, discover = "includes" }, { documentation = false, trees = true })
         :value()
     local actual = {}

@@ -492,7 +492,7 @@ is a check; adding a file is enough to include it in `*`. Vibe's own modules add
 `prefer-has-value`, `raw-concurrency`, `schema-coverage`, and `doc-style` there.
 Each module exports `name`, `run(env)`, and flags such as `tree` or
 `documentation` when it needs those inputs. A returned finding may carry a
-`fix`, a `vibe.addFixit` spec that the runner registers, so `fix=preview`,
+`fix`, a `vibe.fixits.add` spec that the runner registers, so `fix=preview`,
 `fix=apply`, and `diff-review view=fixits` offer it. `prefer-has-value` reports
 `std::optional` and `std::expected` values tested implicitly as an `if`
 condition and fixes them to an explicit `has_value()` test.
@@ -682,7 +682,7 @@ output basename for another project. For example:
 ./build/vibe cast project-map paths=../my-project/src:../my-project/include output=output/my-project-map
 ```
 
-The Lua spell writes DOT with `vibe.writeFile`, then calls `dot` through
+The Lua spell writes DOT with `vibe.files.write`, then calls `dot` through
 `os.execute`. This is a small example of passing extracted C++ structure to an
 external program.
 

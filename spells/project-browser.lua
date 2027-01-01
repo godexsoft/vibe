@@ -14,9 +14,9 @@ local display = names.displayer(names.root(args.root_namespace or ""))
 
 local codebase = dofile(vibe.spellDir .. "/lib/codebase.lua")
 local files = codebase.files(args.paths or "src")
-vibe.status("Project browser", string.format("Loading %d files", #files))
+vibe.log.status("Project browser", string.format("Loading %d files", #files))
 local project = vibe.project(files, { distributeGroupDocs = true })
-if project:has_error() then vibe.fatal(project:error()) end
+if project:has_error() then vibe.log.fatal(project:error()) end
 -- Only what the browser shows; converting the rest to Lua takes longer than loading a cached project.
 local context = project:value():context({
     categories = {
@@ -33,7 +33,7 @@ local context = project:value():context({
         "macros",
     },
 })
-vibe.status("Project browser", "Building the outline")
+vibe.log.status("Project browser", "Building the outline")
 
 -- Shared helpers ---------------------------------------------------------------------------
 
@@ -591,7 +591,7 @@ local model = { tab = 1, query = "", scroll = 0 }
 
 if args.snapshot then
     local width, height = args.snapshot:match("^(%d+)x(%d+)$")
-    if not width then vibe.fatal("snapshot must look like 120x40") end
+    if not width then vibe.log.fatal("snapshot must look like 120x40") end
     model.snapshotHeight = tonumber(height)
     for index, tab in ipairs(tabs) do
         if tab.title:lower() == (args.tab or ""):lower() then model.tab = index end
@@ -601,7 +601,7 @@ if args.snapshot then
     return true
 end
 
-if not vibe.isInteractive() then
+if not vibe.tui.isInteractive() then
     -- Without a terminal, print the namespace outline with what each namespace holds.
     for _, row in ipairs(flatten(namespaceRoots, {})) do
         local counts = {}

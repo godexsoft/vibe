@@ -32,7 +32,7 @@ local again = project:context()
 assert(again == full)
 
 -- A relative file list and an absolute directory scan name the same file once.
-local absolute = vibe.findFiles({ "samples/testproject/include" }, { ".*/sample\\.hpp$" }):value()
+local absolute = vibe.files.find({ "samples/testproject/include" }, { ".*/sample\\.hpp$" }):value()
 assert(#absolute == 1 and absolute[1] ~= file)
 local absoluteSelection = project:context({ categories = { "functions" }, files = absolute })
 assert(#absoluteSelection.functions == #full.functions)

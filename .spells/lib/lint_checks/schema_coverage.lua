@@ -12,13 +12,13 @@ local function resolve(project, path)
 end
 
 local function skip(missing)
-    vibe.message("info", "schema-coverage: " .. missing .. " is not scanned; skipping")
+    vibe.log.info("schema-coverage: " .. missing .. " is not scanned; skipping")
     return {}
 end
 
 function M.run(env)
     if not env.args.schema_root then
-        vibe.message("info", "schema-coverage: no schema_root configured")
+        vibe.log.info("schema-coverage: no schema_root configured")
         return {}
     end
     local root = env.args.schema_root
@@ -30,14 +30,14 @@ function M.run(env)
         files[#files + 1] = file
     end
     if #files == 0 then
-        vibe.message("error", "schema-coverage needs schema_files")
+        vibe.log.error("schema-coverage needs schema_files")
         return false
     end
     local check = dofile(env.baseDir .. "/lib/schema_coverage.lua")
     local findings = {}
     local results, problem = check.check(env.project, { root = env.args.schema_root, files = files })
     if not results then
-        vibe.message("error", problem)
+        vibe.log.error(problem)
         return false
     end
     for _, finding in ipairs(results) do

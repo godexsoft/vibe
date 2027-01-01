@@ -1,6 +1,6 @@
 -- Exercise raw concurrency findings: headers, std and exec names, POSIX and C11 threads, and what stays allowed.
 local checker = dofile(".spells/lib/raw_concurrency.lua")
-local function findings(source) return checker.check(source, vibe.parseCpp(source):value():rootNode()) end
+local function findings(source) return checker.check(source, vibe.cpp.parse(source):value():rootNode()) end
 
 local function describe(found)
     local lines = {}

@@ -31,7 +31,7 @@ struct Context;
 namespace vibe::lua::detail {
 
 /**
- * @brief A table converted to JSON once by `vibe.freezeTable`; cached renders reuse the JSON while the id is unchanged.
+ * @brief A table converted to JSON once by `vibe.templates.freeze`; cached renders reuse the JSON while the id is unchanged.
  */
 struct FrozenJson {
     nlohmann::json value;

@@ -28,8 +28,7 @@ function M.run(env)
         for _, use in ipairs(results[index]) do
             count = count + 1
             local detail = use.reason and (", " .. use.reason) or ""
-            vibe.message(
-                "warn",
+            vibe.log.warn(
                 ("%s:%d:%d: '%s' used after it was moved at line %d%s"):format(
                     file,
                     use.line,
@@ -54,10 +53,10 @@ function M.run(env)
     end
 
     if args.report then
-        local written = vibe.writeFile(args.report, table.concat(report, "\n") .. "\n")
+        local written = vibe.files.write(args.report, table.concat(report, "\n") .. "\n")
         if written:has_error() then error(written:error()) end
     end
-    vibe.message("info", ("Checked %d files: %d uses after a move"):format(#targets, count))
+    vibe.log.info(("Checked %d files: %d uses after a move"):format(#targets, count))
     return count == 0
 end
 

@@ -9,7 +9,7 @@ import tempfile
 
 VIBE = pathlib.Path(sys.argv[1]).resolve()
 SCAN = """
-local files = vibe.findFiles({ vibe.args.paths }, { ".*%.[ch]pp$" }):value()
+local files = vibe.files.find({ vibe.args.paths }, { ".*%.[ch]pp$" }):value()
 table.sort(files)
 local project = vibe.project(files)
 assert(not project:has_error())

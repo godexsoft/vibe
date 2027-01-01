@@ -10,10 +10,10 @@ local function quote(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
 local function trim(s) return s:match("^%s*(.-)%s*$") end
 
 local pwd, pwdError = io.popen("pwd -P")
-if not pwd then vibe.fatal(pwdError or "Could not determine the working directory") end
+if not pwd then vibe.log.fatal(pwdError or "Could not determine the working directory") end
 local root = pwd:read("*l")
 pwd:close()
-if not root then vibe.fatal("Could not determine the working directory") end
+if not root then vibe.log.fatal("Could not determine the working directory") end
 
 -- Make path absolute against base (default: the working directory) and drop "." and ".." segments.
 local function absolute(path, base)
@@ -22,8 +22,8 @@ local function absolute(path, base)
 end
 
 -- Load the compilation database; only C++ translation units are useful compiler templates.
-local databaseResult = vibe.compilationDatabase(args.compile_commands)
-if databaseResult:has_error() then vibe.fatal(databaseResult:error()) end
+local databaseResult = vibe.cpp.compilationDatabase(args.compile_commands)
+if databaseResult:has_error() then vibe.log.fatal(databaseResult:error()) end
 local database = databaseResult:value()
 local entries = {}
 for _, entry in ipairs(database) do
@@ -36,7 +36,7 @@ for _, entry in ipairs(database) do
         }
     end
 end
-if #entries == 0 then vibe.fatal("Compilation database has no C++ compiler commands") end
+if #entries == 0 then vibe.log.fatal("Compilation database has no C++ compiler commands") end
 
 -- paths may name files as well as directories.
 local inputs = {}
@@ -49,29 +49,29 @@ for path in (args.paths or "src"):gmatch("[^:]+") do
         inputs[#inputs + 1] = path
     end
 end
-if #inputs + #files == 0 then vibe.fatal("paths must name a source directory or file") end
+if #inputs + #files == 0 then vibe.log.fatal("paths must name a source directory or file") end
 if #inputs > 0 then
-    local found = vibe.findFiles(inputs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
-    if found:has_error() then vibe.fatal(found:error()) end
+    local found = vibe.files.find(inputs, { ".*\\.(h|hh|hpp|hxx|ipp|cpp|cc|cxx)$" })
+    if found:has_error() then vibe.log.fatal(found:error()) end
     for _, file in ipairs(found:value()) do
         files[#files + 1] = file
     end
 end
 table.sort(files)
-local processed = vibe.processSources(files)
-if processed:has_error() then vibe.fatal(processed:error()) end
+local processed = vibe.context.process(files)
+if processed:has_error() then vibe.log.fatal(processed:error()) end
 local context = processed:value()
 
 -- Start from an empty set of generated examples.
 local output = absolute(args.output or "output/examples")
 local created = os.execute("mkdir -p " .. quote(output))
-if created ~= true and created ~= 0 then vibe.fatal("Could not create output directory: " .. output) end
+if created ~= true and created ~= 0 then vibe.log.fatal("Could not create output directory: " .. output) end
 local listing = io.popen("ls -1 " .. quote(output))
 if listing then
     for name in listing:lines() do
         if name:match("^example_%d+%.cpp$") or name:match("^example_%d+%.o$") then
             local removed, message = os.remove(output .. "/" .. name)
-            if not removed then vibe.fatal(message or "Could not remove " .. output .. "/" .. name) end
+            if not removed then vibe.log.fatal(message or "Could not remove " .. output .. "/" .. name) end
         end
     end
     listing:close()
@@ -176,10 +176,10 @@ local function checkExample(source, line, code)
     end
     total = total + 1
     local generated = string.format("%s/example_%04d.cpp", output, total)
-    local written = vibe.writeFile(generated, generatedSource(source, line, table.concat(rows, "\n")))
+    local written = vibe.files.write(generated, generatedSource(source, line, table.concat(rows, "\n")))
     if written:has_error() then
         failed = failed + 1
-        vibe.message("error", written:error())
+        vibe.log.error(written:error())
         return
     end
     local entry = selectCommand(source)
@@ -190,16 +190,16 @@ local function checkExample(source, line, code)
     local pipe, message = io.popen("cd " .. quote(entry.directory) .. " && " .. table.concat(argv, " ") .. " 2>&1")
     if not pipe then
         failed = failed + 1
-        vibe.message("error", message or "Could not start compiler for " .. source)
+        vibe.log.error(message or "Could not start compiler for " .. source)
         return
     end
     local diagnostics = pipe:read("*a")
     local ok = pipe:close()
     if ok then
-        vibe.message("info", string.format("PASS %s:%d", source, line))
+        vibe.log.info(string.format("PASS %s:%d", source, line))
     else
         failed = failed + 1
-        vibe.message("warn", string.format("FAIL %s:%d (%s)\n%s", source, line, generated, diagnostics))
+        vibe.log.warn(string.format("FAIL %s:%d (%s)\n%s", source, line, generated, diagnostics))
     end
 end
 
@@ -233,8 +233,7 @@ end)
 for _, block in ipairs(blocks) do
     checkExample(block.location.file, block.location.start.line, block.code)
 end
-vibe.message(
-    "info",
+vibe.log.info(
     string.format("Checked %d C++ example(s); %d failed; %d unmarked block(s) skipped", total, failed, skipped)
 )
 return failed == 0
