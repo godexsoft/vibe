@@ -95,7 +95,7 @@ processSources(std::vector<SourceFile> const& files, SourceProcessingOptions con
         // A first scan always has a result.
         auto update = std::move(*scanned).value_or(SourceUpdate{});
         auto const saved = relic.and_then([&](detail::ScanRelic const& target) {
-            return target.save(update.sources.context, update.warnings);
+            return target.save(update.sources.context, update.warnings, update.textHashes);
         });
 
         // The scan itself succeeded, and a cache that cannot be written, as in a sandbox, is no reason for a warning.

@@ -5,7 +5,7 @@
 #include "relic/scan_key.hpp"
 #include "relic/store.hpp"
 
-#include <chrono>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -14,12 +14,12 @@
 namespace vibe::parse::detail {
 
 /**
- * @brief The relic that belongs to a scan of files in the state they have now.
+ * @brief The relic that belongs to a scan of files.
  */
 class ScanRelic {
 public:
     /**
-     * @brief Identifies the relic by everything the result of the scan depends on, before any file is read.
+     * @brief Identifies the relic by everything the result of the scan depends on besides the text of the files.
      *
      * @param files The files to scan
      * @param options The scan options
@@ -29,17 +29,18 @@ public:
     identify(std::vector<SourceFile> const& files, SourceProcessingOptions const& options);
 
     /**
-     * @brief Whether the relic exists.
+     * @brief Whether the relic exists for a text of the files.
      *
-     * @return Whether `load` would find it, unless it is damaged
+     * @param textHashes The `util::checksum` of the text of each file, in order
+     * @return Whether `load` would find it while the files have this text, unless it is damaged
      */
     [[nodiscard]] bool
-    isSaved() const;
+    isSaved(std::vector<std::uint64_t> const& textHashes) const;
 
     /**
      * @brief Answers the scan from the relic, repeating the warnings it gave.
      *
-     * The files whose trees the options keep are read and parsed again.
+     * Reads all files to compare their text, and parses those whose trees the options keep.
      *
      * @return The result, or nothing when the files have to be scanned
      */
@@ -47,30 +48,34 @@ public:
     load() const;
 
     /**
-     * @brief Saves the result of the scan, unless a file may have changed since `identify`.
+     * @brief Saves the result of the scan.
      *
      * @param context The merged context
      * @param warnings The warnings the scan gave, in file order
+     * @param textHashes The `util::checksum` of the text of each file that was scanned, in order
      * @return Nothing on success, or why the result was not saved
      */
     [[nodiscard]] std::expected<void, std::string>
-    save(Context const& context, std::vector<std::string> const& warnings) const;
+    save(
+        Context const& context,
+        std::vector<std::string> const& warnings,
+        std::vector<std::uint64_t> const& textHashes
+    ) const;
 
 private:
-    ScanRelic(
-        relic::Store store,
-        SourceProcessingOptions options,
-        relic::ScanKey key,
-        std::chrono::system_clock::time_point time
-    );
+    ScanRelic(relic::Store store, SourceProcessingOptions options, relic::ScanRequest request, std::string build);
 
+    [[nodiscard]] relic::ScanKey
+    keyOf(std::vector<std::uint64_t> const& textHashes) const;
+
+    // The files whose trees the options keep, or nothing when the text of any file has changed.
     [[nodiscard]] std::optional<std::vector<ProcessedFile>>
-    parseKeptFiles() const;
+    readKeptFiles(std::vector<std::uint64_t> const& textHashes) const;
 
     relic::Store store_;
     SourceProcessingOptions options_;
-    relic::ScanKey key_;
-    std::chrono::system_clock::time_point time_;
+    relic::ScanRequest request_;
+    std::string build_;
 };
 
 }  // namespace vibe::parse::detail

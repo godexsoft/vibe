@@ -3,7 +3,7 @@
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
 
-#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -17,9 +17,9 @@ namespace vibe::parse::detail {
  */
 struct ScannedFile {
     /**
-     * @brief The hash of the text, which tells whether the file changed.
+     * @brief The `util::checksum` of the text, which tells whether the file changed.
      */
-    std::size_t textHash{};
+    std::uint64_t textHash{};
 
     /**
      * @brief The declarations of this file alone; nothing for an empty file.

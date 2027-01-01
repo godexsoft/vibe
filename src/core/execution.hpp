@@ -146,4 +146,16 @@ parallelForWorkers(std::size_t count, std::function<void(std::size_t, std::size_
 void
 parallelFor(std::size_t count, std::function<void(std::size_t)> const& task);
 
+/**
+ * @brief Whether a test holds for every index in `[0, count)`, running the tests like `parallelFor`.
+ *
+ * Once a test fails, no further ones start.
+ *
+ * @param count The number of tests
+ * @param test The test for one index
+ * @return Whether all tests held, also when there are none
+ */
+bool
+isTrueForAll(std::size_t count, std::function<bool(std::size_t)> const& test);
+
 }  // namespace vibe::core

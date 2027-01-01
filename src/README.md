@@ -7,7 +7,7 @@ main.cpp → app → lua (spells)
                    ├→ parse → context → analysis
                    │    ↕
                    │  relic (saved scans)
-                   ├→ live (editor messages, changed files)
+                   ├→ live (input, changed files)
                    └→ render
 core supplies the shared model and execution resources.
 util supplies Tree-sitter, files, Markdown, and diagnostics.
@@ -22,7 +22,7 @@ This is a runtime path, not a complete include graph. For example, analysis uses
 | [util](util/README.md)         | Tree-sitter and general infrastructure       | `treesitter_node.hpp`, `file_io.hpp`       |
 | [parse](parse/README.md)       | Per-file syntax and documentation extraction | `source_processing.hpp`, `scanner.hpp`     |
 | [relic](relic/README.md)       | Saved scans of unchanged projects            | `store.hpp`, `scan_key.hpp`                |
-| [live](live/README.md)         | Editor messages and changed files            | `event_source.hpp`, `file_watch.hpp`       |
+| [live](live/README.md)         | Input and changed files                      | `event_source.hpp`, `file_watch.hpp`       |
 | [context](context/README.md)   | Cross-file merging and name resolution       | `context_merger.hpp`, `scope_lookup.hpp`   |
 | [analysis](analysis/README.md) | Lazy semantic queries and control flow       | `project.hpp`, `resolver.hpp`, `flow.hpp`  |
 | [render](render/README.md)     | JSON conversion and templates                | `serialization.hpp`, `template_engine.hpp` |

@@ -33,6 +33,22 @@ local function send(message)
     io.stdout:write("Content-Length: ", #body, "\r\n\r\n", body)
     io.stdout:flush()
 end
+-- Splits input, which arrives in pieces of any size, into complete messages.
+local input = ""
+local function messagesIn(text)
+    input = input .. text
+    local messages = {}
+    while true do
+        local last, body = input:match("()\r\n\r\n()")
+        if not last and #input <= 4096 then return messages end
+        local header = "\r\n" .. input:sub(1, (last or 1) - 1):lower() .. "\r\n"
+        local length = tonumber(header:match("\r\ncontent%-length: *(%d+)\r\n"))
+        if not length then error("The input is not a message with a Content-Length header", 0) end
+        if #input < body + length - 1 then return messages end
+        messages[#messages + 1] = input:sub(body, body + length - 1)
+        input = input:sub(body + length)
+    end
+end
 local function pathOf(uri)
     return (uri:gsub("^file://", ""):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
 end
@@ -74,7 +90,7 @@ for directory in (vibe.args.paths or "src"):gmatch("[^:]+") do
     end
 end
 local events = vibe.events({
-    messages = true,
+    input = true,
     paths = #directories > 0 and directories or nil,
     patterns = patterns,
 }):value()
@@ -279,7 +295,8 @@ end
 -- Take every event that is already there before linting, so that several saves need one run.
 local saveAfter = tonumber(vibe.args.save_after or 30)
 if not saveAfter then vibe.fatal("save_after must be a number of seconds") end
-while true do
+local isRunning = true
+while isRunning do
     local isScanDue = live and not live.isScanned
     local isBusy = next(touched) or #waiting > 0 or isScanDue
     local event = events:next(isBusy and 0 or live and not live.isSaved and saveAfter or nil)
@@ -293,10 +310,15 @@ while true do
         else
             save()
         end
-    elseif event.kind == "message" then
-        local request = vibe.decodeJson(event.text):value()
-        if request.method == "exit" then break end
-        answer(request)
+    elseif event.kind == "input" then
+        for _, message in ipairs(messagesIn(event.text)) do
+            local request = vibe.decodeJson(message):value()
+            if request.method == "exit" then
+                isRunning = false
+                break
+            end
+            answer(request)
+        end
     elseif event.kind == "changed" then
         for _, path in ipairs(event.files) do
             local file = relative(path)

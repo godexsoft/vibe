@@ -9,7 +9,6 @@
 #include "temp_directory.hpp"
 #include "util/output.hpp"
 #include "util/treesitter.hpp"
-#include "wait.hpp"
 
 #include <gtest/gtest.h>
 #include <lua.h>
@@ -24,7 +23,6 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -3326,7 +3324,6 @@ TEST_F(LuaApiTest, SavesRelicsForTheCurrentDirectoryUnlessAProjectRootIsNamed)
     auto const spellRoot = tempFs_.createDir("spell-root");
     auto const own = tempFs_.createFile("project/own.cpp", "int own();\n");
     auto const other = tempFs_.createFile("spell-root/other.cpp", "int other();\n");
-    vibe::testing::waitFor(std::chrono::milliseconds(150));
     auto const previous = fs::current_path();
     OnScopeExit const restore{[previous] { fs::current_path(previous); }};
     fs::current_path(project);
@@ -3430,7 +3427,7 @@ TEST_F(LuaApiTest, WaitsForChangedFiles)
             local events = vibe.events(options)
             assert(events:has_error() and events:error():find(message, 1, true), message)
         end
-        fails({}, "needs messages = true or paths")
+        fails({}, "needs input = true or paths")
         fails({ paths = watched, patterns = {} }, "must be lists of strings")
         fails({ paths = { watched } }, "must be lists of strings")
         fails({ paths = { watched }, patterns = { {} } }, "must be lists of strings")

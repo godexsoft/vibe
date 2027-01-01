@@ -2,12 +2,12 @@
 
 #include "core/types.hpp"
 #include "relic/detail/cache_directory.hpp"
-#include "relic/detail/checksum.hpp"
 #include "relic/detail/relic_file.hpp"
 #include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
+#include "util/checksum.hpp"
 #include "util/file_io.hpp"
 
 #include <algorithm>
@@ -41,13 +41,12 @@ constexpr auto kRemoveError = "Cannot remove '{}': {}";
 std::vector<fs::directory_entry>
 entriesIn(fs::path const& directory)
 {
-    std::vector<fs::directory_entry> found;
-    std::error_code error;
-    for (auto entry = fs::directory_iterator(directory, error); !error && entry != fs::directory_iterator();
-         entry.increment(error))
-        found.push_back(*entry);
-
-    return found;
+    try {
+        return fs::directory_iterator(directory) | std::ranges::to<std::vector>();
+    } catch (fs::filesystem_error const&) {
+        // Without relics there is no directory, and one that cannot be read is no better.
+        return {};
+    }
 }
 
 bool
@@ -125,10 +124,16 @@ Store::contains(fs::path const& file) const
 std::optional<SavedScan>
 Store::load(ScanKey const& key) const
 {
+    return load(key.request, [&](ScanState const& state) { return state == key.state; });
+}
+
+std::optional<SavedScan>
+Store::load(ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent) const
+{
     try {
-        auto const path = pathOf(key.request);
+        auto const path = pathOf(request);
         std::ifstream stream(path, std::ios::binary);
-        auto scan = stream ? detail::readRelic(stream, key) : std::nullopt;
+        auto scan = stream ? detail::readRelic(stream, request, isCurrent) : std::nullopt;
         if (scan.has_value()) {
             // The write time records the last use, which decides what dropExcess keeps.
             std::error_code error;
@@ -232,7 +237,7 @@ Store::pathOf(ScanRequest const& request) const
     detail::Writer writer;
     writer.write(request);
 
-    return directory_ / std::format("{:016x}{}", detail::checksum(writer.take()), kExtension);
+    return directory_ / std::format("{:016x}{}", util::checksum(writer.take()), kExtension);
 }
 
 void

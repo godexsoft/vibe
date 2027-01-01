@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 
 VIBE = pathlib.Path(sys.argv[1]).resolve()
 SCAN = """
@@ -49,7 +48,6 @@ def main():
         (project / "src" / "a.cpp").write_text("int first();\n")
         (project / "src" / "deep" / "b.cpp").write_text("/** */ int second();\n")
         spell.write_text(SCAN)
-        time.sleep(0.15)
 
         def cast(**environment):
             return run(project, "cast", "--spell", str(spell), "paths=src", relics=relics, **environment)
@@ -78,7 +76,6 @@ def main():
         (project / "src" / "a.cpp").write_text("int third();\n")
         output = run(project, "relics", relics=relics)
         check("1 file changed" in output, output)
-        time.sleep(0.15)
         changed = cast()
         check("::third" in changed and "::first" not in changed, changed)
         check(run(project, "relics", relics=relics).count(" files in ") == 1, "the old relic was not replaced")
@@ -92,7 +89,7 @@ def main():
         check("Purged 1 relic, " in output, output)
         check(not list(relics.rglob("*.relic")), "the purge left relics")
 
-        # Another build of Vibe scans again, even one with the same path, size, and modification time.
+        # A copy of Vibe uses the same relics, but another development build scans again.
         build = root / "vibe"
         shutil.copy2(VIBE, build)
 
@@ -109,13 +106,16 @@ def main():
             )
             return "files (wall)" in output
 
-        check(scanned(), "a relic of another executable was used")
-        check(not scanned(), "the copied executable does not use its own relic")
-        output = run(project, "relics", relics=relics)
-        check("saved by another build of Vibe" in output, output)
-        state = build.stat()
-        os.utime(build, ns=(state.st_atime_ns, state.st_mtime_ns))
-        check(scanned(), "a relic of an older build was used")
+        cast()
+        check(not scanned(), "a copy of the executable does not use the relic")
+        # macOS checks the signature of an executable, so it is only changed elsewhere.
+        if sys.platform != "darwin" and run(project, "--version", relics=relics).startswith("dev-"):
+            with build.open("ab") as file:
+                file.write(b"another build")
+            check(scanned(), "a relic of another build was used")
+            check(not scanned(), "the other build does not use its own relic")
+            output = run(project, "relics", relics=relics)
+            check("saved by another build of Vibe" in output, output)
 
         # An empty VIBE_RELIC_DIR turns relics off.
         check(cast(VIBE_RELIC_DIR="") == changed, "scans differ without relics")

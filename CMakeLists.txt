@@ -151,7 +151,7 @@ add_library(
   src/relic/detail/relic_file.cpp
   src/live/event_source.cpp
   src/live/file_watch.cpp
-  src/live/message_reader.cpp
+  src/live/input_reader.cpp
   src/analysis/discovery.cpp
   src/analysis/compilation_database.cpp
   src/analysis/branch_states.cpp
@@ -283,7 +283,9 @@ add_executable(
   tests/source_scan_tests.cpp
   tests/event_source_tests.cpp
   tests/file_watch_tests.cpp
-  tests/message_reader_tests.cpp
+  tests/input_reader_tests.cpp
+  tests/scan_key_tests.cpp
+  tests/checksum_tests.cpp
   tests/output_tests.cpp)
 
 # Link tests against system/Nix-provided GTest

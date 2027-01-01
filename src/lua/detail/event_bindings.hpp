@@ -16,9 +16,9 @@ void
 registerEventTypes(sol::state_view lua);
 
 /**
- * @brief `vibe.events(options)`: waits for editor messages, file changes, or both.
+ * @brief `vibe.events(options)`: waits for input, file changes, or both.
  *
- * Options: `messages` (read messages from standard input), and `paths` with `patterns` (the directories to watch, and
+ * Options: `input` (read standard input), and `paths` with `patterns` (the directories to watch, and
  * the regular expressions for their files).
  *
  * @param state The Lua state

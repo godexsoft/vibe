@@ -3,7 +3,6 @@
 #include "core/fields.hpp"  // IWYU pragma: export
 #include "relic/detail/relic_header.hpp"
 #include "relic/scan_key.hpp"
-#include "util/file_state.hpp"
 
 #include <concepts>
 #include <type_traits>
@@ -22,13 +21,6 @@ using core::visitFields;
  */
 template <class T, class Struct>
 concept Is = std::same_as<std::remove_const_t<T>, Struct>;
-
-void
-visitFields(Is<util::FileState> auto& value, auto const& visit)
-{
-    auto& [size, modifiedNanoseconds, changedNanoseconds, inode] = value;
-    visit(size, modifiedNanoseconds, changedNanoseconds, inode);
-}
 
 void
 visitFields(Is<ScanRequest> auto& value, auto const& visit)

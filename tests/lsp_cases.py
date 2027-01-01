@@ -1,5 +1,6 @@
 """Check the `lsp` spell the way an editor uses it, over pipes."""
 
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -216,12 +217,49 @@ def check_paths(root):
     assert server.process.wait(PATIENCE) == 0, server.errors
 
 
+def check_pieces(root):
+    """Messages arrive in pieces of any size, with other headers and spellings; a length counts bytes."""
+    server = Server(root / "project", root / "piece-relics")
+
+    def framed(number, header):
+        body = json.dumps({"id": number, "method": "unknown/\u00e4" + "x" * 300}, ensure_ascii=False).encode()
+        return header % len(body) + body
+
+    data = framed(1, b"Content-Length: %d\r\n\r\n")
+    data += framed(2, b"content-type: x\r\nCONTENT-LENGTH:%d\r\n\r\n")
+    data += framed(3, b"Content-Length: %d\r\nContent-Type: x\r\n\r\n")
+    for size in (1, 7, 100, len(data)):
+        for start in range(0, len(data), size):
+            server.process.stdin.write(data[start : start + size])
+            server.process.stdin.flush()
+        assert [server.next()["id"] for _ in range(3)] == [1, 2, 3], size
+    server.process.stdin.close()
+    assert server.process.wait(PATIENCE) == 0, server.errors
+
+
 def check_broken_input(root):
     """Input that is not a message ends the server with an error."""
-    server = Server(root / "project", root / "broken-relics")
-    server.process.stdin.write(b"hello\r\n\r\n")
-    server.process.stdin.flush()
-    assert server.process.wait(PATIENCE) != 0, server.errors
+
+    def fails(data):
+        server = Server(root / "project", root / "broken-relics")
+        server.process.stdin.write(data)
+        server.process.stdin.flush()
+        assert server.process.wait(PATIENCE) != 0, (data[:60], server.errors)
+
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        list(
+            pool.map(
+                fails,
+                (
+                    b"hello\r\n\r\n",
+                    b"Content-Type: x\r\n\r\n",
+                    b"Content-Length: many\r\n\r\n",
+                    b"Content-Length:\r\n\r\n",
+                    b"Content-Length: -4\r\n\r\n",
+                    b"x" * 5000,
+                ),
+            )
+        )
 
 
 def relics_in(directory):
@@ -244,7 +282,6 @@ def check_relics(project, relics):
             # The first scan can notice the edit before the server reads this message, and checks the first file again.
             while server.next()["params"]["uri"] != server.uri("src/user.cpp"):
                 pass
-            time.sleep(0.15)
         return server
 
     def end(server):
@@ -284,9 +321,9 @@ def main():
         (source / "find.hpp").write_text(SAFE)
         (source / "user.cpp").write_text(USER)
         (source / "other.cpp").write_text(OTHER)
-        time.sleep(0.15)
 
         check_paths(root)
+        check_pieces(root)
         check_broken_input(root)
         check_relics(root / "project", root / "session-relics")
         (source / "user.cpp").write_text(USER)

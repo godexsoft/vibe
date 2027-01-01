@@ -5,9 +5,7 @@
 
 #include <array>
 #include <cstddef>
-#include <format>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 
 namespace vibe::testing {
@@ -61,14 +59,5 @@ private:
     std::array<int, 2> ends_{};
     bool isOpen_{true};
 };
-
-/**
- * @brief A message as an editor sends it.
- */
-inline std::string
-framed(std::string_view text)
-{
-    return std::format("Content-Length: {}\r\n\r\n{}", text.size(), text);
-}
 
 }  // namespace vibe::testing

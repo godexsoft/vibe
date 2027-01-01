@@ -141,4 +141,16 @@ parallelFor(std::size_t count, std::function<void(std::size_t)> const& task)
     parallelForWorkers(count, [&](std::size_t /*worker*/, std::size_t index) { task(index); });
 }
 
+bool
+isTrueForAll(std::size_t count, std::function<bool(std::size_t)> const& test)
+{
+    std::atomic_bool isHolding{true};
+    parallelFor(count, [&](std::size_t index) {
+        if (isHolding.load(std::memory_order_relaxed) && !test(index))
+            isHolding.store(false, std::memory_order_relaxed);
+    });
+
+    return isHolding;
+}
+
 }  // namespace vibe::core

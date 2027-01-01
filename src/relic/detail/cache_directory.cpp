@@ -1,6 +1,6 @@
 #include "relic/detail/cache_directory.hpp"
 
-#include "relic/detail/checksum.hpp"
+#include "util/checksum.hpp"
 
 #include <cstdlib>
 #include <expected>
@@ -59,7 +59,7 @@ cacheDirectory(std::filesystem::path const& root)
     if (base.empty())
         return std::unexpected(kNoCacheDirectory);
 
-    return base / std::format("{:016x}", checksum(root.generic_string()));
+    return base / std::format("{:016x}", util::checksum(root.generic_string()));
 }
 
 }  // namespace vibe::relic::detail

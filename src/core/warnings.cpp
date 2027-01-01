@@ -11,31 +11,27 @@ namespace {
 
 constexpr auto kTextFormat = "{}";
 
-std::vector<std::string>*&
-recorded()
-{
-    thread_local std::vector<std::string>* warnings{};
-    return warnings;
-}
+// Where the warnings of this thread go, if anywhere.
+constinit thread_local std::vector<std::string>* gRecorder = nullptr;
 
 }  // namespace
 
 WarningRecorder::WarningRecorder(std::vector<std::string>& warnings)
-    : previous_(std::exchange(recorded(), &warnings))
+    : previous_(std::exchange(gRecorder, &warnings))
 {
 }
 
 WarningRecorder::~WarningRecorder()
 {
-    recorded() = previous_;
+    gRecorder = previous_;
 }
 
 void
 warn(std::string const& message)
 {
     spdlog::warn(kTextFormat, message);
-    if (auto* const warnings = recorded(); warnings != nullptr)
-        warnings->push_back(message);
+    if (gRecorder != nullptr)
+        gRecorder->push_back(message);
 }
 
 }  // namespace vibe::core

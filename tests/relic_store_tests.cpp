@@ -6,7 +6,6 @@
 #include "scoped_environment.hpp"
 #include "temp_directory.hpp"
 #include "util/file_io.hpp"
-#include "wait.hpp"
 
 #include <gtest/gtest.h>
 
@@ -35,9 +34,9 @@ using vibe::testing::storeIn;
 using vibe::testing::TempDirectory;
 
 relic::ScanKey
-keyOf(std::string const& file, std::uint64_t size = 1)
+keyOf(std::string const& file, std::uint64_t hash = 1)
 {
-    return {.request = {.files = {file}}, .state = {.build = "build", .files = {{.size = size}}}};
+    return {.request = {.files = {file}}, .state = {.build = "build", .files = {hash}}};
 }
 
 TEST(RelicStoreTest, KeepsOneRelicForEachRequest)
@@ -88,16 +87,22 @@ TEST(RelicStoreTest, DropsTheLeastRecentlyUsedRelics)
 {
     TempDirectory const fixture{"vibe_relic_limits"};
     auto const& directory = fixture.root();
+
+    // Moves every use so far into the past, so that the next one is clearly later.
+    auto const age = [&] {
+        for (auto const& file : relicFiles(directory))
+            fs::last_write_time(file, fs::last_write_time(file) - 1min);
+    };
     auto const save = [&](std::string const& file, relic::Limits const& limits) {
         ASSERT_TRUE(storeIn(directory).save(keyOf(file), contextNamed(file), {}, limits).has_value());
-        vibe::testing::waitFor(15ms);
+        age();
     };
     auto const isKept = [&](std::string const& file) { return storeIn(directory).has(keyOf(file)); };
     save("a", {.count = 3});
     save("b", {.count = 3});
     save("c", {.count = 3});
     ASSERT_TRUE(storeIn(directory).load(keyOf("a")).has_value());
-    vibe::testing::waitFor(15ms);
+    age();
     save("d", {.count = 3});
     EXPECT_TRUE(isKept("a"));
     EXPECT_FALSE(isKept("b"));

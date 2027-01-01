@@ -2,7 +2,6 @@
 #include "live/file_watch.hpp"
 #include "temp_directory.hpp"
 #include "util/pattern_string.hpp"
-#include "wait.hpp"
 #include "watch_directory.hpp"
 
 #include <gtest/gtest.h>
@@ -15,17 +14,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
-using namespace std::chrono_literals;
 using vibe::live::FileWatch;
+using vibe::testing::changeOf;
+using vibe::testing::muchLater;
 using vibe::testing::TempDirectory;
 using vibe::testing::watchCpp;
-
-// Longer than the steps in which file systems advance their clocks.
-void
-letFilesSettle()
-{
-    vibe::testing::waitFor(150ms);
-}
 
 TEST(FileWatchTest, ReportsEachChangeOnce)
 {
@@ -33,20 +26,18 @@ TEST(FileWatchTest, ReportsEachChangeOnce)
     auto const edited = directory.createFile("a/edited.cpp", "int a;\n");
     auto const removed = directory.createFile("removed.hpp", "int b;\n");
     directory.createFile("same.hpp", "int c;\n");
-    letFilesSettle();
     auto watch = watchCpp(directory.root());
     EXPECT_TRUE(watch.check().empty());
 
-    directory.createFile("a/edited.cpp", "int d;\n");
+    // The size differs, because two edits can share one step of the file system clock.
+    directory.createFile("a/edited.cpp", "int edited;\n");
     fs::remove(removed);
     auto const added = directory.createFile("b/added.cpp", "int e;\n");
     directory.createFile("notes.txt", "Not C++.\n");
-    letFilesSettle();
     EXPECT_EQ(watch.check(), (std::vector<fs::path>{edited, added, removed}));
     EXPECT_TRUE(watch.check().empty());
 
     fs::rename(added, edited);
-    letFilesSettle();
     EXPECT_EQ(watch.check(), (std::vector<fs::path>{edited, added}));
 }
 
@@ -54,13 +45,14 @@ TEST(FileWatchTest, LeavesAFileThatJustChangedForTheNextLook)
 {
     TempDirectory const directory("vibe_file_watch_test");
     auto const file = directory.createFile("file.hpp", "int a;\n");
-    letFilesSettle();
-    auto watch = watchCpp(directory.root());
+    auto now = muchLater();
+    auto watch = watchCpp(directory.root(), [&] { return now; });
 
     directory.createFile("file.hpp", "int a; int");
+    now = changeOf(file);
     auto const early = watch.check();
     EXPECT_TRUE(watch.hasPending());
-    letFilesSettle();
+    now = muchLater();
     auto const late = watch.check();
     EXPECT_FALSE(watch.hasPending());
     EXPECT_TRUE(early.empty());
@@ -71,9 +63,10 @@ TEST(FileWatchTest, ReportsAnEditAtTheMomentItStarts)
 {
     TempDirectory const directory("vibe_file_watch_test");
     auto const file = directory.createFile("file.hpp", "int a;\n");
-    auto watch = watchCpp(directory.root());
+    auto now = changeOf(file);
+    auto watch = watchCpp(directory.root(), [&] { return now; });
     directory.createFile("file.hpp", "int b;\n");
-    letFilesSettle();
+    now = muchLater();
     EXPECT_EQ(watch.check(), std::vector<fs::path>{file});
     EXPECT_TRUE(watch.check().empty());
 }
@@ -82,12 +75,10 @@ TEST(FileWatchTest, SurvivesADirectoryThatDisappears)
 {
     TempDirectory const directory("vibe_file_watch_test");
     auto const file = directory.createFile("src/file.hpp", "int a;\n");
-    letFilesSettle();
     auto watch = watchCpp(directory.root() / "src");
     fs::remove_all(directory.root() / "src");
     EXPECT_EQ(watch.check(), std::vector<fs::path>{file});
     directory.createFile("src/file.hpp", "int a;\n");
-    letFilesSettle();
     EXPECT_EQ(watch.check(), std::vector<fs::path>{file});
 }
 

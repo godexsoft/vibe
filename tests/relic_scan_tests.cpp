@@ -6,13 +6,12 @@
 #include "relic_files.hpp"
 #include "rich_context.hpp"
 #include "temp_directory.hpp"
-#include "wait.hpp"
 
 #include <gtest/gtest.h>
 #include <unistd.h>
 
 #include <algorithm>
-#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <ranges>
 #include <string>
@@ -26,7 +25,6 @@ namespace {
 namespace fs = std::filesystem;
 namespace relic = vibe::relic;
 
-using namespace std::chrono_literals;
 using vibe::parse::processSources;
 using vibe::parse::SourceProcessingOptions;
 using vibe::testing::contextNamed;
@@ -38,13 +36,6 @@ using vibe::testing::storeIn;
 using vibe::testing::TempDirectory;
 using vibe::testing::writeFile;
 
-// File times only identify content that is older than the steps the file system clock advances in.
-void
-letFilesSettle()
-{
-    vibe::testing::waitFor(150ms);
-}
-
 std::vector<vibe::SourceFile>
 filesOf(std::vector<fs::path> const& paths)
 {
@@ -53,7 +44,7 @@ filesOf(std::vector<fs::path> const& paths)
         | std::ranges::to<std::vector>();
 }
 
-// A project with settled files, whose relics live beside it.
+// A project whose relics live beside it.
 class RelicScanTest : public ::testing::Test {
 protected:
     TempDirectory fixture_{"vibe_relic"};
@@ -64,11 +55,6 @@ protected:
     fs::path page_{fixture_.createFile("project/guide.md", "# Guide\n\nSee [a](a.cpp).\n")};
     std::vector<vibe::SourceFile> files_{filesOf({header_, source_, page_})};
     SourceProcessingOptions options_{.markdownRoot = project_, .relics = storeIn(cache_)};
-
-    RelicScanTest()
-    {
-        letFilesSettle();
-    }
 
     // Replaces the content of every relic, so that an answer shows whether it came from one.
     void
@@ -139,7 +125,6 @@ TEST_F(RelicScanTest, RescansAnEditThatKeepsSizeAndModificationTime)
     EXPECT_EQ(jsonOf(edited), jsonOf(scanWithoutRelics()));
 
     // Another file takes the place of the scanned one.
-    letFilesSettle();
     std::ignore = scan();
     markRelics();
     ASSERT_TRUE(isFromRelic(scan()));
@@ -194,7 +179,6 @@ TEST_F(RelicScanTest, KeepsLocationsAsTheScanSpellsThem)
 TEST_F(RelicScanTest, RepeatsWarningsInFileOrder)
 {
     auto const empty = fixture_.createFile("project/empty.cpp");
-    letFilesSettle();
     auto const files = filesOf({source_, empty, header_});
     std::ignore = scan(files, options_);
     auto const key = storeIn(cache_).list().front().key;
@@ -235,10 +219,10 @@ TEST_F(RelicScanTest, NeverPairsASavedContextWithTreesOfNewerText)
 {
     std::ignore = scan();
     markRelics();
-    std::atomic_bool isEdited{};
+    auto const text = readFile(source_);
     options_.keepTree = [&](fs::path const& path) {
         // The relic was already chosen when the scan asks for trees.
-        if (path == source_ && !isEdited.exchange(true))
+        if (path == source_)
             writeFile(source_, "int edited_meanwhile();\n");
 
         return path == source_;
@@ -246,33 +230,49 @@ TEST_F(RelicScanTest, NeverPairsASavedContextWithTreesOfNewerText)
 
     auto const processed = processSources(files_, options_);
     ASSERT_TRUE(processed.has_value()) << processed.error();
-    EXPECT_FALSE(isFromRelic(processed->context));
+    EXPECT_TRUE(isFromRelic(processed->context));
     ASSERT_EQ(processed->files.size(), 1);
-    EXPECT_EQ(processed->files.front().source, "int edited_meanwhile();\n");
-    EXPECT_TRUE(std::ranges::contains(processed->context.functions, "::edited_meanwhile", &vibe::Function::name));
+    EXPECT_EQ(processed->files.front().source, text);
+
+    options_.keepTree = nullptr;
+    EXPECT_FALSE(isFromRelic(scan()));
 }
 
-TEST_F(RelicScanTest, SavesNothingWhenAFileChangesDuringTheScan)
+TEST_F(RelicScanTest, SavesTheTextThatWasScannedWhenAFileChangesMeanwhile)
 {
+    auto const text = readFile(source_);
+    auto const expected = jsonOf(scanWithoutRelics());
     options_.keepTree = [&](fs::path const& path) {
-        if (path == header_)
+        if (path == source_)
             writeFile(source_, "int edited_meanwhile();\n");
 
         return false;
     };
-    std::ignore = scan();
-    EXPECT_TRUE(relicFiles(cache_).empty());
+    EXPECT_EQ(jsonOf(scan()), expected);
+    ASSERT_EQ(relicFiles(cache_).size(), 1);
+    markRelics();
+
+    options_.keepTree = nullptr;
+    auto const edited = scan();
+    EXPECT_FALSE(isFromRelic(edited));
+    EXPECT_TRUE(std::ranges::contains(edited.functions, "::edited_meanwhile", &vibe::Function::name));
+
+    writeFile(source_, text);
+    EXPECT_EQ(jsonOf(scan()), expected);
 }
 
-TEST_F(RelicScanTest, SavesNothingForAFileThatJustChanged)
+TEST_F(RelicScanTest, RecognizesFilesOfANewCheckout)
 {
-    fs::last_write_time(source_, fs::last_write_time(source_) - 1h);
     std::ignore = scan();
-    EXPECT_TRUE(relicFiles(cache_).empty());
+    markRelics();
+    for (auto const& path : {header_, source_, page_}) {
+        auto const text = readFile(path);
+        fs::remove(path);
+        writeFile(path, text);
+        fs::last_write_time(path, fs::last_write_time(path) + std::chrono::hours(1));
+    }
 
-    letFilesSettle();
-    std::ignore = scan();
-    EXPECT_EQ(relicFiles(cache_).size(), 1);
+    EXPECT_TRUE(isFromRelic(scan()));
 }
 
 TEST_F(RelicScanTest, SavesNothingForFilesOutsideTheProject)
@@ -284,7 +284,6 @@ TEST_F(RelicScanTest, SavesNothingForFilesOutsideTheProject)
 
     auto const outside = fixture_.createFile("outside.cpp", "int outside();\n");
     fs::create_symlink(outside, project_ / "link.cpp");
-    letFilesSettle();
     for (auto const& path : {outside, project_ / "link.cpp"}) {
         std::ignore = scan(filesOf({source_, path}), options_);
         EXPECT_TRUE(relicFiles(cache_).empty()) << path;

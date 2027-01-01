@@ -4,6 +4,7 @@
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -32,6 +33,11 @@ struct SourceUpdate {
      * @brief The warnings about the files scanned by this update, in input order.
      */
     std::vector<std::string> warnings;
+
+    /**
+     * @brief The `util::checksum` of the text of every file, in input order.
+     */
+    std::vector<std::uint64_t> textHashes;
 };
 
 /**
@@ -61,12 +67,11 @@ public:
     /**
      * @brief Saves the result of the last update as a relic, so that a later scan of the same files can load it.
      *
-     * Reads all files to be sure that they still have the scanned text.
+     * The relic belongs to the scanned text, so files that changed since then do not matter.
      *
      * @param files The files of the last update
      * @param context The merged context of that update
-     * @return Nothing when there is a relic for these files now, or why there is none, for example because a file changed
-     * since the update or a moment ago
+     * @return Nothing when there is a relic for the scanned text now, or why there is none
      */
     [[nodiscard]] std::expected<void, std::string>
     save(std::vector<SourceFile> const& files, Context const& context) const;
@@ -84,6 +89,9 @@ public:
 private:
     std::expected<std::optional<SourceUpdate>, std::string>
     scan(std::vector<SourceFile> const& files, std::vector<std::filesystem::path> const& touched);
+
+    [[nodiscard]] std::vector<std::uint64_t>
+    textHashes(std::vector<SourceFile> const& files) const;
 
     std::expected<Context, std::string>
     merge(std::vector<SourceFile> const& files);

@@ -1,9 +1,10 @@
 #pragma once
 
-#include "util/file_state.hpp"
-
+#include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /**
@@ -60,9 +61,9 @@ struct ScanState {
     std::string build;
 
     /**
-     * @brief The state of each requested file, in the same order.
+     * @brief The `util::checksum` of the text of each requested file, in the same order.
      */
-    std::vector<util::FileState> files;
+    std::vector<std::uint64_t> files;
 
     /**
      * @brief Compares all fields.
@@ -97,11 +98,23 @@ struct ScanKey {
 };
 
 /**
- * @brief Identifies this build of Vibe, so that only the code that would recreate a relic reads it.
+ * @brief Identifies a build of Vibe, so that only the code that would recreate a relic reads it.
+ *
+ * All builds of a release are the same. Development builds can share a version, so their executable counts too.
+ *
+ * @param version The version of the build
+ * @param executable The executable of the build
+ * @return The identity, or nothing when the executable matters and cannot be read
+ */
+std::optional<std::string>
+buildIdentity(std::string_view version, std::optional<std::filesystem::path> const& executable);
+
+/**
+ * @brief Identifies this build of Vibe.
  *
  * The first call decides for the whole process, so call it early in one that may outlive its executable.
  *
- * @return The version and the state of the executable, or nothing when the executable is unknown
+ * @return The identity, or nothing when it is unknown
  */
 std::optional<std::string>
 buildIdentity();
