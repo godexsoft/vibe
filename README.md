@@ -171,8 +171,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Run `pre-commit run --all-files` before committing. The hooks use the Vibe container; set `VIBE_USE_LOCAL=1`
-to use `build/vibe` instead.
+Run `pre-commit run --all-files` before committing. The hooks for Vibe's own rules use `build/vibe`, so build it
+first, and again after changes to the C++ code or a pull.
 
 ## Documentation
 

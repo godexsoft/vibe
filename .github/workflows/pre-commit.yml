@@ -35,7 +35,6 @@ jobs:
 
       - name: Run pre-commit
         env:
-          VIBE_USE_LOCAL: "1"
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           nix develop .#clang --command \
