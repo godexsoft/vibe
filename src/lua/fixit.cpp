@@ -1,6 +1,8 @@
 #include "lua/fixit.hpp"
 
 #include "analysis/project.hpp"
+#include "render/finding_report.hpp"
+#include "render/fixit.hpp"
 #include "util/file_io.hpp"
 #include "util/output.hpp"
 
@@ -65,11 +67,11 @@ snippet(std::string const& text)
 void
 FixitSession::add(sol::table const& spec)
 {
-    Fixit fix{.title = spec.get_or(kTitle, std::string{})};
+    render::Fixit fix{.title = spec.get_or(kTitle, std::string{})};
     auto const edits = spec.get<sol::table>(kEdits);
     for (auto const& [key, value] : edits) {
         auto const entry = value.as<sol::table>();
-        FixitEdit edit{
+        render::FixitEdit edit{
             .file = analysis::fileKey(entry.get<std::string>(kFile)),
             .start = entry.get<std::size_t>(kStartByte),
             .end = entry.get<std::size_t>(kEndByte),
@@ -105,7 +107,7 @@ FixitSession::add(sol::table const& spec)
     fixes_.push_back(std::move(fix));
 }
 
-std::vector<Fixit> const&
+std::vector<render::Fixit> const&
 FixitSession::fixes() const
 {
     return fixes_;
@@ -134,7 +136,7 @@ FixitSession::clear()
 }
 
 std::expected<void, std::string>
-FixitSession::finish(std::string const& mode) const
+FixitSession::finish(std::string const& mode, render::ReportFormat format) const
 {
     if (mode.empty())
         return {};
@@ -144,7 +146,7 @@ FixitSession::finish(std::string const& mode) const
 
     output::finish();
 
-    std::map<std::filesystem::path, std::vector<FixitEdit>> byFile;
+    std::map<std::filesystem::path, std::vector<render::FixitEdit>> byFile;
     for (auto const& fix : fixes_) {
         for (auto const& edit : fix.edits)
             byFile[edit.file].push_back(edit);
@@ -152,7 +154,7 @@ FixitSession::finish(std::string const& mode) const
 
     std::map<std::filesystem::path, std::string> changed;
     for (auto& [file, edits] : byFile) {
-        std::ranges::sort(edits, {}, [](FixitEdit const& edit) { return std::pair{edit.start, edit.end}; });
+        std::ranges::sort(edits, {}, [](render::FixitEdit const& edit) { return std::pair{edit.start, edit.end}; });
         edits.erase(
             std::ranges::unique(
                 edits,
@@ -180,15 +182,18 @@ FixitSession::finish(std::string const& mode) const
 
         auto output = *current;
         for (auto const& edit : std::views::reverse(edits)) {
-            vibe::output::print(
-                std::format(
-                    kEditPreview,
-                    file.string(),
-                    edit.start,
-                    snippet(current->substr(edit.start, edit.end - edit.start)),
-                    snippet(edit.text)
-                )
-            );
+            if (format == render::ReportFormat::Text) {
+                vibe::output::print(
+                    std::format(
+                        kEditPreview,
+                        file.string(),
+                        edit.start,
+                        snippet(current->substr(edit.start, edit.end - edit.start)),
+                        snippet(edit.text)
+                    )
+                );
+            }
+
             output.replace(edit.start, edit.end - edit.start, edit.text);
         }
 

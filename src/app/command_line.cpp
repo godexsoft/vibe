@@ -2,6 +2,7 @@
 
 #include "app/app_error.hpp"
 #include "app/spell_catalog.hpp"
+#include "render/finding_report.hpp"
 #include "util/monadic_pipe.hpp"  // IWYU pragma: keep
 
 #include <argparse/argparse.hpp>
@@ -43,6 +44,7 @@ constexpr auto kSpellOption = "--spell";
 constexpr auto kVerboseOption = "--verbose";
 constexpr auto kVersionOption = "--version";
 constexpr auto kLogFileOption = "--log-file";
+constexpr auto kFormatOption = "--format";
 constexpr auto kParallelShortOption = "-j";
 constexpr auto kParallelOption = "--parallel";
 
@@ -52,7 +54,7 @@ constexpr auto kParallelOption = "--parallel";
 bool
 isOptionWithValue(std::string_view word)
 {
-    return word == kLogFileOption || word == kParallelShortOption || word == kParallelOption;
+    return word == kLogFileOption || word == kFormatOption || word == kParallelShortOption || word == kParallelOption;
 }
 
 /**
@@ -91,6 +93,24 @@ readThreadCount(std::optional<std::string> const& value)
     }
 
     return threads;
+}
+
+/**
+ * @brief Reads the format of findings given with `--format`.
+ */
+std::expected<render::ReportFormat, AppError>
+readFormat(std::optional<std::string> const& value)
+{
+    static constexpr auto kText = "text";
+    static constexpr auto kJson = "json";
+
+    if (not value.has_value() || *value == kText)
+        return render::ReportFormat::Text;
+
+    if (*value == kJson)
+        return render::ReportFormat::Json;
+
+    return std::unexpected(AppError{std::format("Invalid format '{}' for --format; use 'text' or 'json'.", *value)});
 }
 
 /**
@@ -169,6 +189,10 @@ readCast(argparse::ArgumentParser const& cast, std::optional<std::string> const&
     static constexpr auto kPassASpellRootOrSpellNot = "Pass a spell root or --spell, not both.";
     static constexpr auto kChooseASpellWithCastNameOr = "Choose a spell with 'cast <name>' or 'cast --spell <path>'.";
 
+    auto const format = readFormat(cast.present<std::string>(kFormatOption));
+    if (not format.has_value())
+        return std::unexpected(format.error());
+
     auto const words = cast.present<std::vector<std::string>>(kSpellArguments).value_or(std::vector<std::string>{});
     auto const withArguments =
         [&](std::variant<std::string, std::filesystem::path> spell, std::span<std::string const> values) {
@@ -178,6 +202,7 @@ readCast(argparse::ArgumentParser const& cast, std::optional<std::string> const&
                            .root = root.value_or(kCurrentDirectory),
                            .spell = std::move(spell),
                            .arguments = std::move(arguments),
+                           .format = *format,
                        };
                    });
         };
@@ -222,6 +247,8 @@ parseCommandLine(std::span<char* const> argv)
     static constexpr auto kPathToALuaSpellToRun = "Path to a Lua spell to run instead of a named one";
     static constexpr auto kSpellKeyValue = "spell key=value";
     static constexpr auto kSpellNameWithoutLuaThenItsArguments = "Spell name, without .lua, then its arguments";
+    static constexpr auto kFormatMetavar = "text|json";
+    static constexpr auto kFormatHelp = "Show findings as text (default), or as JSON on stdout";
     static constexpr auto kAppendStatusAndMessagesToALog = "Append status and messages to a log file";
     static constexpr auto kListTheSpellsACastCanName =
         "List the spells a cast can name, nearest first where names repeat";
@@ -249,6 +276,7 @@ parseCommandLine(std::span<char* const> argv)
         .nargs(argparse::nargs_pattern::any)
         .metavar(kSpellKeyValue)
         .help(kSpellNameWithoutLuaThenItsArguments);
+    cast.add_argument(kFormatOption).metavar(kFormatMetavar).help(kFormatHelp);
     cast.add_argument(kLogFileOption).help(kAppendStatusAndMessagesToALog);
     addParallelOption(cast);
     program.add_subparser(cast);

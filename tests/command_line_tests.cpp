@@ -3,6 +3,7 @@
 #include "app/command_line.hpp"
 #include "app/spells_command.hpp"
 #include "lua/lua_script_runner.hpp"
+#include "render/finding_report.hpp"
 #include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
@@ -72,6 +73,22 @@ TEST(CommandLineTest, CastsASpellFileAndReadsTheSharedOptions)
     EXPECT_EQ(cast.arguments, (SpellArguments{{"key", "value"}}));
     EXPECT_TRUE(parsed->verbose);
     EXPECT_EQ(parsed->logFile, "run.log");
+}
+
+TEST(CommandLineTest, ReadsTheFormatOfFindings)
+{
+    auto const formatOf = [](std::initializer_list<char const*> words) {
+        auto const parsed = parse(words);
+        return parsed.transform([](auto const& line) { return std::get<CastCommand>(line.command).format; });
+    };
+    EXPECT_EQ(formatOf({"cast", "lint"}), render::ReportFormat::Text);
+    EXPECT_EQ(formatOf({"cast", "--format", "text", "lint"}), render::ReportFormat::Text);
+    EXPECT_EQ(formatOf({"cast", "--format", "json", "lint", "paths=src"}), render::ReportFormat::Json);
+    EXPECT_EQ(formatOf({"cast", "lint", "--format=json"}), render::ReportFormat::Json);
+
+    auto const unknown = parse({"cast", "--format", "xml", "lint"});
+    ASSERT_FALSE(unknown);
+    EXPECT_TRUE(unknown.error().value_of().contains("'xml'")) << unknown.error();
 }
 
 TEST(CommandLineTest, TakesASpellRootBeforeTheCommand)

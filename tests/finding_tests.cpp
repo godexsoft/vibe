@@ -5,12 +5,15 @@
 #include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>  // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
 #include <sol/error.hpp>
 #include <sol/state.hpp>
 #include <sol/state_view.hpp>
 #include <sol/table.hpp>
 
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <string>
 
@@ -47,7 +50,7 @@ protected:
 TEST_F(FindingTest, ListsWhatWasRegistered)
 {
     add("");
-    add("column = 3, endLine = 4, endColumn = 1, severity = 'note'");
+    add("column = 3, endLine = 4, endColumn = 1, severity = 'note', check = 'style'");
     auto const all = listed();
     ASSERT_EQ(all.size(), 2);
 
@@ -57,7 +60,7 @@ TEST_F(FindingTest, ListsWhatWasRegistered)
     EXPECT_EQ(first.get<std::string>("rule"), "rule");
     EXPECT_EQ(first.get<std::string>("message"), "text");
     EXPECT_EQ(first.get<std::string>("severity"), "warning");
-    for (auto const* const key : {"column", "endLine", "endColumn", "fixit"})
+    for (auto const* const key : {"column", "endLine", "endColumn", "check", "fixit"})
         EXPECT_FALSE(first.get<sol::object>(key).valid()) << key;
 
     sol::table const second = all[2];
@@ -65,6 +68,7 @@ TEST_F(FindingTest, ListsWhatWasRegistered)
     EXPECT_EQ(second.get<std::size_t>("endLine"), 4);
     EXPECT_EQ(second.get<std::size_t>("endColumn"), 1);
     EXPECT_EQ(second.get<std::string>("severity"), "note");
+    EXPECT_EQ(second.get<std::string>("check"), "style");
 
     session_.clear();
     EXPECT_TRUE(listed().empty());
@@ -100,6 +104,7 @@ TEST_F(FindingTest, RejectsIncompleteAndImpossibleFindings)
           "column = 5, endLine = 2, endColumn = 4",
           "severity = 'fatal'",
           "severity = 1",
+          "check = 1",
           "fix = true",
           "fix = { title = 'nothing', edits = {} }"})
         EXPECT_THROW(add(fields), sol::error) << fields;
@@ -135,9 +140,52 @@ TEST_F(FindingTest, ReportsInOrderAndOnlyOnce)
     add("severity = 'error'");
     add("line = 3, severity = 'note'");
     ::testing::internal::CaptureStderr();
-    session_.report();
-    session_.report();
+    render::report(session_.take());
+    render::report(session_.take());
     EXPECT_EQ(::testing::internal::GetCapturedStderr(), "error: a.cpp:2: rule: text\ninfo: a.cpp:3: rule: text\n");
+}
+
+TEST_F(FindingTest, WritesAReportAsJson)
+{
+    auto const here = std::filesystem::current_path();
+    auto const json = nlohmann::json::parse(
+        render::toJson(
+            {.hasPassed = true,
+             .findings =
+                 {{.file = (here / "src/b.cpp").string(),
+                   .start = {.line = 2, .column = 3},
+                   .end = render::Position{.line = 4, .column = 1},
+                   .rule = "rule",
+                   .check = "check",
+                   .message = "a \"b\" \xff",
+                   .severity = render::Severity::Note,
+                   .fixit = 1},
+                  {.file = "./a.cpp", .start = {.line = 1}, .rule = "r", .message = "m"},
+                  {.file = "/elsewhere/c.cpp", .start = {.line = 1}, .rule = "r", .message = "m"}},
+             .fixits = {{.title = "fix", .edits = {{.file = here / "src/b.cpp", .start = 5, .end = 7, .text = "x\n"}}}}}
+        )
+    );
+
+    EXPECT_EQ(
+        json,
+        nlohmann::json::parse(
+            std::format(
+                R"JSON({{
+        "format": 1, "vibe": "{}", "passed": true,
+        "findings": [
+            {{"file": "/elsewhere/c.cpp", "line": 1, "rule": "r", "severity": "warning", "message": "m"}},
+            {{"file": "a.cpp", "line": 1, "rule": "r", "severity": "warning", "message": "m"}},
+            {{"file": "src/b.cpp", "line": 2, "column": 3, "endLine": 4, "endColumn": 1, "rule": "rule",
+              "check": "check", "severity": "note", "message": "a \"b\" \ufffd", "fixit": 1}}
+        ],
+        "fixits": [{{"id": 1, "title": "fix", "edits": [
+            {{"file": "src/b.cpp", "startByte": 5, "endByte": 7, "text": "x\n"}}
+        ]}}]
+    }})JSON",
+                VIBE_VERSION
+            )
+        )
+    );
 }
 
 }  // namespace

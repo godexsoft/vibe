@@ -11,13 +11,13 @@
 #include <sol/types.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vibe::lua {
 namespace {
@@ -28,6 +28,7 @@ constexpr auto kColumn = "column";
 constexpr auto kEndLine = "endLine";
 constexpr auto kEndColumn = "endColumn";
 constexpr auto kRule = "rule";
+constexpr auto kCheck = "check";
 constexpr auto kMessage = "message";
 constexpr auto kSeverity = "severity";
 constexpr auto kFix = "fix";
@@ -39,16 +40,6 @@ constexpr auto kLooseColumn = "endColumn of a finding needs endLine";
 constexpr auto kBackwards = "a finding ends before it starts";
 constexpr auto kBadSeverity = "severity of a finding must be error, warning, or note";
 constexpr auto kBadFix = "fix of a finding must be a table";
-
-constexpr std::string_view kError = "error";
-constexpr std::string_view kWarning = "warning";
-constexpr std::string_view kNote = "note";
-
-constexpr auto kSeverities = std::to_array<std::pair<std::string_view, render::Severity>>({
-    {kError, render::Severity::Error},
-    {kWarning, render::Severity::Warning},
-    {kNote, render::Severity::Note},
-});
 
 std::string
 textOf(sol::table const& spec, std::string_view key)
@@ -95,9 +86,11 @@ severityOf(sol::table const& spec)
         return render::Severity::Warning;
 
     auto const* const known = value.get_type() == sol::type::string
-        ? std::ranges::find(kSeverities, value.as<std::string_view>(), &decltype(kSeverities)::value_type::first)
-        : kSeverities.end();
-    if (known == kSeverities.end())
+        ? std::ranges::find(
+              render::kSeverityNames, value.as<std::string_view>(), &decltype(render::kSeverityNames)::value_type::first
+          )
+        : render::kSeverityNames.end();
+    if (known == render::kSeverityNames.end())
         throw sol::error(kBadSeverity);
 
     return known->second;
@@ -127,6 +120,7 @@ FindingSession::add(sol::table const& spec, FixitSession& fixits)
         .start = *start,
         .end = end,
         .rule = textOf(spec, kRule),
+        .check = spec.get<sol::object>(kCheck).valid() ? std::optional(textOf(spec, kCheck)) : std::nullopt,
         .message = textOf(spec, kMessage),
         .severity = severityOf(spec),
     };
@@ -158,8 +152,10 @@ FindingSession::list(sol::state_view lua) const
 
         entry[kRule] = finding.rule;
         entry[kMessage] = finding.message;
-        entry[kSeverity] =
-            std::ranges::find(kSeverities, finding.severity, &decltype(kSeverities)::value_type::second)->first;
+        if (finding.check.has_value())
+            entry[kCheck] = *finding.check;
+
+        entry[kSeverity] = render::severityName(finding.severity);
         setNumber(kFixit, finding.fixit);
         listed.add(entry);
     }
@@ -173,10 +169,10 @@ FindingSession::clear()
     findings_.clear();
 }
 
-void
-FindingSession::report()
+std::vector<render::Finding>
+FindingSession::take()
 {
-    render::report(std::exchange(findings_, {}));
+    return std::exchange(findings_, {});
 }
 
 }  // namespace vibe::lua

@@ -1,61 +1,18 @@
 #pragma once
 
+#include "render/finding_report.hpp"
+#include "render/fixit.hpp"
+
 #include <sol/table.hpp>
 
 #include <cstddef>
 #include <expected>
 #include <filesystem>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
 namespace vibe::lua {
-
-/**
- * @brief One replacement of a half-open byte range in an original source file.
- */
-struct FixitEdit {
-    /**
-     * @brief The source file to change.
-     */
-    std::filesystem::path file;
-
-    /**
-     * @brief The first byte to replace.
-     */
-    std::size_t start{};
-
-    /**
-     * @brief The first byte after the replaced range.
-     */
-    std::size_t end{};
-
-    /**
-     * @brief The replacement text.
-     */
-    std::string text;
-
-    /**
-     * @brief Original text supplied by a node-based helper, if any.
-     */
-    std::optional<std::string> expected;
-};
-
-/**
- * @brief Edits that a spell proposes as one fix.
- */
-struct Fixit {
-    /**
-     * @brief A short description for review.
-     */
-    std::string title;
-
-    /**
-     * @brief The edits belonging to the fix.
-     */
-    std::vector<FixitEdit> edits;
-};
 
 /**
  * @brief Fixes registered during one spell execution.
@@ -72,16 +29,17 @@ public:
     /**
      * @brief Validates and previews or applies all registered fixes.
      * @param mode `preview`, `apply`, or empty for no action
+     * @param format Only `Text` prints the edits; a JSON report contains them already
      * @return Success, or the first conflict or write error
      */
     [[nodiscard]] std::expected<void, std::string>
-    finish(std::string const& mode) const;
+    finish(std::string const& mode, render::ReportFormat format = render::ReportFormat::Text) const;
 
     /**
      * @brief Lists the registered fixes.
      * @return The grouped fixes in registration order
      */
-    [[nodiscard]] std::vector<Fixit> const&
+    [[nodiscard]] std::vector<render::Fixit> const&
     fixes() const;
 
     /**
@@ -99,7 +57,7 @@ public:
     clear();
 
 private:
-    std::vector<Fixit> fixes_;
+    std::vector<render::Fixit> fixes_;
     std::map<std::filesystem::path, std::string> originals_;
 };
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/app_error.hpp"
+#include "render/finding_report.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -46,6 +47,11 @@ struct CastCommand {
      * @brief The arguments the spell receives as `vibe.args`.
      */
     SpellArguments arguments;
+
+    /**
+     * @brief How the findings of the spell are shown.
+     */
+    render::ReportFormat format = render::ReportFormat::Text;
 };
 
 /**

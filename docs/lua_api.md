@@ -924,19 +924,59 @@ vibe.findings.add({
 })
 ```
 
-| Field                  | Meaning                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `file`, `line`         | Where it starts; lines count from one                                                   |
-| `column`               | Optional: the byte in the line, counted from one                                        |
-| `endLine`, `endColumn` | Optional: the position after its last byte; `endColumn` needs `endLine`                 |
-| `rule`                 | The name of the rule that the source breaks                                             |
-| `message`              | What is wrong, without the location and the rule                                        |
-| `severity`             | Optional: `"error"`, `"warning"` (the default), or `"note"`                             |
-| `fix`                  | Optional: a fix as for `vibe.fixits.add`, which is registered together with the finding |
+| Field                  | Meaning                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `file`, `line`         | Where it starts; lines count from one                                                          |
+| `column`               | Optional: the byte in the line, counted from one                                               |
+| `endLine`, `endColumn` | Optional: the position after its last byte; `endColumn` needs `endLine`                        |
+| `rule`                 | The name of the rule that the source breaks                                                    |
+| `message`              | What is wrong, without the location and the rule                                               |
+| `check`                | Optional: the check that the rule belongs to; `lint` fills it in, and `NOLINT` takes this name |
+| `severity`             | Optional: `"error"`, `"warning"` (the default), or `"note"`                                    |
+| `fix`                  | Optional: a fix as for `vibe.fixits.add`, which is registered together with the finding        |
 
 `vibe.findings.list()` returns the findings in the order in which they were registered, with the same fields. A finding with a fix
 has the ID of that fix in `vibe.fixits.list()` as `fixit` instead of `fix`. A spell that runs another one and shows its findings
 itself calls `vibe.findings.clear()` afterwards.
+
+### Findings as JSON
+
+`vibe cast --format json <spell>` writes one JSON object in one line to stdout instead of showing the findings. Messages and
+status stay on stderr, and the exit status is the same. It works for every spell; one that prints results of its own
+does so before the report.
+
+```json
+{
+  "format": 1,
+  "vibe": "0.2.0",
+  "passed": false,
+  "findings": [
+    {
+      "file": "src/a.hpp",
+      "line": 1,
+      "rule": "pragma-once",
+      "check": "pragma-once",
+      "severity": "warning",
+      "message": "put #pragma once on the first line of every header"
+    }
+  ],
+  "fixits": [
+    {
+      "id": 1,
+      "title": "...",
+      "edits": [
+        { "file": "src/a.hpp", "startByte": 0, "endByte": 0, "text": "..." }
+      ]
+    }
+  ]
+}
+```
+
+`format` changes only when a field is removed or gets another meaning. `vibe` is the version of Vibe. Findings have the fields
+above, ordered by file, position, and rule; unknown ones are left out. `fixit` is the `id` of the fixit that resolves the
+finding. `fixits` lists all fixits, also those that belong to no single finding. Files in the current directory are named
+relative to it. With `fix=apply`, the report shows what remains after the fixes. A spell that ends with an error has not
+passed, and its report holds what it found until then.
 
 ## Waiting for events
 

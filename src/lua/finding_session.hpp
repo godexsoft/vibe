@@ -40,10 +40,12 @@ public:
     clear();
 
     /**
-     * @brief Shows the registered findings to the user, and forgets them.
+     * @brief Hands over the registered findings, and forgets them.
+     *
+     * @return The findings in registration order
      */
-    void
-    report();
+    [[nodiscard]] std::vector<render::Finding>
+    take();
 
 private:
     std::vector<render::Finding> findings_;

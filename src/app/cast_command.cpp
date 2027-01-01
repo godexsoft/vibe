@@ -53,7 +53,7 @@ findSpell(CastCommand const& command)
  * @brief Runs a spell file and reports how it completed.
  */
 std::expected<lua::ScriptOutcome, AppError>
-runSpell(ScriptPath const& script, SpellArguments const& arguments, std::filesystem::path const& root)
+runSpell(ScriptPath const& script, CastCommand const& command)
 {
     static constexpr auto kCastingSpell = "Casting spell: {} ({} {})";
     static constexpr auto kThread = "thread";
@@ -63,9 +63,9 @@ runSpell(ScriptPath const& script, SpellArguments const& arguments, std::filesys
 
     auto const threads = core::ExecutionContext::getInstance().threadCount();
     spdlog::info(kCastingSpell, script.value_of().string(), threads, threads == 1 ? kThread : kThreads);
-    lua::LuaScriptRunner runner(script, arguments, root);
+    lua::LuaScriptRunner runner(script, command.arguments, command.root, command.format);
     auto const result = runner.execute();
-    if (!result)
+    if (not result.has_value())
         return std::unexpected(AppError{result.error()});
 
     if (*result == lua::ScriptOutcome::Passed) {
@@ -82,8 +82,7 @@ runSpell(ScriptPath const& script, SpellArguments const& arguments, std::filesys
 std::expected<lua::ScriptOutcome, AppError>
 execute(CastCommand const& command)
 {
-    return findSpell(command)
-        | fn::and_then([&](ScriptPath const& script) { return runSpell(script, command.arguments, command.root); });
+    return findSpell(command) | fn::and_then([&](ScriptPath const& script) { return runSpell(script, command); });
 }
 
 }  // namespace vibe::app

@@ -6,13 +6,18 @@
 #include "lua/finding_session.hpp"
 #include "lua/fixit.hpp"
 #include "lua/lua_api.hpp"
+#include "render/finding_report.hpp"
+#include "util/output.hpp"
 
 #include <sol/error.hpp>
 #include <sol/types.hpp>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <expected>
+#include <filesystem>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -88,11 +93,13 @@ replacementTable(
 LuaScriptRunner::LuaScriptRunner(
     ScriptPath scriptPath,
     std::vector<std::pair<std::string, std::string>> arguments,
-    std::filesystem::path root
+    std::filesystem::path root,
+    render::ReportFormat format
 )
     : scriptPath_(std::move(scriptPath))
     , root_(std::move(root))
     , arguments_(std::move(arguments))
+    , format_(format)
 {
 }
 
@@ -100,16 +107,50 @@ std::expected<ScriptOutcome, std::string>
 LuaScriptRunner::execute()
 {
     FindingSession findings;
-    auto outcome = run(findings);
+    FixitSession fixits;
+    auto outcome = run(findings, fixits);
+    auto const fix = std::ranges::find(arguments_, kFix, &decltype(arguments_)::value_type::first);
 
     // An error or a fatal message does not take back what the spell found before.
-    findings.report();
+    if (not outcome.has_value() || isFatal_ || fix == arguments_.end()) {
+        report(findings, fixits, outcome == ScriptOutcome::Passed);
+        return outcome;
+    }
+
+    // People read what was found before they read the edits. A JSON report follows after the edits.
+    if (format_ == render::ReportFormat::Text)
+        report(findings, fixits, outcome == ScriptOutcome::Passed);
+
+    if (auto done = fixits.finish(fix->second, format_); not done.has_value()) {
+        report(findings, fixits, false);
+        return std::unexpected(std::move(done).error());
+    }
+
+    if (fix->second == kApply) {
+        auto secondArguments = arguments_;
+        std::erase_if(secondArguments, [](auto const& entry) { return entry.first == kFix; });
+
+        return LuaScriptRunner(scriptPath_, std::move(secondArguments), root_, format_).execute();
+    }
+
+    report(findings, fixits, outcome == ScriptOutcome::Passed);
 
     return outcome;
 }
 
+void
+LuaScriptRunner::report(FindingSession& findings, FixitSession const& fixits, bool hasPassed) const
+{
+    if (format_ == render::ReportFormat::Text) {
+        render::report(findings.take());
+        return;
+    }
+
+    output::print(render::toJson({.hasPassed = hasPassed, .findings = findings.take(), .fixits = fixits.fixes()}));
+}
+
 std::expected<ScriptOutcome, std::string>
-LuaScriptRunner::run(FindingSession& findings)
+LuaScriptRunner::run(FindingSession& findings, FixitSession& fixits)
 {
     static constexpr auto kVibe = "vibe";
     static constexpr auto kArgs = "args";
@@ -124,7 +165,6 @@ LuaScriptRunner::run(FindingSession& findings)
         }
 
         registerVibeApi(sol::state_view(lua_.lua_state()));
-        FixitSession fixits;
         auto fixitsModule = lua_.create_table();
         fixitsModule[kAdd] = [&fixits](sol::table const& spec) { fixits.add(spec); };
         fixitsModule[kList] = [&fixits](sol::this_state state) {
@@ -186,8 +226,10 @@ LuaScriptRunner::run(FindingSession& findings)
 
         if (!result.valid()) {
             sol::error const err = result;
-            if (std::string_view(err.what()).contains(kFatalSignal))
+            if (std::string_view(err.what()).contains(kFatalSignal)) {
+                isFatal_ = true;
                 return ScriptOutcome::Failed;
+            }
 
             return std::unexpected(err.what());
         }
@@ -195,21 +237,6 @@ LuaScriptRunner::run(FindingSession& findings)
         sol::type const resultType = result.get_type();
 
         if (resultType == sol::type::boolean) {
-            for (auto const& [key, value] : arguments_) {
-                if (key == kFix) {
-                    findings.report();
-                    if (auto done = fixits.finish(value); not done.has_value())
-                        return std::unexpected(done.error());
-
-                    if (value == kApply) {
-                        auto secondArguments = arguments_;
-                        std::erase_if(secondArguments, [](auto const& entry) { return entry.first == kFix; });
-                        LuaScriptRunner rerun(scriptPath_, std::move(secondArguments), root_);
-                        return rerun.execute();
-                    }
-                }
-            }
-
             return result.get<bool>() ? ScriptOutcome::Passed : ScriptOutcome::Failed;
         }
 
@@ -223,8 +250,10 @@ LuaScriptRunner::run(FindingSession& findings)
 
     } catch (sol::error const& e) {
         std::string message = e.what();
-        if (message.contains(kFatalSignal))
+        if (message.contains(kFatalSignal)) {
+            isFatal_ = true;
             return ScriptOutcome::Failed;
+        }
 
         if (message.starts_with(kLuaErrorPrefix))
             message.erase(0, std::char_traits<char>::length(kLuaErrorPrefix));

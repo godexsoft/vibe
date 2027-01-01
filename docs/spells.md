@@ -471,6 +471,9 @@ allows parameters whose type something else decides: those of `extern "C"` and C
 variadic functions, literal operators, and overloads beside one that takes a
 `std::string_view`. Use `NOLINT` where a C function needs the terminating null.
 
+`vibe cast --format json lint` writes the findings and fixits as
+[JSON](lua_api.md#findings-as-json) for other programs.
+
 All `lint` checks accept `// NOLINT` on the finding's line and
 `// NOLINTNEXTLINE` immediately above it. Use `// NOLINTBEGIN` and
 `// NOLINTEND` around a region. Add a comma-separated list of Vibe check names

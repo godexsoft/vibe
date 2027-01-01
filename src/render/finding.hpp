@@ -1,9 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace vibe::render {
 
@@ -15,6 +18,30 @@ enum class Severity : std::uint8_t {
     Warning,  ///< Something to look at, and the default.
     Note,     ///< Something worth knowing that needs no change.
 };
+
+/**
+ * @brief The name of `Severity::Error`.
+ */
+inline constexpr std::string_view kErrorName = "error";
+
+/**
+ * @brief The name of `Severity::Warning`.
+ */
+inline constexpr std::string_view kWarningName = "warning";
+
+/**
+ * @brief The name of `Severity::Note`.
+ */
+inline constexpr std::string_view kNoteName = "note";
+
+/**
+ * @brief How spells and reports call each severity.
+ */
+inline constexpr auto kSeverityNames = std::to_array<std::pair<std::string_view, Severity>>({
+    {kErrorName, Severity::Error},
+    {kWarningName, Severity::Warning},
+    {kNoteName, Severity::Note},
+});
 
 /**
  * @brief A place in a source file, counted from one.
@@ -60,6 +87,11 @@ struct Finding {
      * @brief The name of the rule that the source breaks.
      */
     std::string rule;
+
+    /**
+     * @brief The name of the check that the rule belongs to, if it is known. `NOLINT` takes this name.
+     */
+    std::optional<std::string> check;
 
     /**
      * @brief What is wrong, without the location and the rule.

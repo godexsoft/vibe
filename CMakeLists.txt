@@ -411,6 +411,11 @@ if(Python3_Interpreter_FOUND)
             $<TARGET_FILE:vibe>
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(
+    NAME json_report_cases
+    COMMAND ${Python3_EXECUTABLE} -I tests/json_report_cases.py
+            $<TARGET_FILE:vibe>
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(
     NAME relics_command_cases
     COMMAND ${Python3_EXECUTABLE} -I tests/relics_command_cases.py
             $<TARGET_FILE:vibe>
