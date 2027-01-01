@@ -274,18 +274,9 @@ public:
      * @brief Which children the view yields.
      */
     enum class Filter : std::uint8_t {
-        /**
-         * @brief Every child, including anonymous tokens.
-         */
-        All,
-        /**
-         * @brief Named children only.
-         */
-        Named,
-        /**
-         * @brief Children stored under one field.
-         */
-        Field,
+        All,    ///< Every child, including anonymous tokens.
+        Named,  ///< Named children only.
+        Field,  ///< Children stored under one field.
     };
 
 private:

@@ -193,22 +193,10 @@ struct TargetIndex {
  * @brief Outcome of looking up a documentation reference.
  */
 enum class Resolution {
-    /**
-     * @brief Found one candidate.
-     */
-    Found,
-    /**
-     * @brief Found no candidate.
-     */
-    Missing,
-    /**
-     * @brief Found multiple candidates.
-     */
-    Ambiguous,
-    /**
-     * @brief The reference syntax is invalid.
-     */
-    Invalid,
+    Found,      ///< Found one candidate.
+    Missing,    ///< Found no candidate.
+    Ambiguous,  ///< Found multiple candidates.
+    Invalid,    ///< The reference syntax is invalid.
 };
 
 /**

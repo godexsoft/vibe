@@ -293,18 +293,9 @@ struct DocumentationReference {
  * @brief Which parts of another entity's documentation a copy directive copies.
  */
 enum class DocumentationCopyKind {
-    /**
-     * @brief The brief and detailed description, from `@copydoc`.
-     */
-    All,
-    /**
-     * @brief The brief description, from `@copybrief`.
-     */
-    Brief,
-    /**
-     * @brief The detailed description, from `@copydetails`.
-     */
-    Details,
+    All,      ///< The brief and detailed description, from `@copydoc`.
+    Brief,    ///< The brief description, from `@copybrief`.
+    Details,  ///< The detailed description, from `@copydetails`.
 };
 
 /**
@@ -1331,60 +1322,24 @@ struct ModuleUnit {
  * @brief A kind of documentable entity, used to select targets for explicit documentation and references.
  */
 enum class DocumentationTarget {
-    /**
-     * @brief A concept, from `@concept`.
-     */
-    Concept,
-    /**
-     * @brief A source file, from `@file`.
-     */
-    File,
-    /**
-     * @brief A class, struct, or union, from `@class`, `@struct`, or `@union`.
-     */
-    Record,
-    /**
-     * @brief A variable or field, from `@var`.
-     */
-    Variable,
-    /**
-     * @brief An enumeration, from `@enum`.
-     */
-    Enumeration,
-    /**
-     * @brief A macro, from `@def`.
-     */
-    Macro,
-    /**
-     * @brief A function or member function, from `@fn`.
-     */
-    Function,
-    /**
-     * @brief A namespace.
-     */
-    Namespace,
-    /**
-     * @brief A type alias.
-     */
-    Alias,
-    /**
-     * @brief An enumerator.
-     */
-    Enumerator,
+    Concept,      ///< A concept, from `@concept`.
+    File,         ///< A source file, from `@file`.
+    Record,       ///< A class, struct, or union, from `@class`, `@struct`, or `@union`.
+    Variable,     ///< A variable or field, from `@var`.
+    Enumeration,  ///< An enumeration, from `@enum`.
+    Macro,        ///< A macro, from `@def`.
+    Function,     ///< A function or member function, from `@fn`.
+    Namespace,    ///< A namespace.
+    Alias,        ///< A type alias.
+    Enumerator,   ///< An enumerator.
 };
 
 /**
  * @brief When references and explicit documentation in a scanned file are resolved.
  */
 enum class DocumentationResolution {
-    /**
-     * @brief Resolve within the file as soon as it is scanned.
-     */
-    Immediate,
-    /**
-     * @brief Leave resolution to the caller, after contexts from several files are merged.
-     */
-    Deferred,
+    Immediate,  ///< Resolve within the file as soon as it is scanned.
+    Deferred,   ///< Leave resolution to the caller, after contexts from several files are merged.
 };
 
 /**

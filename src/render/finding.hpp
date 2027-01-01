@@ -11,18 +11,9 @@ namespace vibe::render {
  * @brief How serious a finding is.
  */
 enum class Severity : std::uint8_t {
-    /**
-     * @brief Something that is certainly wrong.
-     */
-    Error,
-    /**
-     * @brief Something to look at, and the default.
-     */
-    Warning,
-    /**
-     * @brief Something worth knowing that needs no change.
-     */
-    Note,
+    Error,    ///< Something that is certainly wrong.
+    Warning,  ///< Something to look at, and the default.
+    Note,     ///< Something worth knowing that needs no change.
 };
 
 /**

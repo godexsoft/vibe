@@ -153,6 +153,24 @@ assert(fixed:find("int first;\r\n\r\n    int second;", 1, true))
 assert(fixed:find("    }\r\n\r\n    ++x;", 1, true))
 assert(fixed:find("    ++x;\r\n\r\n    return x;", 1, true))
 
+-- Both checks want to rewrite these comments. Overlapping fixes would all be rejected, so one waits for the other.
+local enumFile = directory .. "/enum.cpp"
+write(
+    enumFile,
+    "enum class Kind {\n    /** First one. */\n    A,\n    /** Second one. */\n    B,\n    C  ///< Third one.\n};\n"
+)
+write(layoutList, enumFile .. "\n")
+local enumRun
+enumRun, ok = cast("lint checks=code-layout:doc-style files=" .. quote(layoutList) .. " fix=apply")
+assert(not ok and enumRun:find("fix their doc-style findings first", 1, true), enumRun)
+assert(not enumRun:find("conflicting fix-its", 1, true), enumRun)
+enumRun, ok = cast("lint checks=code-layout:doc-style files=" .. quote(layoutList) .. " fix=apply")
+assert(ok, enumRun)
+assert(
+    vibe.files.read(enumFile):value()
+        == "enum class Kind {\n    A,  ///< First one.\n    B,  ///< Second one.\n    C   ///< Third one.\n};\n"
+)
+
 local docFile = directory .. "/doc-style.cpp"
 write(docFile, "/** \\brief Summarize. @returns the result. */\nint answer();\n")
 write(layoutList, docFile .. "\n")

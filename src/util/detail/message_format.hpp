@@ -10,15 +10,8 @@ namespace vibe::output::detail {
  * @brief How output lines are written.
  */
 enum class Decoration {
-    /**
-     * @brief Plain ASCII, as in `warn: text`, for pipes, log files, and `NO_COLOR`.
-     */
-    Plain,
-
-    /**
-     * @brief A colored severity symbol before the text, for an interactive terminal.
-     */
-    Terminal,
+    Plain,     ///< Plain ASCII, as in `warn: text`, for pipes, log files, and `NO_COLOR`.
+    Terminal,  ///< A colored severity symbol before the text, for an interactive terminal.
 };
 
 /**

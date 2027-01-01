@@ -12,18 +12,9 @@ namespace vibe::analysis {
  * @brief Whether a source line participates in a selected compile configuration.
  */
 enum class BranchState {
-    /**
-     * @brief The line is selected by the known preprocessor conditions.
-     */
-    Active,
-    /**
-     * @brief The line is excluded by the known preprocessor conditions.
-     */
-    Inactive,
-    /**
-     * @brief The available definitions cannot determine whether the line is selected.
-     */
-    Unknown
+    Active,    ///< The line is selected by the known preprocessor conditions.
+    Inactive,  ///< The line is excluded by the known preprocessor conditions.
+    Unknown,   ///< The available definitions cannot determine whether the line is selected.
 };
 
 /**
