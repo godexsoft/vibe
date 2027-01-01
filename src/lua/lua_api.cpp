@@ -79,6 +79,7 @@ constexpr auto kWriteFunction = "write";
 constexpr auto kWriteAllFunction = "writeAll";
 constexpr auto kAbsoluteFunction = "absolute";
 constexpr auto kLogModule = "log";
+constexpr auto kDebugFunction = "debug";
 constexpr auto kInfoFunction = "info";
 constexpr auto kWarnFunction = "warn";
 constexpr auto kErrorFunction = "error";
@@ -505,6 +506,7 @@ registerVibeApi(sol::state_view lua)
     vibe[kFilesModule] = files;
 
     auto log = lua.create_table();
+    log[kDebugFunction] = [](std::string const& text) { spdlog::debug("{}", text); };
     log[kInfoFunction] = [](std::string const& text) { reportMessage(kInfoLevel, text); };
     log[kWarnFunction] = [](std::string const& text) { reportMessage(kWarnLevel, text); };
     log[kErrorFunction] = [](std::string const& text) { reportMessage(kErrorLevel, text); };

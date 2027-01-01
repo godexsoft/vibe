@@ -1,10 +1,8 @@
 #!/bin/sh
 # Runs a spell of this checkout with the Vibe built from it, for pre-commit. When the spell returns false, prints
-# only warnings, with paths relative to the repository. An execution error prints the whole log, so the cause stays
-# visible.
+# what it found and its warnings. An execution error prints the whole log, so the cause stays visible.
 set -eu
 
-root=$(pwd -P)
 vibe=./build/vibe
 build="cmake --build build --target vibe"
 
@@ -16,20 +14,14 @@ fi
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-if "$vibe" cast "$@" >"$log" 2>&1; then
+if "$vibe" cast "$@" 2>"$log"; then
     exit 0
 else
     status=$?
 fi
 
 if [ "$status" -eq 1 ]; then
-    awk -v prefix="$root/" '
-        !/^warn: / { next }
-        $0 == "warn: Spell reported failure." { next }
-        { sub(/^warn: /, "") }
-        index($0, prefix) == 1 { $0 = substr($0, length(prefix) + 1) }
-        { print }
-    ' "$log"
+    grep -E '^(warn|error): ' "$log" | grep -vxF 'warn: Spell reported failure.' || true
 else
     cat "$log"
     echo "If $vibe is older than the spells, build it again: $build"

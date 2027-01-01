@@ -9,42 +9,42 @@ covers templates and their callbacks.
 
 The functions are grouped in modules, such as `vibe.files` and `vibe.log`.
 
-| Function                                                             | Returns                                                                                            |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `vibe.files.find(dirs, patterns)`                                    | Paths under `dirs` whose path matches one of the regex `patterns`                                  |
-| `vibe.files.absolute(path)`                                          | The path from the root, without `.`, `..`, and a final `/`; it need not exist (not a Result)       |
-| `vibe.files.read(path)`                                              | The file's contents                                                                                |
-| `vibe.files.write(path, content)`                                    | Nothing; creates parent directories                                                                |
-| `vibe.files.writeAll(files)`                                         | Nothing; writes `{ path = ..., content = ... }` entries on worker threads                          |
-| `vibe.findings.add(spec)`                                            | Registers something found in a file, which is shown when the spell ends; see [Findings](#findings) |
-| `vibe.findings.list()`                                               | The registered findings                                                                            |
-| `vibe.findings.clear()`                                              | Forgets the registered findings, so that they are not shown                                        |
-| `vibe.fixits.add(spec)`                                              | Registers a grouped source fix for end-of-spell preview or application                             |
-| `vibe.fixits.list()`                                                 | Registered fix groups with one-based IDs, titles, and edits                                        |
-| `vibe.fixits.apply(ids)`                                             | Validates and applies selected fix groups                                                          |
-| `vibe.fixits.clear()`                                                | Clears registered fixes before another analysis run                                                |
-| `vibe.fixits.insert(file, byte, text)`                               | Creates an insertion edit at a zero-based byte offset                                              |
-| `vibe.fixits.replace(project, node, text)`                           | Creates an edit replacing a node from that project                                                 |
-| `vibe.fixits.replaceSpan(project, first, last, text)`                | Creates an edit spanning two nodes in the same project file                                        |
-| `vibe.log.status(section, text)`                                     | Nothing (not a Result); see [Progress and messages](#progress-and-messages)                        |
-| `vibe.log.info(text)`, `vibe.log.warn(text)`, `vibe.log.error(text)` | Nothing (not a Result)                                                                             |
-| `vibe.log.fatal(text)`                                               | Reports an error and stops the spell with a failed outcome                                         |
-| `vibe.cpp.parse(source)`                                             | A syntax tree; see [Syntax trees](#syntax-trees)                                                   |
-| `vibe.cpp.parseType(text)`                                           | A structured type parsed from its spelling, or `nil` (not a Result)                                |
-| `vibe.context.extract(source)`                                       | The documentation context of one source string                                                     |
-| `vibe.context.process(files[, distributeGroupDocs])`                 | The merged documentation context of several files                                                  |
-| `vibe.context.merge(contexts)`                                       | One context merged from an array of contexts                                                       |
-| `vibe.project(files[, options])`                                     | A project for type and flow queries; see [Projects](#projects-experimental)                        |
-| `vibe.templates.render(text, data)`                                  | Rendered text; see [Templates](#templates)                                                         |
-| `vibe.templates.renderFile(path, data)`                              | Rendered text                                                                                      |
-| `vibe.templates.renderCached(path, data)`                            | Rendered text, reusing the parsed template and frozen data                                         |
-| `vibe.templates.renderAll(path, dataList)`                           | An array of rendered texts                                                                         |
-| `vibe.templates.freeze(table)`                                       | A frozen copy of `table` for cached rendering (not a Result)                                       |
-| `vibe.events(options)`                                               | Editor messages and file changes; see [Waiting for events](#waiting-for-events)                    |
-| `vibe.tui.isInteractive()`                                           | Whether stdin and stdout are a terminal (not a Result)                                             |
-| `vibe.tui.run(app)`                                                  | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)                |
-| `vibe.decodeJson(text)`                                              | Lua tables and values for the JSON text                                                            |
-| `vibe.monotonicSeconds()`                                            | Seconds on a monotonic clock (not a Result)                                                        |
+| Function                                                                                     | Returns                                                                                            |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `vibe.files.find(dirs, patterns)`                                                            | Paths under `dirs` whose path matches one of the regex `patterns`                                  |
+| `vibe.files.absolute(path)`                                                                  | The path from the root, without `.`, `..`, and a final `/`; it need not exist (not a Result)       |
+| `vibe.files.read(path)`                                                                      | The file's contents                                                                                |
+| `vibe.files.write(path, content)`                                                            | Nothing; creates parent directories                                                                |
+| `vibe.files.writeAll(files)`                                                                 | Nothing; writes `{ path = ..., content = ... }` entries on worker threads                          |
+| `vibe.findings.add(spec)`                                                                    | Registers something found in a file, which is shown when the spell ends; see [Findings](#findings) |
+| `vibe.findings.list()`                                                                       | The registered findings                                                                            |
+| `vibe.findings.clear()`                                                                      | Forgets the registered findings, so that they are not shown                                        |
+| `vibe.fixits.add(spec)`                                                                      | Registers a grouped source fix for end-of-spell preview or application                             |
+| `vibe.fixits.list()`                                                                         | Registered fix groups with one-based IDs, titles, and edits                                        |
+| `vibe.fixits.apply(ids)`                                                                     | Validates and applies selected fix groups                                                          |
+| `vibe.fixits.clear()`                                                                        | Clears registered fixes before another analysis run                                                |
+| `vibe.fixits.insert(file, byte, text)`                                                       | Creates an insertion edit at a zero-based byte offset                                              |
+| `vibe.fixits.replace(project, node, text)`                                                   | Creates an edit replacing a node from that project                                                 |
+| `vibe.fixits.replaceSpan(project, first, last, text)`                                        | Creates an edit spanning two nodes in the same project file                                        |
+| `vibe.log.status(section, text)`                                                             | Nothing (not a Result); see [Progress and messages](#progress-and-messages)                        |
+| `vibe.log.debug(text)`, `vibe.log.info(text)`, `vibe.log.warn(text)`, `vibe.log.error(text)` | Nothing (not a Result)                                                                             |
+| `vibe.log.fatal(text)`                                                                       | Reports an error and stops the spell with a failed outcome                                         |
+| `vibe.cpp.parse(source)`                                                                     | A syntax tree; see [Syntax trees](#syntax-trees)                                                   |
+| `vibe.cpp.parseType(text)`                                                                   | A structured type parsed from its spelling, or `nil` (not a Result)                                |
+| `vibe.context.extract(source)`                                                               | The documentation context of one source string                                                     |
+| `vibe.context.process(files[, distributeGroupDocs])`                                         | The merged documentation context of several files                                                  |
+| `vibe.context.merge(contexts)`                                                               | One context merged from an array of contexts                                                       |
+| `vibe.project(files[, options])`                                                             | A project for type and flow queries; see [Projects](#projects-experimental)                        |
+| `vibe.templates.render(text, data)`                                                          | Rendered text; see [Templates](#templates)                                                         |
+| `vibe.templates.renderFile(path, data)`                                                      | Rendered text                                                                                      |
+| `vibe.templates.renderCached(path, data)`                                                    | Rendered text, reusing the parsed template and frozen data                                         |
+| `vibe.templates.renderAll(path, dataList)`                                                   | An array of rendered texts                                                                         |
+| `vibe.templates.freeze(table)`                                                               | A frozen copy of `table` for cached rendering (not a Result)                                       |
+| `vibe.events(options)`                                                                       | Editor messages and file changes; see [Waiting for events](#waiting-for-events)                    |
+| `vibe.tui.isInteractive()`                                                                   | Whether stdin and stdout are a terminal (not a Result)                                             |
+| `vibe.tui.run(app)`                                                                          | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)                |
+| `vibe.decodeJson(text)`                                                                      | Lua tables and values for the JSON text                                                            |
+| `vibe.monotonicSeconds()`                                                                    | Seconds on a monotonic clock (not a Result)                                                        |
 
 ## Working with the Result Type
 
@@ -890,7 +890,8 @@ template syntax, the data templates see, the Vibe callbacks, and these rendering
 ## Progress and messages
 
 Use `vibe.log.status(section, text)` for progress that the next status replaces. Use
-`vibe.log.info(text)`, `vibe.log.warn(text)`, or `vibe.log.error(text)` for a permanent line. All write to stderr, or to the file given with
+`vibe.log.info(text)`, `vibe.log.warn(text)`, or `vibe.log.error(text)` for a permanent line, and
+`vibe.log.debug(text)` for details that are shown only with `--verbose`. All write to stderr, or to the file given with
 `--log-file`, and choose an animated or plain format for the terminal, so spells should not use
 `print` for progress or diagnostics. Report what a spell finds in source code with
 [`vibe.findings.add`](#findings) instead.
@@ -911,7 +912,7 @@ vibe.log.info(("scanned in %.2fs"):format(vibe.monotonicSeconds() - started))
 
 ## Findings
 
-`vibe.findings.add(spec)` registers something the spell found in a source file. Vibe shows all findings when the spell ends, ordered
+`vibe.findings.add(spec)` registers something the spell found in a source file. Vibe shows all findings on stdout when the spell ends, ordered
 by file, position, and rule, also when it ends with an error. The spell's result still decides whether it passed.
 
 ```lua
@@ -938,6 +939,27 @@ vibe.findings.add({
 `vibe.findings.list()` returns the findings in the order in which they were registered, with the same fields. A finding with a fix
 has the ID of that fix in `vibe.fixits.list()` as `fixit` instead of `fix`. A spell that runs another one and shows its findings
 itself calls `vibe.findings.clear()` afterwards.
+
+### Findings as text
+
+Each finding is one line that editors, terminals, and CI can link to its location, with files in the current directory named
+relative to it:
+
+```text
+src/a.cpp:12:5: warning: use std::make_unique [no-raw-new]
+src/b.cpp:3:12: warning: replace "text" with a named kConstant [magic-literals/magic-string]
+```
+
+The brackets hold the rule, after the name of its check if that is different. On a terminal, the lines are colored unless
+`NO_COLOR` is set, and the source line follows with a marker below the code:
+
+```text
+src/a.cpp:12:5: warning: use std::make_unique [no-raw-new]
+   12 |     new Widget();
+      |     ^~~~~~~~~~~~
+```
+
+The number of findings follows on stderr.
 
 ### Findings as JSON
 

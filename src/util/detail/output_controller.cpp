@@ -52,19 +52,6 @@ isInteractiveTerminal()
     return isatty(STDERR_FILENO) != 0 && term != nullptr && std::string_view(term) != kDumb;
 }
 
-/**
- * @brief Whether the user asked for output without colors; see https://no-color.org.
- */
-bool
-isColorDisabled()
-{
-    static constexpr auto kNoColorEnvironmentVariable = "NO_COLOR";
-
-    auto const* noColor = std::getenv(kNoColorEnvironmentVariable);
-
-    return noColor != nullptr && *noColor != '\0';
-}
-
 }  // namespace
 
 namespace detail {

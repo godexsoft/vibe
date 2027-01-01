@@ -191,7 +191,7 @@ local function check(file)
     vibe.project = sharedProject
     local failure
     local function ignore() end
-    vibe.log = { info = ignore, status = ignore, warn = log.warn, error = log.error }
+    vibe.log = { debug = ignore, info = ignore, status = ignore, warn = log.warn, error = log.error }
     vibe.log.fatal = function(text)
         failure = text
         error(text, 0)

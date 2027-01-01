@@ -15,6 +15,8 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <optional>
 #include <string>
 
 namespace vibe::testing {
@@ -118,6 +120,7 @@ TEST_F(FindingTest, ReportsInOrderAndOnlyOnce)
     auto const at = [](std::string const& file, render::Position start, std::string const& rule) {
         return render::Finding{.file = file, .start = start, .rule = rule, .message = "text"};
     };
+    ::testing::internal::CaptureStdout();
     ::testing::internal::CaptureStderr();
     render::report({
         at("b.cpp", {.line = 1}, "r"),
@@ -128,21 +131,71 @@ TEST_F(FindingTest, ReportsInOrderAndOnlyOnce)
         at("a.cpp", {.line = 9}, "z"),
     });
     EXPECT_EQ(
-        ::testing::internal::GetCapturedStderr(),
-        "warn: a.cpp:9: z: text\n"
-        "warn: a.cpp:9:2: r: text\n"
-        "warn: a.cpp:9:2: s: text\n"
-        "warn: a.cpp:9:12: r: text\n"
-        "warn: a.cpp:10: r: text\n"
-        "warn: b.cpp:1: r: text\n"
+        ::testing::internal::GetCapturedStdout(),
+        "a.cpp:9: warning: text [z]\n"
+        "a.cpp:9:2: warning: text [r]\n"
+        "a.cpp:9:2: warning: text [s]\n"
+        "a.cpp:9:12: warning: text [r]\n"
+        "a.cpp:10: warning: text [r]\n"
+        "b.cpp:1: warning: text [r]\n"
     );
+    EXPECT_EQ(::testing::internal::GetCapturedStderr(), "info: 6 findings in 2 files\n");
 
-    add("severity = 'error'");
-    add("line = 3, severity = 'note'");
+    add("severity = 'error', check = 'rule'");
+    add("line = 3, severity = 'note', check = 'check'");
+    ::testing::internal::CaptureStdout();
     ::testing::internal::CaptureStderr();
     render::report(session_.take());
     render::report(session_.take());
-    EXPECT_EQ(::testing::internal::GetCapturedStderr(), "error: a.cpp:2: rule: text\ninfo: a.cpp:3: rule: text\n");
+    EXPECT_EQ(
+        ::testing::internal::GetCapturedStdout(), "a.cpp:2: error: text [rule]\na.cpp:3: note: text [check/rule]\n"
+    );
+    EXPECT_EQ(::testing::internal::GetCapturedStderr(), "info: 2 findings in 1 file\n");
+}
+
+TEST_F(FindingTest, MarksTheSourceOnATerminal)
+{
+    TempDirectory const directory("finding_test");
+    auto const file = (directory.root() / "a.cpp").string();
+    {
+        std::ofstream stream(file);
+        stream << "\tf(\"\u00e4\", value);\r\n"
+                  "first(\n"
+                  "    second);\n";
+    }
+    auto const show = [&](render::Position start, std::optional<render::Position> end, bool isColored = false) {
+        auto const text = render::toText(
+            {{.file = file, .start = start, .end = end, .rule = "r", .message = "text"}},
+            {.hasSource = true, .isColored = isColored}
+        );
+
+        return text.substr(text.find('\n') + 1);
+    };
+
+    // The end is after the last byte; a tab stays a tab and a character of two bytes takes one column.
+    EXPECT_EQ(
+        show({.line = 1, .column = 10}, render::Position{.line = 1, .column = 15}),
+        "    1 | \tf(\"\u00e4\", value);\n"
+        "      | \t       ^~~~~\n"
+    );
+    EXPECT_EQ(
+        show({.line = 1, .column = 4}, render::Position{.line = 1, .column = 8}),
+        "    1 | \tf(\"\u00e4\", value);\n"
+        "      | \t  ^~~\n"
+    );
+    EXPECT_EQ(
+        show({.line = 2, .column = 1}, render::Position{.line = 3, .column = 11}),
+        "    2 | first(\n"
+        "      | ^~~~~~\n"
+    );
+    EXPECT_EQ(show({.line = 2, .column = 6}, std::nullopt), "    2 | first(\n      |      ^\n");
+    EXPECT_EQ(show({.line = 2}, std::nullopt), "    2 | first(\n");
+    EXPECT_EQ(show({.line = 2, .column = 90}, std::nullopt), "    2 | first(\n");
+    EXPECT_EQ(show({.line = 90}, std::nullopt), "");
+    EXPECT_TRUE(show({.line = 2, .column = 6}, std::nullopt, true).contains("\033[1;92m^\033[0m"));
+
+    std::filesystem::remove(file);
+    EXPECT_EQ(show({.line = 1}, std::nullopt), "");
 }
 
 TEST_F(FindingTest, WritesAReportAsJson)

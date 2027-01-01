@@ -295,7 +295,7 @@ function M.run(env)
         "memberFunctions",
     }) do
         local count = byKind[kind]
-        if count then vibe.log.info(string.format("  %-16s %d/%d complete", kind, count.complete, count.total)) end
+        if count then vibe.log.debug(string.format("  %-16s %d/%d complete", kind, count.complete, count.total)) end
     end
 
     local findings = {}
