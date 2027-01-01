@@ -184,7 +184,7 @@ styled(ftxui::Element element, sol::object const& style)
         return element;
 
     auto const table = style.as<sol::table>();
-    auto const flag = [&](char const* name) { return table.get_or(name, false); };
+    auto const flag = [&](std::string_view name) { return table.get_or(name, false); };
     if (flag(kBold))
         element = ftxui::bold(element);
 

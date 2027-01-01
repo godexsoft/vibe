@@ -37,6 +37,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -48,7 +49,7 @@ namespace vibe::testing {
 
 // Helper to safely call a method on the LuaResult userdata via Lua pcall
 sol::protected_function_result
-safeCallMethod(sol::object const& obj, char const* methodName)
+safeCallMethod(sol::object const& obj, std::string_view methodName)
 {
     if (!obj.valid())
         throw std::runtime_error("Invalid object passed to safeCallMethod");

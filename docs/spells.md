@@ -457,7 +457,8 @@ unit may need a project-specific spell.
 lists check names separated by colons, or `*` followed by `-name` exclusions;
 the default `*` runs every check. Unknown names and malformed selections fail
 before scanning. Bundled checks are `doc`, `doc-coverage`, `optional-access`,
-`use-after-move`, `pragma-once`, `no-raw-loops`, and `no-raw-new`. `pragma-once` requires
+`use-after-move`, `pragma-once`, `no-raw-loops`, `no-raw-new`, and
+`prefer-string-view`. `pragma-once` requires
 `#pragma once` as the exact first line of every header and rejects `#ifndef`
 guards. `no-raw-loops` reports counted collection loops and suffix-trimming
 `while` loops as candidates for ranges or algorithms. It also checks whitespace
@@ -465,6 +466,10 @@ trimming at string ends, one based collection loops, and counted Tree sitter
 C API scans. It keeps stateful parser, worklist, tree traversal, mutable iterator,
 and coupled cursor loops. `no-raw-new` reports every `new` expression except placement
 `new`, because nothing owns the result until it reaches a smart pointer.
+`prefer-string-view` reports `char const*` parameters of functions and lambdas. It
+allows parameters whose type something else decides: those of `extern "C"` and C
+variadic functions, literal operators, and overloads beside one that takes a
+`std::string_view`. Use `NOLINT` where a C function needs the terminating null.
 
 All `lint` checks accept `// NOLINT` on the finding's line and
 `// NOLINTNEXTLINE` immediately above it. Use `// NOLINTBEGIN` and

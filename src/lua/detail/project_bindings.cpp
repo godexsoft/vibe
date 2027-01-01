@@ -496,7 +496,7 @@ ruleFromTable(sol::table const& table)
     if (rule.name.empty())
         throw sol::error(kTypeRuleNameError);
 
-    auto const text = [&](char const* key) {
+    auto const text = [&](std::string_view key) {
         return table.get<sol::optional<std::string>>(key).value_or(kEmptyString);
     };
     rule.deref = text(kDerefKey);
@@ -504,7 +504,7 @@ ruleFromTable(sol::table const& table)
     rule.subscript = text(kSubscriptKey);
     rule.element = text(kElementKey);
     rule.indexedGet = table.get_or(kIndexedGetKey, false);
-    auto const copy = [&](char const* key, auto& target) {
+    auto const copy = [&](std::string_view key, auto& target) {
         if (auto const entries = table.get<sol::optional<sol::table>>(key)) {
             for (auto const& [name, value] : *entries)
                 target[name.as<std::string>()] = value.as<std::string>();

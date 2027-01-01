@@ -73,13 +73,13 @@ local function names(selection)
 end
 
 local all =
-    "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:use-after-move:bool-names:code-layout:doc-style:magic-literals:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
+    "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:prefer-string-view:use-after-move:bool-names:code-layout:doc-style:magic-literals:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
 assert(names("*") == all, names("*"))
 assert(names("doc-style:code-layout") == "code-layout:doc-style", "selection keeps the registry order")
 assert(names("doc:doc") == "doc", "a repeated name runs once")
 assert(
     names("*:-magic-literals:-use-after-move")
-        == "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:bool-names:code-layout:doc-style:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
+        == "doc:doc-coverage:no-raw-loops:no-raw-new:optional-access:pragma-once:prefer-string-view:bool-names:code-layout:doc-style:no-cout:prefer-has-value:raw-concurrency:schema-coverage:string-format"
 )
 
 local function rejects(selection, message)
@@ -97,7 +97,7 @@ rejects("doc:*", "must be the first")
 rejects("*:doc", "only exclusions")
 rejects("doc::code-layout", "empty name")
 rejects(
-    "*:-optional-access:-use-after-move:-pragma-once:-no-raw-loops:-no-raw-new:-code-layout:-bool-names:-string-format:-magic-literals:-no-cout:-raw-concurrency:-schema-coverage:-doc-style:-doc:-doc-coverage:-prefer-has-value",
+    "*:-optional-access:-use-after-move:-pragma-once:-no-raw-loops:-no-raw-new:-prefer-string-view:-code-layout:-bool-names:-string-format:-magic-literals:-no-cout:-raw-concurrency:-schema-coverage:-doc-style:-doc:-doc-coverage:-prefer-has-value",
     "No checks selected"
 )
 
@@ -154,6 +154,21 @@ for _, finding in ipairs(newFindings) do
 end
 local newText = table.concat(newFound, ", ")
 assert(#newFindings == 4 and newText == "new Item(1), new int[4], new Item(2), new Item(5)", "raw new: " .. newText)
+
+local viewFile = "tests/fixtures/lint_runner/string_view_parameters.cpp"
+local viewProject = vibe.project({ viewFile }, { trees = { viewFile } }):value()
+local viewCheck = dofile("spells/lib/lint_checks/prefer_string_view.lua")
+local viewLines = {}
+for line in io.lines(viewFile) do
+    viewLines[#viewLines + 1] = line
+end
+local viewFound = {}
+for _, finding in ipairs(viewCheck.run({ project = viewProject, targets = { viewFile } })) do
+    viewFound[#viewFound + 1] = viewLines[finding.line]:sub(finding.column):match("^[%w* ]-([%w]+)[ ,)]*[,)=]")
+end
+local viewText = table.concat(viewFound, ", ")
+-- NOLINT is applied by the runner, after the check.
+assert(viewText == "bad1, bad2, bad3, bad4, bad5, bad6, bad7, bad8, bad9, name", "string view: " .. viewText)
 
 local guardFile = "tests/fixtures/lint_runner/guard.hpp"
 local guardProject = vibe.project({ guardFile }):value()
