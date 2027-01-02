@@ -6,6 +6,7 @@
 #include "core/warnings.hpp"
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 #include "relic/store.hpp"
@@ -110,16 +111,32 @@ ScanRelic::load() const
            });
 }
 
+relic::FileScans
+ScanRelic::loadFiles(std::vector<std::uint64_t> const& textHashes) const
+{
+    core::profile::Timer const timer("load files of a relic (wall)");
+
+    return store_.loadFiles(keyOf(textHashes));
+}
+
 std::expected<void, std::string>
-ScanRelic::save(
-    Context const& context,
-    std::vector<std::string> const& warnings,
-    std::vector<std::uint64_t> const& textHashes
-) const
+ScanRelic::save(Context const& context, std::vector<ScannedFile const*> const& files) const
 {
     core::profile::Timer const timer("save relic (wall)");
+    std::vector<std::string> encoded(files.size());
+    core::parallelFor(files.size(), [&](std::size_t index) {
+        encoded[index] = relic::encodeFileScan(files[index]->context, files[index]->warnings);
+    });
 
-    return store_.save(keyOf(textHashes), context, warnings);
+    auto const warnings = files
+        | std::views::transform([](ScannedFile const* file) -> auto const& { return file->warnings; })
+        | std::views::join
+        | std::ranges::to<std::vector>();
+    auto const textHashes = files
+        | std::views::transform([](ScannedFile const* file) { return file->textHash; })
+        | std::ranges::to<std::vector>();
+
+    return store_.save(keyOf(textHashes), context, warnings, std::move(encoded));
 }
 
 relic::ScanKey

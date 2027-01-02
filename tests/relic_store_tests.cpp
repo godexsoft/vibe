@@ -94,7 +94,7 @@ TEST(RelicStoreTest, DropsTheLeastRecentlyUsedRelics)
             fs::last_write_time(file, fs::last_write_time(file) - 1min);
     };
     auto const save = [&](std::string const& file, relic::Limits const& limits) {
-        ASSERT_TRUE(storeIn(directory).save(keyOf(file), contextNamed(file), {}, limits).has_value());
+        ASSERT_TRUE(storeIn(directory).save(keyOf(file), contextNamed(file), {}, {}, limits).has_value());
         age();
     };
     auto const isKept = [&](std::string const& file) { return storeIn(directory).has(keyOf(file)); };

@@ -53,8 +53,8 @@ visitFields(Is<RelicPart> auto& value, auto const& visit)
 void
 visitFields(Is<RelicHeader> auto& value, auto const& visit)
 {
-    auto& [key, warnings, parts] = value;
-    visit(key, warnings, parts);
+    auto& [key, warnings, parts, files] = value;
+    visit(key, warnings, parts, files);
 }
 
 }  // namespace vibe::relic::detail

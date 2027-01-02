@@ -38,7 +38,7 @@ relicOf(relic::ScanKey const& key, std::string const& name)
     vibe::Context context;
     context.functions.push_back({.name = name});
 
-    return relic::detail::encodeRelic(key, context, {"warning"}, kPartCount)
+    return relic::detail::encodeRelic(key, context, {"warning"}, {}, kPartCount)
         | std::views::join
         | std::ranges::to<std::string>();
 }

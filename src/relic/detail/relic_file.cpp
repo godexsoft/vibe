@@ -6,15 +6,18 @@
 #include "relic/detail/reader.hpp"
 #include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 #include "util/checksum.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <ios>
 #include <istream>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -26,7 +29,7 @@ namespace vibe::relic::detail {
 namespace {
 
 // Change the last digit when the encoding changes in a way that the build identity does not tell.
-constexpr std::string_view kMagic = "VIBERLC2";
+constexpr std::string_view kMagic = "VIBERLC3";
 
 constexpr auto kPrefixSize = kMagic.size() + (2 * sizeof(std::uint64_t));
 
@@ -42,13 +45,24 @@ readBytes(std::istream& stream, std::uint64_t size)
 }  // namespace
 
 std::vector<std::string>
-encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string> const& warnings, std::size_t partCount)
+encodeRelic(
+    ScanKey const& key,
+    Context const& context,
+    std::vector<std::string> const& warnings,
+    std::vector<std::string> files,
+    std::size_t partCount
+)
 {
     auto parts = encodeParts(context, partCount);
-    RelicHeader header{.key = key, .warnings = warnings, .parts = std::vector<RelicPart>(parts.size())};
-    core::parallelFor(parts.size(), [&](std::size_t index) {
-        header.parts[index] = {.size = parts[index].size(), .checksum = util::checksum(parts[index])};
-    });
+    auto const describe = [](std::vector<std::string> const& contents) {
+        std::vector<RelicPart> described(contents.size());
+        core::parallelFor(contents.size(), [&](std::size_t index) {
+            described[index] = {.size = contents[index].size(), .checksum = util::checksum(contents[index])};
+        });
+
+        return described;
+    };
+    RelicHeader const header{.key = key, .warnings = warnings, .parts = describe(parts), .files = describe(files)};
 
     Writer headerWriter;
     headerWriter.write(header);
@@ -60,6 +74,7 @@ encodeRelic(ScanKey const& key, Context const& context, std::vector<std::string>
 
     std::vector<std::string> content{std::string(kMagic) + prefixWriter.take(), std::move(headerBytes)};
     content.append_range(parts | std::views::as_rvalue);
+    content.append_range(files | std::views::as_rvalue);
 
     return content;
 }
@@ -92,12 +107,17 @@ readHeader(std::istream& stream)
     Reader reader(bytes);
     auto header = reader.make<RelicHeader>();
     remaining -= size;
-    for (auto const& part : header.parts) {
-        if (part.size > remaining)
-            return std::nullopt;
+    for (auto const* parts : {&header.parts, &header.files}) {
+        for (auto const& part : *parts) {
+            if (part.size > remaining)
+                return std::nullopt;
 
-        remaining -= part.size;
+            remaining -= part.size;
+        }
     }
+
+    if (!header.files.empty() && header.files.size() != header.key.request.files.size())
+        return std::nullopt;
 
     return reader.isFinished() && remaining == 0 ? std::optional(std::move(header)) : std::nullopt;
 }
@@ -126,6 +146,45 @@ readRelic(std::istream& stream, ScanRequest const& request, std::function<bool(S
         return std::nullopt;
 
     return SavedScan{.context = std::move(*context), .warnings = std::move(header->warnings)};
+}
+
+FileScans
+readFileScans(std::istream& stream, RelicHeader const& header, std::vector<std::size_t> const& indexes)
+{
+    auto const sizes = header.files | std::views::transform(&RelicPart::size);
+    stream.clear();
+    stream.seekg(0, std::ios::end);
+    auto const start =
+        static_cast<std::uint64_t>(stream.tellg()) - std::ranges::fold_left(sizes, std::uint64_t{}, std::plus{});
+
+    // The scans end the file, one after another in the order of the header.
+    std::vector<std::uint64_t> offsets(header.files.size());
+    std::exclusive_scan(sizes.begin(), sizes.end(), offsets.begin(), start);
+
+    std::vector<std::string> contents(indexes.size());
+    std::ranges::transform(indexes, contents.begin(), [&](std::size_t index) {
+        stream.seekg(static_cast<std::streamoff>(offsets[index]));
+        return readBytes(stream, sizes[index]);
+    });
+
+    if (!stream)
+        return {};
+
+    std::vector<std::optional<FileScan>> scans(indexes.size());
+    core::parallelFor(indexes.size(), [&](std::size_t at) {
+        if (util::checksum(contents[at]) == header.files[indexes[at]].checksum)
+            scans[at] = decodeFileScan(contents[at]);
+
+        std::string().swap(contents[at]);
+    });
+
+    FileScans found;
+    for (auto&& [index, scan] : std::views::zip(indexes, scans)) {
+        if (scan.has_value())
+            found.try_emplace(header.key.request.files[index], std::move(*scan));
+    }
+
+    return found;
 }
 
 }  // namespace vibe::relic::detail

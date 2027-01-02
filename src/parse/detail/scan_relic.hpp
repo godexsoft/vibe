@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/scan_key.hpp"
 #include "relic/store.hpp"
 
@@ -48,19 +50,23 @@ public:
     load() const;
 
     /**
+     * @brief Finds results of files that an earlier scan of the same text gave, whatever other files it had.
+     *
+     * @param textHashes The `util::checksum` of the text of each file, in order
+     * @return The results by path; files without one have to be scanned
+     */
+    [[nodiscard]] relic::FileScans
+    loadFiles(std::vector<std::uint64_t> const& textHashes) const;
+
+    /**
      * @brief Saves the result of the scan.
      *
      * @param context The merged context
-     * @param warnings The warnings the scan gave, in file order
-     * @param textHashes The `util::checksum` of the text of each file that was scanned, in order
+     * @param files The result of each file, in order
      * @return Nothing on success, or why the result was not saved
      */
     [[nodiscard]] std::expected<void, std::string>
-    save(
-        Context const& context,
-        std::vector<std::string> const& warnings,
-        std::vector<std::uint64_t> const& textHashes
-    ) const;
+    save(Context const& context, std::vector<ScannedFile const*> const& files) const;
 
 private:
     ScanRelic(relic::Store store, SourceProcessingOptions options, relic::ScanRequest request, std::string build);

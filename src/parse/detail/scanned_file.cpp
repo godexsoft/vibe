@@ -5,13 +5,16 @@
 #include "core/warnings.hpp"
 #include "parse/detail/context_extraction.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 #include "util/checksum.hpp"
 #include "util/file_io.hpp"
 #include "util/monadic_pipe.hpp"
 #include "util/treesitter.hpp"
 
+#include <fn/transform.hpp>
 #include <fn/transform_error.hpp>
 
+#include <algorithm>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -25,6 +28,30 @@ namespace {
 constexpr auto kReadFileError = "Error reading file '{}': {}";
 constexpr auto kSkippingEmptySourceLog = "Skipping empty source file: {}";
 constexpr auto kProcessFileError = "Error processing file '{}': {}";
+
+std::string
+describeError(std::filesystem::path const& path, std::string const& error)
+{
+    return std::format(kProcessFileError, path.string(), error);
+}
+
+// The text and tree of a file, if the options keep them.
+std::expected<ProcessedFile, std::string>
+keepTree(std::filesystem::path const& path, std::string const& source, SourceProcessingOptions const& options)
+{
+    if (!isTreeKept(options, path))
+        return ProcessedFile{};
+
+    core::profile::Timer const timer("parse");
+
+    return parseCpp(SourceText{source}) | fn::transform([&](ts::Tree tree) {
+               return ProcessedFile{
+                   .path = path,
+                   .source = source,
+                   .tree = std::make_shared<ts::Tree const>(std::move(tree)),
+               };
+           });
+}
 
 }  // namespace
 
@@ -54,22 +81,11 @@ scanFile(std::filesystem::path const& path, std::string source, SourceProcessing
         return file;
     }
 
-    auto const describeError = [&](std::string const& error) {
-        return std::format(kProcessFileError, path.string(), error);
-    };
-    if (isTreeKept(options, path)) {
-        core::profile::Timer const timer("parse");
-        auto tree = parseCpp(SourceText{source});
-        if (!tree.has_value())
-            return std::unexpected(describeError(tree.error()));
+    auto kept = keepTree(path, source, options);
+    if (!kept.has_value())
+        return std::unexpected(describeError(path, kept.error()));
 
-        file.kept = {
-            .path = path,
-            .source = source,
-            .tree = std::make_shared<ts::Tree const>(std::move(*tree)),
-        };
-    }
-
+    file.kept = std::move(*kept);
     auto context = extractContext(
         SourceText{std::move(source)},
         path,
@@ -78,9 +94,32 @@ scanFile(std::filesystem::path const& path, std::string source, SourceProcessing
         options.markdownRoot
     );
     if (!context.has_value())
-        return std::unexpected(describeError(context.error()));
+        return std::unexpected(describeError(path, context.error()));
 
     file.context = std::move(*context);
+
+    return file;
+}
+
+std::expected<ScannedFile, std::string>
+restoreFile(
+    std::filesystem::path const& path,
+    std::string source,
+    relic::FileScan known,
+    SourceProcessingOptions const& options
+)
+{
+    ScannedFile file{.textHash = util::checksum(source), .warnings = std::move(known.warnings)};
+    std::ranges::for_each(file.warnings, core::warn);
+    if (!known.context.has_value())
+        return file;
+
+    auto kept = keepTree(path, source, options);
+    if (!kept.has_value())
+        return std::unexpected(describeError(path, kept.error()));
+
+    file.kept = std::move(*kept);
+    file.context = std::move(known.context);
 
     return file;
 }
