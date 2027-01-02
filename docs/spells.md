@@ -95,6 +95,68 @@ docker run --rm -v "$PWD:/src:ro" -v "$PWD/vibe-html:/out:rw" \
 The image includes Vibe and its spells, but no C++ compiler or compilation
 database. Docker selects the matching architecture when you pull the image.
 
+## Relics in CI
+
+A CI job starts on a clean machine, so without help it scans and checks the whole project every time. When `main` keeps its
+[relics](../README.md#relics) in the cache of the CI system, the jobs of pull requests can load them instead. For GitHub Actions, save this as
+`.github/workflows/lint.yml` and change `VIBE_VERSION` and the arguments of `lint`:
+
+```yaml
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  VIBE_VERSION: 0.2.0
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore the relics of main
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/relics
+          key: vibe-relics-${{ env.VIBE_VERSION }}-${{ github.sha }}
+          restore-keys: vibe-relics-${{ env.VIBE_VERSION }}-
+
+      - name: Lint
+        run: |
+          mkdir -p "$RUNNER_TEMP/relics"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$PWD:/src:ro" \
+            -v "$RUNNER_TEMP/relics:/relics" -e VIBE_RELIC_DIR=/relics \
+            "godexsoft/vibe:$VIBE_VERSION" cast lint paths=src
+
+      - name: Save the relics for pull requests
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/relics
+          key: vibe-relics-${{ env.VIBE_VERSION }}-${{ github.sha }}
+```
+
+- Only pushes to `main` save relics, and each starts with none, so the cache entries do not grow. Pull requests can read the
+  entries of `main` but cannot change them.
+- The version is part of the key because only the same release can use a relic. After an update of Vibe, jobs scan again until `main` has
+  saved a relic with the new version. Do not use `latest` or `dev` here: what they name changes, and the key would not.
+- Relics belong to a project directory, so mount the project at the same place in both kinds of runs. Give `lint` the same
+  arguments, because other settings of a check make it check all files.
+- On GitHub, a repository has 10 GB for its cache by default. Entries that nobody used for 7 days are removed, and beyond the limit those
+  unused for the longest time.
+
+A pull request then scans only the files it changes, and `lint` [checks only files](#shared-lint-runner) that changed, had
+findings on `main`, or use a declaration that changed. Every push to `main` starts without relics, so it checks all files.
+
 ## Pre-commit hooks
 
 Install `vibe` on your `PATH` first, for example with `nix profile install` or
