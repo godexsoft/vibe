@@ -2,6 +2,7 @@
 #include "core/warnings.hpp"
 #include "on_scope_exit.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/store.hpp"
 #include "relic_files.hpp"
 #include "rich_context.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -64,6 +66,33 @@ protected:
             ASSERT_TRUE(summary.key.has_value());
             ASSERT_TRUE(storeIn(cache_).save(*summary.key, contextNamed("::marker"), {}).has_value());
         }
+    }
+
+    // Replaces the result of every single file with a function named after it.
+    void
+    markFiles() const
+    {
+        for (auto const& summary : storeIn(cache_).list()) {
+            ASSERT_TRUE(summary.key.has_value());
+            auto const files = summary.key->request.files
+                | std::views::transform([](std::string const& file) {
+                                   auto const name = "::" + fs::path(file).filename().string();
+                                   return relic::encodeFileScan(contextNamed(name), {});
+                               })
+                | std::ranges::to<std::vector>();
+            ASSERT_TRUE(storeIn(cache_).save(*summary.key, {}, {}, files).has_value());
+        }
+    }
+
+    static std::vector<std::string>
+    namesOf(vibe::Context const& context)
+    {
+        auto names = context.functions
+            | std::views::transform(&vibe::Function::name)
+            | std::ranges::to<std::vector<std::string>>();
+        std::ranges::sort(names);
+
+        return names;
     }
 
     static bool
@@ -135,6 +164,111 @@ TEST_F(RelicScanTest, RescansAnEditThatKeepsSizeAndModificationTime)
     auto const replaced = scan();
     EXPECT_FALSE(isFromRelic(replaced));
     EXPECT_EQ(jsonOf(replaced), jsonOf(scanWithoutRelics()));
+}
+
+TEST_F(RelicScanTest, ScansOnlyFilesWithAnotherText)
+{
+    std::ignore = scan();
+    markFiles();
+    auto const added = fixture_.createFile("project/added.cpp", "int added();\n");
+    writeFile(source_, "int edited();\n");
+
+    // The file is gone from one request, new in the other, and the order differs.
+    auto const edited = scan(filesOf({added, source_, header_}), options_);
+    EXPECT_EQ(namesOf(edited), (std::vector<std::string>{"::a.hpp", "::added", "::edited"}))
+        << "the header is not scanned again";
+
+    // This saved a relic for the other request, which has both new files.
+    markFiles();
+    auto const both = scan(filesOf({header_, added, source_, page_}), options_);
+    EXPECT_EQ(namesOf(both), (std::vector<std::string>{"::a.cpp", "::a.hpp", "::added.cpp"}));
+}
+
+TEST_F(RelicScanTest, AnswersLikeAScanAfterAnyChange)
+{
+    auto const empty = fixture_.createFile("project/empty.cpp");
+    auto const check = [&](std::vector<fs::path> const& paths) {
+        auto const files = filesOf(paths);
+        auto options = options_;
+        options.keepTree = [&](fs::path const& path) { return path != header_; };
+        auto const warningsIn = [&](relic::Store const& store) {
+            // Relics saved within one tick of the file clock have the same time, so the first one can be another request's.
+            auto const relics = store.list();
+            auto const isAsked = [&](relic::Summary const& relic) {
+                return relic.key.has_value()
+                    && std::ranges::equal(relic.key->request.files, paths, {}, {}, [](fs::path const& path) {
+                           return path.string();
+                       });
+            };
+            auto const found = std::ranges::find_if(relics, isAsked);
+            auto const saved = found != relics.end() && found->key.has_value() ? store.load(*found->key) : std::nullopt;
+            EXPECT_TRUE(saved.has_value());
+
+            return saved.has_value() ? saved->warnings : std::vector<std::string>{};
+        };
+        auto const from = [&](SourceProcessingOptions const& chosen) {
+            auto processed = processSources(files, chosen);
+            EXPECT_TRUE(processed.has_value()) << processed.error();
+
+            return std::move(processed).value();
+        };
+        auto const actual = from(options);
+        auto const warnings = warningsIn(storeIn(cache_));
+
+        options.relics = storeIn(fixture_.root() / "fresh");
+        auto const expected = from(options);
+        auto const expectedWarnings = warningsIn(storeIn(fixture_.root() / "fresh"));
+        ASSERT_TRUE(storeIn(fixture_.root() / "fresh").purge().has_value());
+
+        EXPECT_EQ(jsonOf(actual.context), jsonOf(expected.context));
+        EXPECT_EQ(warnings, expectedWarnings);
+        ASSERT_EQ(actual.files.size(), expected.files.size());
+        for (auto const& [left, right] : std::views::zip(actual.files, expected.files)) {
+            EXPECT_EQ(left.path, right.path);
+            EXPECT_EQ(left.source, right.source);
+            EXPECT_EQ(left.tree->rootNode().string(), right.tree->rootNode().string());
+        }
+    };
+
+    check({header_, source_, page_, empty});
+    writeFile(source_, "/** Uses @ref own. */ int other();\n/** */ int bad();\n");
+    check({header_, source_, page_, empty});
+    check({header_, source_, page_});
+    check({source_, empty, header_, page_});
+    writeFile(empty, "int filled();\n");
+    writeFile(source_, "");
+    check({source_, empty, header_, page_});
+    writeFile(page_, "# Other\n");
+    check({header_, source_, page_, empty});
+}
+
+TEST_F(RelicScanTest, TakesFilesFromARequestWithOtherMergeOptions)
+{
+    std::ignore = scan();
+    markFiles();
+    options_.distributeGroupDocs = true;
+    options_.resolveDocumentation = false;
+    EXPECT_EQ(namesOf(scan()), (std::vector<std::string>{"::a.cpp", "::a.hpp", "::guide.md"}));
+
+    options_.markdownRoot = fixture_.root();
+    EXPECT_NE(namesOf(scan()), (std::vector<std::string>{"::a.cpp", "::a.hpp", "::guide.md"}));
+}
+
+TEST_F(RelicScanTest, ScansFilesWhoseResultIsDamaged)
+{
+    std::ignore = scan();
+    writeFile(source_, "int edited();\n");
+    auto const expected = jsonOf(scanWithoutRelics());
+    auto const path = relicFiles(cache_).front();
+    auto const intact = readFile(path);
+
+    // The results of the single files are at the end.
+    for (auto const back : {1uz, 50uz, 500uz, 2000uz}) {
+        auto damaged = intact;
+        damaged[damaged.size() - back] = static_cast<char>(damaged[damaged.size() - back] ^ 0x10);
+        writeFile(path, damaged);
+        EXPECT_EQ(jsonOf(scan()), expected) << back;
+    }
 }
 
 TEST_F(RelicScanTest, AnswersOnlyTheRequestItWasSavedFor)
@@ -316,12 +450,32 @@ TEST_F(RelicScanTest, RescansWhenTheRelicIsDamaged)
     };
     ASSERT_TRUE(isUsable(intact));
 
-    // The prefix completely, then samples; every byte belongs to a checksum.
+    auto const store = storeIn(cache_);
+    auto const describe = [](relic::FileScan const& file) {
+        return file.context.transform(jsonOf).value_or("")
+            + (file.warnings | std::views::join | std::ranges::to<std::string>());
+    };
+    auto const files = store.loadFiles(*key);
+    ASSERT_EQ(files.size(), files_.size());
+
+    // The prefix completely, then samples. Every byte belongs to a checksum: of the whole result or of one file.
+    auto damagedFiles = 0uz;
     for (auto at = 0uz; at < intact.size(); at += at < 64 ? 1 : 211) {
         auto damaged = intact;
         damaged[at] = static_cast<char>(damaged[at] ^ 0x10);
-        EXPECT_FALSE(isUsable(damaged)) << "byte " << at;
+        writeFile(path, damaged);
+        if (auto const whole = store.load(*key)) {
+            EXPECT_EQ(jsonOf(whole->context), expected) << "byte " << at;
+            auto const rest = store.loadFiles(*key);
+            EXPECT_EQ(rest.size(), files.size() - 1) << "byte " << at;
+            for (auto const& [name, file] : rest)
+                EXPECT_EQ(describe(file), describe(files.at(name))) << "byte " << at;
+
+            ++damagedFiles;
+        }
     }
+
+    EXPECT_GT(damagedFiles, 0);
 
     for (auto size = 0uz; size < intact.size(); size += size < 64 ? 1 : 997)
         EXPECT_FALSE(isUsable(std::string_view(intact).substr(0, size))) << "size " << size;

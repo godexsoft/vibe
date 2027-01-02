@@ -2,6 +2,7 @@
 
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -66,5 +67,22 @@ readSource(std::filesystem::path const& path);
  */
 std::expected<ScannedFile, std::string>
 scanFile(std::filesystem::path const& path, std::string source, SourceProcessingOptions const& options);
+
+/**
+ * @brief Does the same as `scanFile` with a result that is known, and repeats its warnings.
+ *
+ * @param path The file
+ * @param source Its text
+ * @param known The result of an earlier scan of the same text
+ * @param options The scan options
+ * @return The result, or a failure that names the file
+ */
+std::expected<ScannedFile, std::string>
+restoreFile(
+    std::filesystem::path const& path,
+    std::string source,
+    relic::FileScan known,
+    SourceProcessingOptions const& options
+);
 
 }  // namespace vibe::parse::detail

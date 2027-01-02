@@ -7,6 +7,7 @@
 #include "parse/detail/scan_relic.hpp"
 #include "parse/detail/scanned_file.hpp"
 #include "parse/source_processing.hpp"
+#include "relic/file_scan.hpp"
 #include "util/checksum.hpp"
 
 #include <spdlog/spdlog.h>
@@ -17,7 +18,6 @@
 #include <exception>
 #include <expected>
 #include <filesystem>
-#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -59,13 +59,14 @@ SourceScan::update(std::vector<SourceFile> const& files, std::vector<std::filesy
 std::expected<std::optional<SourceUpdate>, std::string>
 SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesystem::path> const& touched)
 {
-    using Result = std::expected<std::optional<detail::ScannedFile>, std::string>;
-
     auto const names = touched
         | std::views::transform([](std::filesystem::path const& path) { return path.string(); })
         | std::ranges::to<std::unordered_set>();
     std::vector<Result> results(files.size());
-    {
+    if (scanned_.empty()) {
+        core::profile::Timer const timer("files (wall)");
+        results = scanAll(files);
+    } else {
         core::profile::Timer const timer("files (wall)");
         core::parallelFor(files.size(), [&](std::size_t index) {
             auto const& path = files[index].value_of();
@@ -105,7 +106,6 @@ SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesyst
         if (fresh.kept.tree != nullptr)
             update.sources.files.push_back(std::exchange(fresh.kept, {}));
 
-        std::ranges::copy(fresh.warnings, std::back_inserter(update.warnings));
         scanned_.insert_or_assign(file.value_of().string(), std::move(fresh));
     }
 
@@ -117,9 +117,41 @@ SourceScan::scan(std::vector<SourceFile> const& files, std::vector<std::filesyst
         return std::unexpected(std::move(merged).error());
 
     update.sources.context = std::move(*merged);
-    update.textHashes = textHashes(files);
 
     return update;
+}
+
+std::vector<SourceScan::Result>
+SourceScan::scanAll(std::vector<SourceFile> const& files) const
+{
+    std::vector<Result> results(files.size());
+    std::vector<std::expected<std::string, std::string>> sources(files.size());
+    std::vector<std::uint64_t> hashes(files.size());
+    core::parallelFor(files.size(), [&](std::size_t index) {
+        sources[index] = detail::readSource(files[index].value_of());
+        if (sources[index].has_value())
+            hashes[index] = util::checksum(*sources[index]);
+    });
+
+    relic::FileScans known;
+    if (std::ranges::all_of(sources, [](auto const& source) { return source.has_value(); })) {
+        if (auto const relic = detail::ScanRelic::identify(files, options_); relic.has_value())
+            known = relic->loadFiles(hashes);
+    }
+
+    core::parallelFor(files.size(), [&](std::size_t index) {
+        auto const& path = files[index].value_of();
+        auto source = std::exchange(sources[index], {});
+        if (!source.has_value()) {
+            results[index] = std::unexpected(std::move(source).error());
+        } else if (auto const found = known.find(path.string()); found != known.end()) {
+            results[index] = detail::restoreFile(path, std::move(*source), std::move(found->second), options_);
+        } else {
+            results[index] = detail::scanFile(path, std::move(*source), options_);
+        }
+    });
+
+    return results;
 }
 
 std::expected<void, std::string>
@@ -133,14 +165,11 @@ SourceScan::save(std::vector<SourceFile> const& files, Context const& context) c
     if (relic->isSaved(hashes))
         return {};
 
-    auto const warnings = files
-        | std::views::transform([&](SourceFile const& file) -> auto const& {
-                              return scanned_.at(file.value_of().string()).warnings;
-                          })
-        | std::views::join
-        | std::ranges::to<std::vector>();
+    auto const scanned = files
+        | std::views::transform([&](SourceFile const& file) { return &scanned_.at(file.value_of().string()); })
+        | std::ranges::to<std::vector<detail::ScannedFile const*>>();
 
-    return relic->save(context, warnings, hashes);
+    return relic->save(context, scanned);
 }
 
 std::vector<std::uint64_t>

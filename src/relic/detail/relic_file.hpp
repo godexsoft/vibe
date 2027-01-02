@@ -2,6 +2,7 @@
 
 #include "core/types.hpp"
 #include "relic/detail/relic_header.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 
@@ -22,12 +23,13 @@ inline constexpr auto kPartCount = 64uz;
 /**
  * @brief Makes the content of a relic file.
  *
- * A file starts with a format mark, the size of the header, and its checksum. The header and the parts of the context
- * follow.
+ * A file starts with a format mark, the size of the header, and its checksum. The header, the parts of the context, and
+ * the results of the single files follow.
  *
  * @param key Identifies the scan
  * @param context The merged context
  * @param warnings The warnings the scan gave, in file order
+ * @param files What `encodeFileScan` returned for each file of the request, or nothing to leave them out
  * @param partCount How many parts to split the context into, which are read in parallel
  * @return The pieces to write one after another
  */
@@ -36,6 +38,7 @@ encodeRelic(
     ScanKey const& key,
     Context const& context,
     std::vector<std::string> const& warnings,
+    std::vector<std::string> files = {},
     std::size_t partCount = kPartCount
 );
 
@@ -51,7 +54,7 @@ std::optional<RelicHeader>
 readHeader(std::istream& stream);
 
 /**
- * @brief Reads a whole relic file.
+ * @brief Reads the merged result from a relic file.
  *
  * May throw when the content is damaged in a way that the checksums do not reveal.
  *
@@ -62,5 +65,16 @@ readHeader(std::istream& stream);
  */
 std::optional<SavedScan>
 readRelic(std::istream& stream, ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent);
+
+/**
+ * @brief Reads the results of single files from a relic file.
+ *
+ * @param stream The open file, in any position
+ * @param header Its header
+ * @param indexes Which files to read, as positions in the request, in rising order
+ * @return The results by path, without those that are damaged
+ */
+FileScans
+readFileScans(std::istream& stream, RelicHeader const& header, std::vector<std::size_t> const& indexes);
 
 }  // namespace vibe::relic::detail

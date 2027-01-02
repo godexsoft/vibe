@@ -28,16 +28,6 @@ struct SourceUpdate {
      * @brief The files that are new or have another text than before, in input order.
      */
     std::vector<std::filesystem::path> changed;
-
-    /**
-     * @brief The warnings about the files scanned by this update, in input order.
-     */
-    std::vector<std::string> warnings;
-
-    /**
-     * @brief The `util::checksum` of the text of every file, in input order.
-     */
-    std::vector<std::uint64_t> textHashes;
 };
 
 /**
@@ -87,8 +77,15 @@ public:
     hasText(std::filesystem::path const& path, std::string_view source) const;
 
 private:
+    // What became of one file: nothing when its text is the same as before.
+    using Result = std::expected<std::optional<detail::ScannedFile>, std::string>;
+
     std::expected<std::optional<SourceUpdate>, std::string>
     scan(std::vector<SourceFile> const& files, std::vector<std::filesystem::path> const& touched);
+
+    // The first scan, which takes the results of unchanged files from a relic.
+    [[nodiscard]] std::vector<Result>
+    scanAll(std::vector<SourceFile> const& files) const;
 
     [[nodiscard]] std::vector<std::uint64_t>
     textHashes(std::vector<SourceFile> const& files) const;

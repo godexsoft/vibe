@@ -44,6 +44,12 @@ struct RelicHeader {
      * @brief The parts of the context, in order.
      */
     std::vector<RelicPart> parts;
+
+    /**
+     * @brief The results of the single files, which follow the context, in the order of the request; none if they were
+     * not saved.
+     */
+    std::vector<RelicPart> files;
 };
 
 }  // namespace vibe::relic::detail

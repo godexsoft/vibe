@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 
@@ -147,6 +148,17 @@ public:
     load(ScanRequest const& request, std::function<bool(ScanState const&)> const& isCurrent) const;
 
     /**
+     * @brief Loads the results of single files whose text has not changed, from the relic that has the most of them.
+     *
+     * That relic may answer another request, such as one for fewer files.
+     *
+     * @param key Identifies the scan that needs the results
+     * @return The results by path; none when no relic helps
+     */
+    [[nodiscard]] FileScans
+    loadFiles(ScanKey const& key) const;
+
+    /**
      * @brief Whether a relic with exactly this key exists, without loading its context.
      *
      * @param key Identifies the scan
@@ -161,6 +173,7 @@ public:
      * @param key Identifies the scan
      * @param context The merged context
      * @param warnings The warnings the scan gave, in file order
+     * @param files What `encodeFileScan` returned for each file of the request, or nothing to leave them out
      * @param limits How much to keep; the new relic always stays
      * @return Nothing on success, or why the relic could not be saved
      */
@@ -169,6 +182,7 @@ public:
         ScanKey const& key,
         Context const& context,
         std::vector<std::string> const& warnings,
+        std::vector<std::string> files = {},
         Limits const& limits = {}
     ) const;
 

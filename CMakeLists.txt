@@ -144,6 +144,7 @@ add_library(
   src/analysis/flow.cpp
   src/analysis/project.cpp
   src/analysis/detail/input_update.cpp
+  src/relic/file_scan.cpp
   src/relic/scan_key.cpp
   src/relic/store.cpp
   src/relic/detail/cache_directory.cpp

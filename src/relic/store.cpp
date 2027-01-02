@@ -5,6 +5,7 @@
 #include "relic/detail/relic_file.hpp"
 #include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
+#include "relic/file_scan.hpp"
 #include "relic/saved_scan.hpp"
 #include "relic/scan_key.hpp"
 #include "util/checksum.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <expected>
 #include <filesystem>
@@ -20,10 +22,13 @@
 #include <fstream>
 #include <functional>
 #include <ios>
+#include <istream>
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <system_error>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -74,6 +79,25 @@ relicsByLastUse(fs::path const& directory)
     std::ranges::stable_sort(relics, std::greater{}, lastUse);
 
     return relics;
+}
+
+// The write time records the last use, which decides what dropExcess keeps.
+void
+markUsed(fs::path const& relic)
+{
+    std::error_code error;
+    fs::last_write_time(relic, fs::file_time_type::clock::now(), error);
+}
+
+// A damaged header is the same as none.
+std::optional<detail::RelicHeader>
+readHeaderOf(std::istream& stream)
+{
+    try {
+        return detail::readHeader(stream);
+    } catch (std::exception const&) {
+        return std::nullopt;
+    }
 }
 
 }  // namespace
@@ -134,17 +158,74 @@ Store::load(ScanRequest const& request, std::function<bool(ScanState const&)> co
         auto const path = pathOf(request);
         std::ifstream stream(path, std::ios::binary);
         auto scan = stream ? detail::readRelic(stream, request, isCurrent) : std::nullopt;
-        if (scan.has_value()) {
-            // The write time records the last use, which decides what dropExcess keeps.
-            std::error_code error;
-            fs::last_write_time(path, fs::file_time_type::clock::now(), error);
-        }
+        if (scan.has_value())
+            markUsed(path);
 
         return scan;
     } catch (std::exception const&) {
         // Whatever is wrong with a relic, scanning again answers the request.
         return std::nullopt;
     }
+}
+
+FileScans
+Store::loadFiles(ScanKey const& key) const
+{
+    // The same file can have another hash in every relic.
+    std::unordered_map<std::string_view, std::uint64_t> wanted;
+    for (auto const& [file, hash] : std::views::zip(key.request.files, key.state.files))
+        wanted.emplace(file, hash);
+
+    auto const matches = [&](detail::RelicHeader const& header) {
+        auto const& [request, state] = header.key;
+        auto const canHelp = state.build == key.state.build
+            && request.workingDirectory == key.request.workingDirectory
+            && request.markdownRoot == key.request.markdownRoot
+            && state.files.size() == header.files.size();
+        if (!canHelp)
+            return std::vector<std::size_t>{};
+
+        return std::views::iota(0uz, header.files.size())
+            | std::views::filter([&](std::size_t index) {
+                   auto const found = wanted.find(request.files[index]);
+                   return found != wanted.end() && found->second == state.files[index];
+               })
+            | std::ranges::to<std::vector>();
+    };
+
+    FileScans best;
+    fs::path source;
+    try {
+        std::ifstream bestStream;
+        std::optional<detail::RelicHeader> bestHeader;
+        std::vector<std::size_t> bestMatches;
+        for (auto const& entry : relicsByLastUse(directory_)) {
+            std::ifstream stream(entry.path(), std::ios::binary);
+            auto header = stream ? readHeaderOf(stream) : std::nullopt;
+            if (!header.has_value())
+                continue;
+
+            auto found = matches(*header);
+            if (found.size() <= bestMatches.size())
+                continue;
+
+            bestStream = std::move(stream);
+            bestHeader = std::move(header);
+            bestMatches = std::move(found);
+            source = entry.path();
+        }
+
+        if (bestHeader.has_value())
+            best = detail::readFileScans(bestStream, *bestHeader, bestMatches);
+    } catch (std::exception const&) {
+        // Whatever is wrong with a relic, scanning gives the results.
+        return {};
+    }
+
+    if (!best.empty())
+        markUsed(source);
+
+    return best;
 }
 
 bool
@@ -165,12 +246,15 @@ Store::save(
     ScanKey const& key,
     Context const& context,
     std::vector<std::string> const& warnings,
+    std::vector<std::string> files,
     Limits const& limits
 ) const
 {
     try {
         auto const path = pathOf(key.request);
-        auto written = util::writeFileContents(util::OutputFile{path}, detail::encodeRelic(key, context, warnings));
+        auto written = util::writeFileContents(
+            util::OutputFile{path}, detail::encodeRelic(key, context, warnings, std::move(files))
+        );
         if (written.has_value())
             dropExcess(path, limits);
 
