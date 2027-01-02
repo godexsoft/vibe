@@ -37,8 +37,11 @@ local function candidate(node, source)
     if not initial then return false end
     -- Independent numeric iteration over a collection or fixed count is a range candidate.
     -- Coupled cursors, stream reads, search offsets, and loops with no increment stay explicit.
-    local variable, start = initial:match("([%w_]+)%s*=%s*([%d]+)[uUzZ]*%s*$")
+    -- A loop without an initializer advances a variable from outside, as in `for (; next < index; ++next)`.
+    local variable, start = initial:match("([%w_]+)%s*=%s*([%w_]+)%s*$")
+    if initial:match("^%s*$") then variable = condition:match("^%s*([%w_]+)%s*<") end
     if not variable or update:find(",", 1, true) then return false end
+    local isFromOne = start ~= nil and start:match("^1[uUzZ]*$") ~= nil
     if not (update:match("%+%+%s*" .. variable) or update:match(variable .. "%s*%+%+")) then return false end
     local body = loop:sub(close + 1)
     if
@@ -49,10 +52,12 @@ local function candidate(node, source)
         return false
     end
     if condition:match("^%s*" .. variable .. "%s*<%s*[%w_.]+%.size%s*%(%s*%)%s*$") then return true end
-    if start == "1" and condition:match("^%s*" .. variable .. "%s*<=%s*[%w_.]+%.size%s*%(%s*%)%s*$") then
-        return true
+    if isFromOne and condition:match("^%s*" .. variable .. "%s*<=%s*[%w_.]+%.size%s*%(%s*%)%s*$") then return true end
+    if isFromOne and condition:match("^%s*" .. variable .. "%s*<=%s*[%w_]+%s*$") then return true end
+    -- A counter that the body never reads only limits how often a step repeats, which no range expresses better.
+    if condition:match("^%s*" .. variable .. "%s*<%s*[%w_.]+%s*$") then
+        return body:find("%f[%w_]" .. variable .. "%f[^%w_]") ~= nil
     end
-    if start == "1" and condition:match("^%s*" .. variable .. "%s*<=%s*[%w_]+%s*$") then return true end
     return condition:match("^%s*" .. variable .. "%s*<%s*ts_query_[%w_]+%s*%b()%s*$") ~= nil
         or condition:match("^%s*" .. variable .. "%s*<%s*[%w_.]+%.capture_count%s*$") ~= nil
 end

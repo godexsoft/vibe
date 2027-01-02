@@ -8,6 +8,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -381,8 +382,8 @@ expandTables(cmark_node* root, std::string_view text)
             [[maybe_unused]] auto const* insertedTable = table.release();
             if (tableEnd < last) {
                 std::string remainder;
-                for (auto line = tableEnd; line < last; ++line) {
-                    remainder += lines[line];
+                for (auto const& line : std::span(lines).subspan(tableEnd, last - tableEnd)) {
+                    remainder += line;
                     remainder += '\n';
                 }
 
