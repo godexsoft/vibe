@@ -10,6 +10,8 @@ function M.check(source, root)
             findings[#findings + 1] = {
                 line = point.row + 1,
                 column = point.column + 1,
+                endLine = match.name:endPoint().row + 1,
+                endColumn = match.name:endPoint().column + 1,
                 rule = "no-cout",
                 message = "use std::format and std::print instead of cout",
             }

@@ -272,18 +272,6 @@ function M.run(env)
         return a.name < b.name
     end)
 
-    for _, item in ipairs(violations) do
-        vibe.log.warn(
-            string.format(
-                "%s:%d: %s [%s] missing %s",
-                item.file,
-                item.line,
-                item.name,
-                item.kind,
-                table.concat(item.missing, ", ")
-            )
-        )
-    end
     vibe.log.info(
         string.format(
             "Documentation completeness: %d/%d public declarations complete (%.1f%%)",
@@ -292,7 +280,6 @@ function M.run(env)
             eligible > 0 and complete * 100 / eligible or 100
         )
     )
-    vibe.log.info(string.format("Scanned %d files; %d declarations have violations", #files, #violations))
     for _, kind in ipairs({
         "namespaces",
         "classes",
@@ -311,7 +298,16 @@ function M.run(env)
         if count then vibe.log.info(string.format("  %-16s %d/%d complete", kind, count.complete, count.total)) end
     end
 
-    return #violations == 0
+    local findings = {}
+    for _, item in ipairs(violations) do
+        findings[#findings + 1] = {
+            file = item.file,
+            line = math.max(item.line, 1),
+            rule = M.name,
+            message = ("%s [%s] missing %s"):format(item.name, item.kind, table.concat(item.missing, ", ")),
+        }
+    end
+    return findings
 end
 
 return M

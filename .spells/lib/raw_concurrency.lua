@@ -53,8 +53,15 @@ local function components(node, source, list)
 end
 
 local function finding(node, message)
-    local start = node:startPoint()
-    return { line = start.row + 1, column = start.column + 1, rule = M.rule, message = message }
+    local start, finish = node:startPoint(), node:endPoint()
+    return {
+        line = start.row + 1,
+        column = start.column + 1,
+        endLine = finish.row + 1,
+        endColumn = finish.column + 1,
+        rule = M.rule,
+        message = message,
+    }
 end
 
 local function matches(root, pattern) return root:query(pattern):value() end

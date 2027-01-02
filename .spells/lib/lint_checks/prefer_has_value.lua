@@ -10,6 +10,8 @@ function M.run(env)
                 file = file,
                 line = finding.line,
                 column = finding.column,
+                endLine = finding.endLine,
+                endColumn = finding.endColumn,
                 rule = M.name,
                 message = ("test '%s' explicitly; use %s"):format(finding.expression, finding.suggestion),
                 fix = {

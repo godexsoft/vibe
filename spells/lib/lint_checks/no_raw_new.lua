@@ -13,6 +13,8 @@ function M.run(env)
                     file = file,
                     line = point.row + 1,
                     column = point.column + 1,
+                    endLine = match.new:endPoint().row + 1,
+                    endColumn = match.new:endPoint().column + 1,
                     rule = M.name,
                     message = "use std::make_unique, std::make_shared, or a container instead of raw new",
                 }

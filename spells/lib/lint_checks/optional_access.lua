@@ -25,19 +25,21 @@ function M.run(env)
     })
 
     local report = { "file\tline\tcolumn\tend_line\tend_column\tstatus\tkind\texpr\treason\tguard_line" }
+    local findings = {}
     local counts = { checked = 0, unchecked = 0, unparsed = 0 }
     for index, file in ipairs(targets) do
         for _, access in ipairs(results[index]) do
             counts[access.status] = counts[access.status] + 1
             if access.status == "unchecked" then
-                vibe.log.warn(
-                    ("%s:%d:%d: unchecked access to optional '%s'"):format(
-                        file,
-                        access.line,
-                        access.column,
-                        access.expr
-                    )
-                )
+                findings[#findings + 1] = {
+                    file = file,
+                    line = access.line,
+                    column = access.column,
+                    endLine = access.endLine,
+                    endColumn = access.endColumn + 1,
+                    rule = M.name,
+                    message = ("unchecked access to optional '%s'"):format(access.expr),
+                }
             elseif access.status == "checked" and args.show_checked == "true" then
                 vibe.log.info(
                     ("%s:%d:%d: '%s' checked at line %d (%s)"):format(
@@ -78,7 +80,7 @@ function M.run(env)
             counts.unparsed
         )
     )
-    return counts.unchecked == 0
+    return findings
 end
 
 return M

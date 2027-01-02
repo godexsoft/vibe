@@ -5,7 +5,6 @@ function M.run(env)
     local files = env.targets
     local context, records = env.declarations()
     local args = env.args
-    -- Each issue is a file location, the documented entity's name, and a message.
     local issues = {}
     local sourceCache, checkedComments = {}, {}
 
@@ -13,13 +12,19 @@ function M.run(env)
         -- Declarations from symbol files or discovered includes are not checked.
         if location and location.file and not env.targetSet[location.file] then return end
         local start = location and location.start or {}
-        issues[#issues + 1] = {
+        local issue = {
             file = location and location.file or "<unknown>",
-            line = start.line or 0,
-            column = start.column or 0,
-            name = name or "",
-            message = message,
+            line = math.max(start.line or 1, 1),
+            column = (start.column or 0) > 0 and start.column or nil,
+            rule = M.name,
+            message = (name or "") .. ": " .. message,
         }
+        -- A whole comment is too much to mark, so only a part of one line has an end.
+        local finish = location and location["end"]
+        if issue.column and finish and finish.line == issue.line and finish.column > issue.column then
+            issue.endLine, issue.endColumn = finish.line, finish.column
+        end
+        issues[#issues + 1] = issue
     end
 
     -- Collect the names of parameters or template parameters, including nested template template parameters.
@@ -171,17 +176,10 @@ function M.run(env)
     table.sort(issues, function(a, b)
         if a.file ~= b.file then return a.file < b.file end
         if a.line ~= b.line then return a.line < b.line end
-        if a.column ~= b.column then return a.column < b.column end
-        if a.name ~= b.name then return a.name < b.name end
+        if (a.column or 0) ~= (b.column or 0) then return (a.column or 0) < (b.column or 0) end
         return a.message < b.message
     end)
-    for _, issue in ipairs(issues) do
-        vibe.log.warn(
-            string.format("%s:%d:%d: %s: %s", issue.file, issue.line, issue.column, issue.name, issue.message)
-        )
-    end
-    vibe.log.info(string.format("Scanned %d files; found %d broken documentation item(s)", #files, #issues))
-    return #issues == 0
+    return issues
 end
 
 return M

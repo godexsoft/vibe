@@ -104,6 +104,8 @@ local function check(project, file, findings)
                     file = file,
                     line = point.row + 1,
                     column = point.column + 1,
+                    endLine = parameter:endPoint().row + 1,
+                    endColumn = parameter:endPoint().column + 1,
                     rule = M.name,
                     message = "take a std::string_view instead of char const*",
                 }

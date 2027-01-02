@@ -249,6 +249,8 @@ function M.check(source, root)
                     findings[#findings + 1] = {
                         line = point.row + 1,
                         column = point.column + 1,
+                        endLine = node:endPoint().row + 1,
+                        endColumn = node:endPoint().column + 1,
                         rule = "magic-" .. literal,
                         message = ("replace %s with a named kConstant"):format(value:sub(1, 60)),
                     }
@@ -266,6 +268,8 @@ function M.check(source, root)
                 findings[#findings + 1] = {
                     line = point.row + 1,
                     column = point.column + 1,
+                    endLine = node:endPoint().row + 1,
+                    endColumn = node:endPoint().column + 1,
                     rule = "magic-string",
                     message = "replace concatenated string with a named kConstant",
                 }
