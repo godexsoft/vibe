@@ -19,8 +19,12 @@ not a schedule.
 - Bundled spells for linting, documentation audits, API change tracking, architecture rules, an
   HTML reference site, Doxygen-compatible XML, and context for coding agents.
 - Flow-sensitive checks for use after move and unchecked `std::optional` access.
-- A Nix package and a container image. CI runs clang-tidy, sanitizers, and coverage on
-  pull requests; mutation testing (about 86% of mutants killed) runs nightly on the default branch.
+- Saved scans, so that only changed files are scanned again, and lint runs that check only the
+  files that can have new findings.
+- Findings as text, as JSON, and in editors through an experimental language server.
+- A Nix package, a container image, and a reference site built by Vibe itself. CI runs
+  clang-tidy, sanitizers, and coverage on pull requests; mutation testing (about 84% of mutants
+  killed) runs nightly on the default branch.
 
 ## Next
 
@@ -38,19 +42,7 @@ rule changes, policy changes, parallel queries, and foreign nodes. Exercise the 
 representative C++ projects and preserve unknown answers when source-level analysis lacks evidence.
 Changes to the stable contract then require compatibility notes in the changelog.
 
-## First public release
-
-Done:
-
-- A README and guides written for someone trying Vibe for the first time.
-- A Nix package prepared for `nix run` / `nix profile install`, and a published container image.
-
-Remaining:
-
-- A stable versioned release with a changelog.
-- Published documentation and a reference site built by Vibe itself.
-
-## After 0.1.0
+## Later
 
 - **Prebuilt binaries.** Publish Linux and macOS downloads alongside Nix and Docker packages.
 - **Build-aware analysis.** Read the target translation unit's compilation database entry, including
