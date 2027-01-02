@@ -217,6 +217,39 @@ def check_paths(root):
     assert server.process.wait(PATIENCE) == 0, server.errors
 
 
+def check_ranges(root):
+    """A diagnostic names its rule and marks exactly the code it is about, in UTF-16 units, or else its line."""
+    project = root / "ranges"
+    (project / "src").mkdir(parents=True)
+    (project / "src" / "find.hpp").write_text(OPTIONAL)
+    (project / "src" / "user.cpp").write_text(
+        USER.replace("return *found", "/* \u00e4\U0001d11e */ return *found"), encoding="utf-8"
+    )
+    (project / "src" / "guard.hpp").write_text("int guarded();\n")
+    server = Server(project, root / "range-relics", "checks=optional-access:pragma-once")
+    server.request("initialize", {"rootUri": project.as_uri()})
+    expected = {
+        "src/user.cpp": ("optional-access", UNCHECKED + " 'found'", (5, 22), (5, 27)),
+        "src/guard.hpp": ("pragma-once", "put #pragma once on the first line of every header", (0, 0), (0, 14)),
+    }
+    for name, (code, message, start, end) in expected.items():
+        server.notify("didOpen", name)
+        assert server.next()["params"]["diagnostics"] == [
+            {
+                "source": "vibe",
+                "code": code,
+                "severity": 2,
+                "message": message,
+                "range": {
+                    "start": {"line": start[0], "character": start[1]},
+                    "end": {"line": end[0], "character": end[1]},
+                },
+            }
+        ], name
+    server.process.stdin.close()
+    assert server.process.wait(PATIENCE) == 0, server.errors
+
+
 def check_pieces(root):
     """Messages arrive in pieces of any size, with other headers and spellings; a length counts bytes."""
     server = Server(root / "project", root / "piece-relics")
@@ -323,6 +356,7 @@ def main():
         (source / "other.cpp").write_text(OTHER)
 
         check_paths(root)
+        check_ranges(root)
         check_pieces(root)
         check_broken_input(root)
         check_relics(root / "project", root / "session-relics")

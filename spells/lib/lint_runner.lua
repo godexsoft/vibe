@@ -1,8 +1,8 @@
 -- One scan and project for the selected, independently loaded lint checks.
 -- Each check module in lint_checks/ exports run(env), where env holds args, project, and the check's own
 -- targets and targetSet after ignore rules, and declarations(), the declarations in the targets.
--- It returns a list of specs for vibe.findings.add, which the runner registers unless NOLINT covers them, or reports on its
--- own and returns true or false. A spec can have a fix, so fix=preview and fix=apply cover every check.
+-- It returns a list of specs for vibe.findings.add, which the runner registers unless NOLINT covers them. A spec can have
+-- a fix, so fix=preview and fix=apply cover every check. A check that cannot run logs an error and returns false.
 local M = {}
 local nolint = dofile((... or vibe.spellDir) .. "/lib/nolint.lua")
 
@@ -387,19 +387,7 @@ function M.run(options)
             vibe.log.info(("%s: every file is ignored"):format(check.name))
         else
             local plugin = dofile(check.path)
-            local log, warn, reportError = vibe.log, vibe.log.warn, vibe.log.error
             local originalAddFixit = vibe.fixits.add
-            local warnings, errors = 0, 0
-            log.warn = function(text)
-                local file, line = text:match("^(.-):(%d+):")
-                if file and suppressed(file, tonumber(line), check.name) then return end
-                warnings = warnings + 1
-                warn(text)
-            end
-            log.error = function(text)
-                errors = errors + 1
-                reportError(text)
-            end
             vibe.fixits.add = function(fix)
                 for _, edit in ipairs(fix.edits or {}) do
                     if edit.file and edit.startByte then
@@ -418,11 +406,10 @@ function M.run(options)
                 declarations = function() return declarations(project, targets) end,
                 baseDir = check.baseDir,
             })
-            log.warn, log.error = warn, reportError
             vibe.fixits.add = originalAddFixit
             if not ok then error(result) end
             if result == false then
-                found = warnings > 0 or errors > 0 or found
+                found = true
             elseif type(result) == "table" then
                 found = emit(check, result, suppressed) or found
             end
