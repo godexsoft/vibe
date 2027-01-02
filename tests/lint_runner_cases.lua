@@ -136,7 +136,15 @@ local loopFile = "tests/fixtures/lint_runner/raw_loops.cpp"
 local loopProject = vibe.project({ loopFile }, { trees = { loopFile } }):value()
 local loopCheck = dofile("spells/lib/lint_checks/no_raw_loops.lua")
 local loopFindings = loopCheck.run({ project = loopProject, targets = { loopFile } })
-assert(#loopFindings == 6 and loopFindings[1].line == 7, "checks return findings before NOLINT filtering")
+local loopLines = {}
+for _, finding in ipairs(loopFindings) do
+    loopLines[#loopLines + 1] = finding.line
+end
+assert(
+    table.concat(loopLines, ",") == "7,9,13,22,29,36,43,45,52",
+    "counted loops are reported before NOLINT filtering, repeat limits and cursors are not: "
+        .. table.concat(loopLines, ",")
+)
 assert(runner.run({ checks = "no-raw-loops", paths = "tests/fixtures/nolint" }), "NOLINTNEXTLINE hides the finding")
 assert(
     runner.run({ checks = "optional-access", paths = "tests/fixtures/nolint" }),

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -366,8 +367,7 @@ private:
     join(std::size_t start, std::size_t end) const
     {
         std::string text;
-        for (auto index = start; index < end; ++index) {
-            auto const token = tokens_[index];
+        for (auto const token : std::span(tokens_).subspan(start, end - start)) {
             if (!text.empty() && isIdentifierChar(text.back()) && isIdentifierChar(token.front()))
                 text += ' ';
 

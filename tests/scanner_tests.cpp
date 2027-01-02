@@ -15,6 +15,7 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -3361,13 +3362,13 @@ TEST_F(ScannerTestFixture, MergesQualifiedDefinitionWrittenThroughNamespaceAlias
         EXPECT_EQ(merged->memberFunctions[0].className, "::api::Reader");
         EXPECT_EQ(merged->memberFunctions[0].locations.size(), 2);
         ASSERT_EQ(merged->memberFunctions[0].writtenNames.size(), 2);
-        for (auto index = 0uz; index < 2; ++index) {
-            auto const& member = merged->memberFunctions[0];
-            if (member.locations[index].file == "api.hpp") {
-                EXPECT_EQ(member.writtenNames[index], "::api::Reader::read");
+        auto const& member = merged->memberFunctions[0];
+        for (auto const& [location, writtenName] : std::views::zip(member.locations, member.writtenNames)) {
+            if (location.file == "api.hpp") {
+                EXPECT_EQ(writtenName, "::api::Reader::read");
             } else {
-                EXPECT_EQ(member.locations[index].file, "api.cpp");
-                EXPECT_EQ(member.writtenNames[index], "::short_api::Reader::read");
+                EXPECT_EQ(location.file, "api.cpp");
+                EXPECT_EQ(writtenName, "::short_api::Reader::read");
             }
         }
 

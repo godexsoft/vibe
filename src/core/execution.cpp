@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <ranges>
 #include <thread>
 
 namespace vibe::core {
@@ -116,7 +117,7 @@ parallelForWorkers(std::size_t count, std::function<void(std::size_t, std::size_
     // Waiting on the pool from one of its own tasks could leave no worker for the new tasks, so nested work runs
     // here, as worker 0 of its own call.
     if (PoolTask::isActive()) {
-        for (auto index = 0uz; index < count; ++index)
+        for (auto const index : std::views::iota(0uz, count))
             task(0, index);
 
         return;

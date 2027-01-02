@@ -460,11 +460,13 @@ before scanning. Bundled checks are `doc`, `doc-coverage`, `optional-access`,
 `use-after-move`, `pragma-once`, `no-raw-loops`, `no-raw-new`, and
 `prefer-string-view`. `pragma-once` requires
 `#pragma once` as the exact first line of every header and rejects `#ifndef`
-guards. `no-raw-loops` reports counted collection loops and suffix-trimming
-`while` loops as candidates for ranges or algorithms. It also checks whitespace
-trimming at string ends, one based collection loops, and counted Tree sitter
-C API scans. It keeps stateful parser, worklist, tree traversal, mutable iterator,
-and coupled cursor loops. `no-raw-new` reports every `new` expression except placement
+guards. `no-raw-loops` reports counted loops and suffix-trimming
+`while` loops as candidates for ranges or algorithms. A counted loop advances a
+variable by one up to a name, a number, or a size, also when the variable comes
+from outside the loop. The check also finds whitespace trimming at string ends
+and counted Tree sitter C API scans. It keeps loops whose counter only limits
+how often the body repeats, and stateful parser, worklist, tree traversal,
+mutable iterator, and coupled cursor loops. `no-raw-new` reports every `new` expression except placement
 `new`, because nothing owns the result until it reaches a smart pointer.
 `prefer-string-view` reports `char const*` parameters of functions and lambdas. It
 allows parameters whose type something else decides: those of `extern "C"` and C
