@@ -60,6 +60,9 @@ vibe relics        # list the relics of the project in the current directory, an
 vibe relics purge  # remove them
 ```
 
+`vibe cast lint` also remembers which files were clean, and checks only files that changed, had findings, or use a declaration
+that changed. [The spells guide](docs/spells.md#shared-lint-runner) explains how a check of your own can take part.
+
 Each project keeps its 8 most recently used relics, up to 1 GB in total. Set `VIBE_RELIC_DIR` to store relics elsewhere, or
 set it to nothing (`VIBE_RELIC_DIR= vibe cast ...`) to neither use nor save any.
 

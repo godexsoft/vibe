@@ -508,6 +508,21 @@ are not findings: `NOLINT` and editors ignore them. A returned finding may carry
 `std::optional` and `std::expected` values tested implicitly as an `if`
 condition and fixes them to an explicit `has_value()` test.
 
+`lint` remembers which files are clean, beside the [relics](../README.md#relics) of the project, and skips them
+the next time. A check says with `scope` what its findings in a file depend on:
+
+| `scope`          | A clean file is checked again when                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `"file"`         | its path or text changes                                                                                                              |
+| `"declarations"` | its path or text changes, or a declaration whose name is in the file, or in the types of another declaration that is reached this way |
+| none             | always: every run checks all files, for checks that compare files or read others                                                      |
+
+Files with findings or fixits are always checked. A new version of Vibe, a change in any spell of the project, and
+other settings of the check make it check all files again. Leave `scope` out when in doubt: a wrong one hides findings.
+A check with a scope gets only the files it has to check in `env.targets`, reports findings only in these, and must not
+depend on files that `env.project` does not hold. `clean=check` checks all files anyway, as do options that
+write a report. Of the bundled checks, `doc` and `doc-coverage` have no scope.
+
 Vibe's project spell names and the bundled names use the same runner:
 
 | Spell                   | Checks                                       |

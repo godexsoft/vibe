@@ -1,6 +1,7 @@
 -- string-format: string concatenation chains and streams that should use std::format.
 local M = {}
 M.name = "string-format"
+M.scope = "declarations"
 M.tree = true
 
 function M.run(env)

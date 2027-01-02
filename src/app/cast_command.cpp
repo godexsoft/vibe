@@ -4,6 +4,7 @@
 #include "app/command_line.hpp"
 #include "app/spell_catalog.hpp"
 #include "core/execution.hpp"
+#include "core/profile.hpp"
 #include "core/types.hpp"
 #include "lua/lua_script_runner.hpp"
 #include "util/monadic_pipe.hpp"  // IWYU pragma: keep
@@ -58,6 +59,7 @@ runSpell(ScriptPath const& script, CastCommand const& command)
     static constexpr auto kCastingSpell = "Casting spell: {} ({} {})";
     static constexpr auto kThread = "thread";
     static constexpr auto kThreads = "threads";
+    static constexpr auto kRestOfSpell = "rest of the spell";
     static constexpr auto kSpellCasted = "Spell casted ~.~";
     static constexpr auto kSpellReportedFailure = "Spell reported failure.";
 
@@ -65,6 +67,9 @@ runSpell(ScriptPath const& script, CastCommand const& command)
     spdlog::info(kCastingSpell, script.value_of().string(), threads, threads == 1 ? kThread : kThreads);
     lua::LuaScriptRunner runner(script, command.arguments, command.root, command.format);
     auto const result = runner.execute();
+
+    // Spells go on after the calls that print a report of their own.
+    core::profile::report(kRestOfSpell);
     if (not result.has_value())
         return std::unexpected(AppError{result.error()});
 

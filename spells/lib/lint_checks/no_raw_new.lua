@@ -1,6 +1,6 @@
 -- Find `new` expressions, whose result nothing owns until it reaches a smart pointer.
 -- Placement new constructs in storage that something else owns, so it is allowed.
-local M = { name = "no-raw-new", tree = true }
+local M = { name = "no-raw-new", scope = "file", tree = true }
 
 function M.run(env)
     local findings = {}

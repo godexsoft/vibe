@@ -1,6 +1,7 @@
 -- code-layout: initializer, access label, and blank line layout.
 local M = {}
 M.name = "code-layout"
+M.scope = "file"
 M.tree = true
 
 function M.run(env)

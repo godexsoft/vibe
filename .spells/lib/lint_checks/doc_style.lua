@@ -1,6 +1,7 @@
 -- doc-style: doc comment layout, command spelling, and tag order.
 local M = {}
 M.name = "doc-style"
+M.scope = "file"
 M.tree = true
 
 function M.run(env)

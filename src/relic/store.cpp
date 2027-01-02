@@ -2,6 +2,7 @@
 
 #include "core/types.hpp"
 #include "relic/detail/cache_directory.hpp"
+#include "relic/detail/reader.hpp"
 #include "relic/detail/relic_file.hpp"
 #include "relic/detail/relic_header.hpp"
 #include "relic/detail/writer.hpp"
@@ -29,6 +30,7 @@
 #include <string_view>
 #include <system_error>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -38,6 +40,9 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr auto kExtension = ".relic";
+constexpr auto kMarksName = "known.marks";
+constexpr std::string_view kMarksMagic = "VIBEMRK1";
+constexpr auto kMaxMarks = 1'000'000uz;
 constexpr auto kParent = "..";
 constexpr auto kAbandonedAfter = std::chrono::hours(1);
 constexpr auto kNotADirectoryError = "Project root '{}' is not a directory.";
@@ -58,6 +63,12 @@ bool
 isRelic(fs::directory_entry const& entry)
 {
     return entry.path().extension() == kExtension;
+}
+
+bool
+isMarks(fs::directory_entry const& entry)
+{
+    return entry.path().filename() == kMarksName;
 }
 
 bool
@@ -87,6 +98,15 @@ markUsed(fs::path const& relic)
 {
     std::error_code error;
     fs::last_write_time(relic, fs::file_time_type::clock::now(), error);
+}
+
+std::uint64_t
+checksumOf(std::vector<std::uint64_t> const& marks)
+{
+    detail::Writer writer;
+    writer.write(marks);
+
+    return util::checksum(writer.take());
 }
 
 // A damaged header is the same as none.
@@ -264,6 +284,43 @@ Store::save(
     }
 }
 
+std::vector<std::uint64_t>
+Store::loadMarks() const
+{
+    auto const content = util::readFileContents(directory_ / kMarksName);
+    if (!content.has_value() || !content->starts_with(kMarksMagic))
+        return {};
+
+    try {
+        detail::Reader reader(std::string_view(*content).substr(kMarksMagic.size()));
+        auto const expected = reader.make<std::uint64_t>();
+        auto const marks = reader.make<std::vector<std::uint64_t>>();
+
+        return reader.isFinished() && checksumOf(marks) == expected ? marks : std::vector<std::uint64_t>{};
+    } catch (std::exception const&) {
+        // Without marks, more is done again than necessary, and nothing is missed.
+        return {};
+    }
+}
+
+std::expected<void, std::string>
+Store::saveMarks(std::vector<std::uint64_t> marks) const
+{
+    auto const isKnown = [known = std::unordered_set(std::from_range, marks)](std::uint64_t mark) {
+        return known.contains(mark);
+    };
+    marks.append_range(loadMarks() | std::views::filter(std::not_fn(isKnown)));
+    marks.resize(std::min(marks.size(), kMaxMarks));
+
+    detail::Writer writer;
+    writer.write(checksumOf(marks));
+    writer.write(marks);
+
+    return util::writeFileContents(
+        util::OutputFile{directory_ / kMarksName}, std::vector{std::string(kMarksMagic), writer.take()}
+    );
+}
+
 std::vector<Summary>
 Store::list() const
 {
@@ -291,7 +348,7 @@ Store::purge() const
     Purged purged;
     std::error_code error;
     for (auto const& entry : entriesIn(directory_)) {
-        if (!isRelic(entry) && !isIncomplete(entry))
+        if (!isRelic(entry) && !isMarks(entry) && !isIncomplete(entry))
             continue;
 
         auto const size = entry.file_size(error);

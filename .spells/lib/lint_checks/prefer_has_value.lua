@@ -1,5 +1,5 @@
 -- prefer-has-value: optional and expected values tested implicitly as an if condition.
-local M = { name = "prefer-has-value", tree = true }
+local M = { name = "prefer-has-value", scope = "declarations", tree = true }
 
 function M.run(env)
     local checker = dofile(env.baseDir .. "/lib/explicit_presence.lua")

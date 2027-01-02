@@ -1,5 +1,5 @@
 -- no-cout: Vibe source uses std::format and std::print instead of cout.
-local M = { name = "no-cout", tree = true }
+local M = { name = "no-cout", scope = "file", tree = true }
 
 function M.run(env)
     local check = dofile(env.baseDir .. "/lib/no_cout.lua")

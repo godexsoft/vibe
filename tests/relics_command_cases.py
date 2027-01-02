@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 VIBE = pathlib.Path(sys.argv[1]).resolve()
+SPELLS = pathlib.Path(__file__).resolve().parent.parent / "spells"
 SCAN = """
 local files = vibe.files.find({ vibe.args.paths }, { ".*%.[ch]pp$" }):value()
 table.sort(files)
@@ -16,6 +17,24 @@ assert(not project:has_error())
 for _, item in ipairs(project:value():context().functions) do print(item.name) end
 return true
 """.replace("%.", "\\\\.")
+
+# Reports each file it is asked to check, and a finding in those with the word "bad".
+CHECK = """
+return {
+    name = "%(scope)s-check",
+    scope = "%(scope)s",
+    run = function(env)
+        local findings = {}
+        for _, file in ipairs(env.targets) do
+            vibe.log.info("%(scope)s checks " .. file:match("[^/]*$"))
+            if env.project:source(file):find("bad") then
+                findings[#findings + 1] = { file = file, line = 1, rule = "%(scope)s-check", message = "bad" }
+            end
+        end
+        return findings
+    end,
+}
+"""
 
 
 def run(directory, *arguments, relics, expected=0, executable=VIBE, **environment):
@@ -39,10 +58,70 @@ def check(condition, output):
         raise AssertionError(output)
 
 
+def check_clean_files(root):
+    """Lint checks only files that can have findings since the last run."""
+    project, relics = root / "linted", root / "lint-relics"
+    checks = project / ".spells" / "lib" / "lint_checks"
+    checks.mkdir(parents=True)
+    (project / "src").mkdir()
+    for scope in ("file", "declarations"):
+        (checks / f"{scope}.lua").write_text(CHECK % {"scope": scope})
+    box, user, other = (project / "src" / name for name in ("box.hpp", "user.cpp", "other.cpp"))
+    box.write_text("struct Box { int size(); };\n")
+    user.write_text("int count(Box box) { return box.size(); }\n")
+    other.write_text("int one() { return 1; }\n")
+
+    def lint(*arguments, expected=0, **environment):
+        output = run(
+            project,
+            "cast",
+            "lint",
+            "checks=file-check:declarations-check",
+            *arguments,
+            relics=relics,
+            expected=expected,
+            VIBE_BUNDLED_SPELLS=str(SPELLS),
+            **environment,
+        )
+        return {
+            scope: {name for name in ("box.hpp", "user.cpp", "other.cpp") if f"{scope} checks {name}" in output}
+            for scope in ("file", "declarations")
+        }, output
+
+    everything = {"box.hpp", "user.cpp", "other.cpp"}
+    both = {"file": everything, "declarations": everything}
+    check(lint()[0] == both, "the first run skipped files")
+    checked, output = lint()
+    check(checked == {"file": set(), "declarations": set()}, output)
+    check("on 3 files; 3 were clean before" in output, output)
+    check(lint("clean=check")[0] == both, "clean=check skipped files")
+    output = lint(VIBE_PROFILE="1")[1]
+    check("find unchecked files" in output, "the profile ends before the spell")
+
+    box.write_text("struct Box { long size(); };\n")
+    checked, output = lint()
+    check(checked == {"file": {"box.hpp"}, "declarations": {"box.hpp", "user.cpp"}}, output)
+
+    # A file with a finding is checked until the finding is gone.
+    other.write_text("int one() { return 1; } // bad\n")
+    for _ in range(2):
+        checked, output = lint(expected=1)
+        check(checked == {"file": {"other.cpp"}, "declarations": {"other.cpp"}}, output)
+        check(output.count("bad [") == 2, output)
+    other.write_text("int one() { return 1; } // NOLINT bad\n")
+    lint()
+    check(lint()[0] == {"file": set(), "declarations": set()}, "a suppressed finding keeps a file from being clean")
+
+    with (checks / "file.lua").open("a") as file:
+        file.write("-- Changed.\n")
+    check(lint()[0] == both, "changed spells trust what older ones found clean")
+
+
 def main():
     """Walk one project through its first scan, reuse, edits, and a purge."""
     with tempfile.TemporaryDirectory() as temporary:
         root = pathlib.Path(temporary).resolve()
+        check_clean_files(root)
         project, relics, spell = root / "project", root / "relics", root / "scan.lua"
         (project / "src" / "deep").mkdir(parents=True)
         (project / "src" / "a.cpp").write_text("int first();\n")

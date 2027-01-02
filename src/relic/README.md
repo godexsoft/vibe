@@ -12,4 +12,6 @@ This component knows the model, but not how files are scanned. `parse/detail/sca
 - Checksums cover every byte. Any damage or mismatch means the files are scanned, never an error.
 - Code that scans files gives warnings through `core::warn`, so that a relic repeats them.
 
+A `Store` also keeps marks: hashes of facts that stay true, such as "this check finds nothing in this text". `analysis/clean_files.*` makes them. A mark never becomes wrong, it is just not asked for again after something changed, so marks need no key and no cleanup beyond a limit on their number.
+
 The reader and the writer visit all fields of a struct. `core/detail/fields.hpp` lists those of the model, and `detail/fields.hpp` those of the header. A new field does not compile until it is added there.

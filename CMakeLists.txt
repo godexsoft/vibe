@@ -143,6 +143,7 @@ add_library(
   src/analysis/resolver.cpp
   src/analysis/flow.cpp
   src/analysis/project.cpp
+  src/analysis/clean_files.cpp
   src/analysis/detail/input_update.cpp
   src/relic/file_scan.cpp
   src/relic/scan_key.cpp
@@ -159,6 +160,8 @@ add_library(
   src/analysis/detail/branch_expression.cpp
   src/render/serialization.cpp
   src/context/declaration_comparison.cpp
+  src/context/declaration_digests.cpp
+  src/context/detail/declaration_text.cpp
   src/context/context_merger.cpp
   src/context/documentation_resolver.cpp
   src/context/include_resolver.cpp
@@ -277,6 +280,8 @@ add_executable(
   tests/execution_tests.cpp
   tests/analysis_tests.cpp
   tests/declaration_comparison_tests.cpp
+  tests/declaration_digests_tests.cpp
+  tests/clean_files_tests.cpp
   tests/file_state_tests.cpp
   tests/relic_codec_tests.cpp
   tests/relic_file_tests.cpp
@@ -347,6 +352,10 @@ set_tests_properties(parallel_cases PROPERTIES WORKING_DIRECTORY
 add_test(NAME lint_runner_cases COMMAND $<TARGET_FILE:vibe> cast --spell
                                         tests/lint_runner_cases.lua)
 set_tests_properties(lint_runner_cases PROPERTIES WORKING_DIRECTORY
+                                                  ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME clean_files_cases COMMAND $<TARGET_FILE:vibe> cast --spell
+                                        tests/clean_files_cases.lua)
+set_tests_properties(clean_files_cases PROPERTIES WORKING_DIRECTORY
                                                   ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME explicit_presence_cases COMMAND $<TARGET_FILE:vibe> cast --spell
                                               tests/explicit_presence_cases.lua)

@@ -1,5 +1,6 @@
 #include "lua/detail/project_bindings.hpp"
 
+#include "analysis/clean_files.hpp"
 #include "analysis/discovery.hpp"
 #include "analysis/flow.hpp"
 #include "analysis/model_index.hpp"
@@ -82,6 +83,8 @@ constexpr auto kSpellArgsKey = "args";
 constexpr auto kSpellDirKey = "spellDir";
 constexpr auto kCandidatesKey = "candidates";
 constexpr auto kCaptureKey = "capture";
+constexpr auto kCheckKey = "check";
+constexpr auto kCheckedFilesTypeError = "a check needs a 'check' string and a list of 'files'";
 constexpr auto kCategoriesKey = "categories";
 constexpr auto kChangedKey = "changed";
 constexpr auto kConditionElementKind = "condition";
@@ -89,6 +92,7 @@ constexpr auto kConstructsKey = "constructs";
 constexpr auto kConditionsAtKey = "conditionsAt";
 constexpr auto kContextFieldSelectionError = "context field selection requires categories";
 constexpr auto kContextKey = "context";
+constexpr auto kDeclarationsKey = "declarations";
 constexpr auto kDeclarationsChangedKey = "declarationsChanged";
 constexpr auto kDeclarationOfKey = "declarationOf";
 constexpr auto kDerefKey = "deref";
@@ -116,6 +120,7 @@ constexpr auto kFileOfKey = "fileOf";
 constexpr auto kFilesKey = "files";
 constexpr auto kFilesTableTypeError = "Lua table 'filesTable' must contain only strings.";
 constexpr auto kFlowArgumentError = "project:flow needs a function definition or lambda expression";
+constexpr auto kFindUncheckedKey = "findUnchecked";
 constexpr auto kFlowKey = "flow";
 constexpr auto kFlowOfKey = "flowOf";
 constexpr auto kFlowUsertypeName = "Flow";
@@ -161,6 +166,8 @@ constexpr auto kNodeKey = "node";
 constexpr auto kParameterKey = "parameter";
 constexpr auto kParallelErrorPrefix = "project:parallel: ";
 constexpr auto kParallelItemError = "project:parallel: {}: {}";
+constexpr auto kParseKey = "parse";
+constexpr auto kRememberCleanKey = "rememberClean";
 constexpr auto kParallelKey = "parallel";
 constexpr auto kParallelModuleError = "a module path";
 constexpr auto kParallelProgress = "{}/{} {}";
@@ -667,6 +674,29 @@ pathTable(sol::state_view lua, std::vector<std::filesystem::path> const& paths)
     return table;
 }
 
+/**
+ * @brief Reads a Lua sequence of `{ check, files, declarations }` tables.
+ */
+std::vector<analysis::CheckedFiles>
+checkedFilesOf(sol::table const& checks)
+{
+    std::vector<analysis::CheckedFiles> result;
+    for (auto const& check : checks.as<std::vector<sol::table>>()) {
+        auto const name = check.get<sol::optional<std::string>>(kCheckKey);
+        auto const files = check.get<sol::optional<std::vector<std::string>>>(kFilesKey);
+        if (!name || !files)
+            throw sol::error(kCheckedFilesTypeError);
+
+        result.push_back({
+            .check = *name,
+            .files = std::vector<std::filesystem::path>(std::from_range, *files),
+            .usesDeclarations = check.get_or(kDeclarationsKey, false),
+        });
+    }
+
+    return result;
+}
+
 LuaResult
 updateProject(LuaProject& self, sol::table const& files, sol::this_state state)
 {
@@ -928,7 +958,36 @@ registerProjectTypes(sol::state_view lua)
         kTreeKey,
         [](LuaProject const& self, std::string const& path) { return fileAt(self, path).tree; },
         kSourceKey,
-        [](LuaProject const& self, std::string const& path) { return fileAt(self, path).source; },
+        [](LuaProject const& self, std::string const& path) {
+            auto const source = self.project->source(path);
+            if (!source.has_value())
+                throw sol::error(source.error());
+
+            return source->get();
+        },
+        kParseKey,
+        [](LuaProject const& self, sol::table const& files) {
+            self.project->parse(std::vector<std::filesystem::path>(std::from_range, stringsOf(files)));
+        },
+        kFindUncheckedKey,
+        [](LuaProject const& self, sol::table const& checks, sol::this_state state) -> sol::object {
+            auto lua = sol::state_view(state);
+            auto const unchecked = analysis::findUnchecked(*self.project, checkedFilesOf(checks));
+            if (!unchecked.has_value())
+                return sol::make_object(lua, sol::lua_nil);
+
+            auto result = lua.create_table();
+            for (auto const& files : *unchecked)
+                result.add(pathTable(lua, files));
+
+            return result;
+        },
+        kRememberCleanKey,
+        [](LuaProject const& self, sol::table const& checks, sol::this_state state) {
+            return expectedToLuaResult(
+                sol::state_view(state), analysis::rememberClean(*self.project, checkedFilesOf(checks))
+            );
+        },
         kFileOfKey,
         [](LuaProject const& self, LuaNode const& node) { return fileFor(self, node).path.string(); },
         kTypeOfKey,

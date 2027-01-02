@@ -5,10 +5,12 @@
 -- a fix, so fix=preview and fix=apply cover every check. A check that cannot run logs an error and returns false.
 local M = {}
 local nolint = dofile((... or vibe.spellDir) .. "/lib/nolint.lua")
+local cleanFiles = dofile((... or vibe.spellDir) .. "/lib/clean_files.lua")
 
 -- Every module under a lint_checks directory is a check: the bundled ones beside this runner, then the project's
 -- under <root>/.spells/lib/lint_checks/. A module exports name, run(env), and optional
--- tree/documentation/groupDocs/flow flags. Callers pass the bundled spell directory because a spell cast by path,
+-- tree/documentation/groupDocs/flow flags. An optional scope lets the runner skip files that were clean before, see
+-- clean_files.lua. Callers pass the bundled spell directory because a spell cast by path,
 -- such as a test, has its own vibe.spellDir.
 local bundledDir = ... or vibe.spellDir
 local args = vibe.args or {}
@@ -27,6 +29,8 @@ local function discover(baseDir)
         if type(check) ~= "table" or type(check.name) ~= "string" or type(check.run) ~= "function" then
             return invalid(path .. " must export name and run(env)")
         end
+        local problem = cleanFiles.problem(check)
+        if problem then return invalid(problem) end
         if byName[check.name] then return invalid("Duplicate lint check: " .. check.name) end
         check.path = path
         check.baseDir = baseDir
@@ -321,6 +325,24 @@ function M.run(options)
         vibe.log.fatal("Ignore rules in spells/lint.lua skip every scanned file; pass ignores=off to check them")
     end
 
+    -- The arguments of one check: its settings, which the command line overrides.
+    local function settingsOf(check)
+        local settings = {}
+        for key, value in pairs(options.settings and options.settings[check.name] or {}) do
+            settings[key] = value
+        end
+        for key, value in pairs(args) do
+            settings[key] = value
+        end
+        if check.name == "optional-access" then
+            settings.report = args.optional_report or args.report
+        elseif check.name == "use-after-move" then
+            settings.report = args.move_report or args.report
+        end
+        return settings
+    end
+    local maySkip = cleanFiles.allowed(args)
+
     -- Only files some check reads are parsed; symbol files and discovered includes only inform lookup.
     local sources
     if needs.flow and args.discover == "includes" then
@@ -352,10 +374,27 @@ function M.run(options)
     local result = vibe.project(sources, {
         documentation = needs.documentation,
         distributeGroupDocs = needs.groupDocs,
-        trees = needs.tree and sortedUnique(treeFiles) or false,
+        trees = not maySkip and needs.tree and sortedUnique(treeFiles) or false,
     })
     if result:has_error() then vibe.log.fatal(result:error()) end
     local project = result:value()
+
+    -- What each check is responsible for, and which of it has to be checked now.
+    local record = cleanFiles.new(project, { bundledDir, projectDir })
+    local entryOf = {}
+    for _, check in ipairs(enabled) do
+        entryOf[check.name] = record.add(check.name, check.scope, targetsOf[check.name], settingsOf(check))
+    end
+    local nolintEntry = record.add("nolint", "file", used, {})
+    if maySkip then
+        record.select()
+        local toParse = {}
+        for _, check in ipairs(enabled) do
+            local files = check.tree and entryOf[check.name].unchecked or {}
+            table.move(files, 1, #files, #toParse + 1, toParse)
+        end
+        project:parse(sortedUnique(toParse))
+    end
 
     local suppressionRules, suppressionIssues = {}, {}
     local function suppressed(file, line, check)
@@ -367,26 +406,18 @@ function M.run(options)
 
     local found = false
     for _, check in ipairs(enabled) do
-        local checkArgs = {}
-        for key, value in pairs(options.settings and options.settings[check.name] or {}) do
-            checkArgs[key] = value
-        end
-        for key, value in pairs(args) do
-            checkArgs[key] = value
-        end
-        if check.name == "optional-access" then
-            checkArgs.report = args.optional_report or args.report
-        elseif check.name == "use-after-move" then
-            checkArgs.report = args.move_report or args.report
-        end
-        local targets = targetsOf[check.name]
+        local entry = entryOf[check.name]
+        local targets, dirty = entry.unchecked, entry.dirty
         local targetSet = {}
         for _, target in ipairs(targets) do
             targetSet[target] = true
         end
-        if #targets == 0 then
+        if #entry.targets == 0 then
             vibe.log.debug(("%s: every file is ignored"):format(check.name))
+        elseif #targets == 0 then
+            vibe.log.debug(("%s: every file is known to be clean"):format(check.name))
         else
+            vibe.log.debug(("%s: checking %d of %d file(s)"):format(check.name, #targets, #entry.targets))
             local plugin = dofile(check.path)
             local originalAddFixit = vibe.fixits.add
             vibe.fixits.add = function(fix)
@@ -397,35 +428,47 @@ function M.run(options)
                         if suppressed(edit.file, lines + 1, check.name) then return end
                     end
                 end
+                for _, edit in ipairs(fix.edits or {}) do
+                    dirty[edit.file or ""] = true
+                end
                 return originalAddFixit(fix)
             end
+            local originalAddFinding = vibe.findings.add
+            vibe.findings.add = function(finding)
+                dirty[finding.file or ""] = true
+                return originalAddFinding(finding)
+            end
             local ok, result = pcall(plugin.run, {
-                args = checkArgs,
+                args = settingsOf(check),
                 targets = targets,
                 targetSet = targetSet,
                 project = project,
                 declarations = function() return declarations(project, targets) end,
                 baseDir = check.baseDir,
             })
-            vibe.fixits.add = originalAddFixit
+            if ok and type(result) == "table" then found = emit(check, result, suppressed) or found end
+            vibe.fixits.add, vibe.findings.add = originalAddFixit, originalAddFinding
             if not ok then error(result) end
             if result == false then
                 found = true
-            elseif type(result) == "table" then
-                found = emit(check, result, suppressed) or found
+                entry.failed = true
             end
         end
     end
-    for _, file in ipairs(used) do
+    for _, file in ipairs(nolintEntry.unchecked) do
         if not suppressionRules[file] then
             suppressionRules[file], suppressionIssues[file] = nolint.parse(project:source(file))
         end
         for _, issue in ipairs(suppressionIssues[file]) do
             vibe.findings.add({ file = file, line = issue.line, rule = "nolint", message = issue.message })
+            nolintEntry.dirty[file] = true
             found = true
         end
     end
-    vibe.log.info(("Ran %d check(s) on %d files"):format(#enabled, #used))
+    if maySkip then record.save() end
+    local count = maySkip and record.count()
+    local skipped = count and count < #used and ("; %d were clean before"):format(#used - count) or ""
+    vibe.log.info(("Ran %d check(s) on %d files%s"):format(#enabled, #used, skipped))
     return not found
 end
 
