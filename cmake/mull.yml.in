@@ -1,4 +1,8 @@
 includePaths:
   - "^@VIBE_MULL_SOURCE_REGEX@/src/"
+# The tests of these do not run with mutants; see cmake/modules/Mutation.cmake.
+excludePaths:
+  - "^@VIBE_MULL_SOURCE_REGEX@/src/relic/"
+  - "^@VIBE_MULL_SOURCE_REGEX@/src/parse/detail/scan_relic"
 # The time limit for one run of vibe_tests, in milliseconds.
 timeout: 10000
