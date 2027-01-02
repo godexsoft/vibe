@@ -2,6 +2,8 @@
 
 #include "core/types.hpp"
 #include "lua/finding_session.hpp"
+#include "lua/fixit.hpp"
+#include "render/finding_report.hpp"
 
 #include <sol/state.hpp>
 
@@ -38,11 +40,13 @@ public:
      * @param scriptPath The script to run
      * @param arguments Named spell arguments exposed as `vibe.args`
      * @param root Spell lookup root exposed as `vibe.root`
+     * @param format How findings are shown
      */
     explicit LuaScriptRunner(
         ScriptPath scriptPath,
         std::vector<std::pair<std::string, std::string>> arguments = {},
-        std::filesystem::path root = kDefaultSpellRoot
+        std::filesystem::path root = kDefaultSpellRoot,
+        render::ReportFormat format = render::ReportFormat::Text
     );
 
     /**
@@ -55,13 +59,18 @@ public:
 
 private:
     [[nodiscard]] std::expected<ScriptOutcome, std::string>
-    run(FindingSession& findings);
+    run(FindingSession& findings, FixitSession& fixits);
+
+    void
+    report(FindingSession& findings, FixitSession const& fixits, bool hasPassed) const;
 
     ScriptPath scriptPath_;
     std::filesystem::path root_;
     std::vector<std::pair<std::string, std::string>> arguments_;
     sol::state lua_;
+    render::ReportFormat format_;
     bool luaLibsOpened_ = false;
+    bool isFatal_ = false;
 };
 
 }  // namespace vibe::lua

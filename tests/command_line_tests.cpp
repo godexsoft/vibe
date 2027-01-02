@@ -3,6 +3,7 @@
 #include "app/command_line.hpp"
 #include "app/spells_command.hpp"
 #include "lua/lua_script_runner.hpp"
+#include "render/finding_report.hpp"
 #include "temp_directory.hpp"
 
 #include <gtest/gtest.h>
@@ -12,6 +13,7 @@
 #include <initializer_list>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -37,7 +39,7 @@ using app::VersionCommand;
  * @brief Parses `vibe` followed by the given words.
  */
 std::expected<app::CommandLine, app::AppError>
-parse(std::initializer_list<char const*> words)
+parse(std::initializer_list<std::string_view> words)
 {
     std::vector<std::string> storage{"vibe"};
     storage.insert(storage.end(), words.begin(), words.end());
@@ -74,10 +76,26 @@ TEST(CommandLineTest, CastsASpellFileAndReadsTheSharedOptions)
     EXPECT_EQ(parsed->logFile, "run.log");
 }
 
+TEST(CommandLineTest, ReadsTheFormatOfFindings)
+{
+    auto const formatOf = [](std::initializer_list<std::string_view> words) {
+        auto const parsed = parse(words);
+        return parsed.transform([](auto const& line) { return std::get<CastCommand>(line.command).format; });
+    };
+    EXPECT_EQ(formatOf({"cast", "lint"}), render::ReportFormat::Text);
+    EXPECT_EQ(formatOf({"cast", "--format", "text", "lint"}), render::ReportFormat::Text);
+    EXPECT_EQ(formatOf({"cast", "--format", "json", "lint", "paths=src"}), render::ReportFormat::Json);
+    EXPECT_EQ(formatOf({"cast", "lint", "--format=json"}), render::ReportFormat::Json);
+
+    auto const unknown = parse({"cast", "--format", "xml", "lint"});
+    ASSERT_FALSE(unknown);
+    EXPECT_TRUE(unknown.error().value_of().contains("'xml'")) << unknown.error();
+}
+
 TEST(CommandLineTest, TakesASpellRootBeforeTheCommand)
 {
     auto const root = std::filesystem::temp_directory_path().string();
-    auto const parsed = parse({root.c_str(), "spells"});
+    auto const parsed = parse({root, "spells"});
 
     ASSERT_TRUE(parsed) << parsed.error();
     EXPECT_EQ(std::get<SpellsCommand>(parsed->command).root, root);
@@ -90,18 +108,18 @@ TEST(CommandLineTest, ReadsRelicsCommands)
     auto const listing = parse({"relics"});
     ASSERT_TRUE(listing) << listing.error();
     EXPECT_TRUE(std::holds_alternative<RelicsCommand>(listing->command));
-    auto const rootedListing = parse({root.c_str(), "relics"});
+    auto const rootedListing = parse({root, "relics"});
     ASSERT_TRUE(rootedListing) << rootedListing.error();
     EXPECT_TRUE(std::holds_alternative<RelicsCommand>(rootedListing->command));
 
     auto const purge = parse({"relics", "purge"});
     ASSERT_TRUE(purge) << purge.error();
     EXPECT_TRUE(std::holds_alternative<RelicsPurgeCommand>(purge->command));
-    auto const rootedPurge = parse({root.c_str(), "relics", "purge"});
+    auto const rootedPurge = parse({root, "relics", "purge"});
     ASSERT_TRUE(rootedPurge) << rootedPurge.error();
     EXPECT_TRUE(std::holds_alternative<RelicsPurgeCommand>(rootedPurge->command));
 
-    auto const rootAlone = parse({root.c_str()});
+    auto const rootAlone = parse({root});
     ASSERT_FALSE(rootAlone);
     EXPECT_TRUE(rootAlone.error().value_of().contains("'relics'")) << rootAlone.error();
 
@@ -117,7 +135,7 @@ TEST(CommandLineTest, ReadsSpellHelpWithAnOptionalRoot)
     EXPECT_EQ(std::get<HelpCommand>(direct->command).spell, "lint");
 
     auto const root = std::filesystem::temp_directory_path().string();
-    auto const rooted = parse({root.c_str(), "help", "lint-doc"});
+    auto const rooted = parse({root, "help", "lint-doc"});
     ASSERT_TRUE(rooted) << rooted.error();
     EXPECT_EQ(std::get<HelpCommand>(rooted->command).root, root);
     EXPECT_EQ(std::get<HelpCommand>(rooted->command).spell, "lint-doc");
@@ -151,10 +169,10 @@ TEST(CommandLineTest, SpellHelpReadsTheNearestHeaderWithoutRunningTheSpell)
 TEST(CommandLineTest, ReadsTheThreadCountInEverySpelling)
 {
     for (auto const& words : {
-             std::initializer_list<char const*>{"-j8", "cast", "lint-doc"},
-             std::initializer_list<char const*>{"-j", "8", "cast", "lint-doc"},
-             std::initializer_list<char const*>{"--parallel", "8", "cast", "lint-doc"},
-             std::initializer_list<char const*>{"cast", "-j8", "lint-doc"},
+             std::initializer_list<std::string_view>{"-j8", "cast", "lint-doc"},
+             std::initializer_list<std::string_view>{"-j", "8", "cast", "lint-doc"},
+             std::initializer_list<std::string_view>{"--parallel", "8", "cast", "lint-doc"},
+             std::initializer_list<std::string_view>{"cast", "-j8", "lint-doc"},
          }) {
         auto const parsed = parse(words);
         ASSERT_TRUE(parsed) << parsed.error();
@@ -186,7 +204,7 @@ TEST(CommandLineTest, ReadsTheVersionOption)
 
 TEST(CommandLineTest, RejectsMalformedCommandLines)
 {
-    auto const expectError = [](std::initializer_list<char const*> words, std::string const& expected) {
+    auto const expectError = [](std::initializer_list<std::string_view> words, std::string const& expected) {
         auto const parsed = parse(words);
         ASSERT_FALSE(parsed);
         EXPECT_NE(parsed.error().value_of().find(expected), std::string::npos) << parsed.error();

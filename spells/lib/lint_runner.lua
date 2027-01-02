@@ -193,6 +193,7 @@ local function emit(check, findings, suppressed)
     local count = 0
     for _, finding in ipairs(findings) do
         if not suppressed(finding.file, finding.line, check.name) then
+            finding.check = check.name
             vibe.findings.add(finding)
             count = count + 1
         end
