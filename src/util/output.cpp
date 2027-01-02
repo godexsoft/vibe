@@ -9,6 +9,7 @@
 #include <spdlog/spdlog.h>
 #include <unistd.h>
 
+#include <cstdlib>
 #include <expected>
 #include <memory>
 #include <string>
@@ -94,6 +95,22 @@ bool
 isInteractive()
 {
     return isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0;
+}
+
+bool
+isPrintedOnTerminal()
+{
+    return isatty(STDOUT_FILENO) != 0;
+}
+
+bool
+isColorDisabled()
+{
+    static constexpr auto kNoColorEnvironmentVariable = "NO_COLOR";
+
+    auto const* noColor = std::getenv(kNoColorEnvironmentVariable);
+
+    return noColor != nullptr && *noColor != '\0';
 }
 
 void

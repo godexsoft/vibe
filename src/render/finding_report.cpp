@@ -1,15 +1,20 @@
 #include "render/finding_report.hpp"
 
 #include "render/finding.hpp"
+#include "util/file_io.hpp"
 #include "util/output.hpp"
 
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <format>
+#include <functional>
+#include <map>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -18,33 +23,6 @@
 
 namespace vibe::render {
 namespace {
-
-std::string_view
-levelOf(Severity severity)
-{
-    static constexpr auto kError = "error";
-    static constexpr auto kWarn = "warn";
-    static constexpr auto kInfo = "info";
-
-    switch (severity) {
-        case Severity::Error:
-            return kError;
-        case Severity::Warning:
-            return kWarn;
-        case Severity::Note:
-            return kInfo;
-    }
-
-    std::unreachable();
-}
-
-void
-sortByPlace(std::vector<Finding>& findings)
-{
-    std::ranges::stable_sort(findings, {}, [](Finding const& finding) {
-        return std::tie(finding.file, finding.start, finding.rule);
-    });
-}
 
 /**
  * @brief Names a file relative to the current directory when it is in there.
@@ -61,6 +39,154 @@ shortName(std::filesystem::path const& file, std::filesystem::path const& here)
     return (isInside ? relative : file).string();
 }
 
+/**
+ * @brief Names the files as they are shown, and orders the findings by place and rule.
+ */
+void
+arrange(std::vector<Finding>& findings, std::filesystem::path const& here)
+{
+    for (auto& finding : findings)
+        finding.file = shortName(finding.file, here);
+
+    std::ranges::stable_sort(findings, {}, [](Finding const& finding) {
+        return std::tie(finding.file, finding.start, finding.rule);
+    });
+}
+
+constexpr std::string_view kReset = "\033[0m";
+constexpr std::string_view kBold = "\033[1m";
+constexpr std::string_view kDim = "\033[2m";
+constexpr std::string_view kMarkerColor = "\033[1;92m";
+
+std::string_view
+colorOf(Severity severity)
+{
+    static constexpr std::string_view kError = "\033[1;91m";
+    static constexpr std::string_view kWarning = "\033[1;93m";
+    static constexpr std::string_view kNote = "\033[1;96m";
+
+    switch (severity) {
+        case Severity::Error:
+            return kError;
+        case Severity::Warning:
+            return kWarning;
+        case Severity::Note:
+            return kNote;
+    }
+
+    std::unreachable();
+}
+
+std::string
+colored(std::string_view text, std::string_view color, TextStyle style)
+{
+    return style.isColored ? std::format("{}{}{}", color, text, kReset) : std::string(text);
+}
+
+std::string
+counted(std::size_t count, std::string_view thing)
+{
+    static constexpr auto kPluralEnding = "s";
+
+    return std::format("{} {}{}", count, thing, count == 1 ? "" : kPluralEnding);
+}
+
+std::string
+describe(Finding const& finding, TextStyle style)
+{
+    auto const column =
+        finding.start.column.transform([](auto value) { return std::format(":{}", value); }).value_or("");
+    auto const place = std::format("{}:{}{}:", finding.file, finding.start.line, column);
+    auto const severity = std::format("{}:", severityName(finding.severity));
+    auto const check = finding.check.value_or(finding.rule);
+    auto const rule =
+        check == finding.rule ? std::format("[{}]", finding.rule) : std::format("[{}/{}]", check, finding.rule);
+
+    return std::format(
+        "{} {} {} {}\n",
+        colored(place, kBold, style),
+        colored(severity, colorOf(finding.severity), style),
+        finding.message,
+        colored(rule, kDim, style)
+    );
+}
+
+/**
+ * @brief Whether a byte continues a UTF-8 character, and so takes no room of its own.
+ */
+bool
+isContinuationByte(char byte)
+{
+    static constexpr auto kMask = 0xC0;
+    static constexpr auto kContinuation = 0x80;
+
+    return (static_cast<unsigned char>(byte) & kMask) == kContinuation;
+}
+
+/**
+ * @brief The source files that findings are about, each read once.
+ */
+using Sources = std::map<std::string, std::vector<std::string>, std::less<>>;
+
+std::vector<std::string> const&
+linesOf(std::string const& file, Sources& sources)
+{
+    auto const [entry, isNew] = sources.try_emplace(file);
+    if (isNew) {
+        auto const text = util::readFileContents(file).value_or("");
+        entry->second = text
+            | std::views::split('\n')
+            | std::views::transform([](auto&& line) { return std::string(std::string_view(line)); })
+            | std::ranges::to<std::vector>();
+    }
+
+    return entry->second;
+}
+
+/**
+ * @brief As many blanks as a text is wide on a terminal. Tabs stay, so that what follows lines up.
+ */
+std::string
+blanksFor(std::string_view text)
+{
+    return text
+        | std::views::filter([](char byte) { return !isContinuationByte(byte); })
+        | std::views::transform([](char byte) { return byte == '\t' ? '\t' : ' '; })
+        | std::ranges::to<std::string>();
+}
+
+/**
+ * @brief The source line of a finding, and a marker below the code it is about.
+ */
+std::string
+excerpt(Finding const& finding, Sources& sources, TextStyle style)
+{
+    auto const& lines = linesOf(finding.file, sources);
+    if (finding.start.line > lines.size())
+        return {};
+
+    auto line = std::string_view(lines[finding.start.line - 1]);
+    if (line.ends_with('\r'))
+        line.remove_suffix(1);
+
+    static constexpr auto kLine = "{:>5} {} {}\n";
+    static constexpr auto kBar = "|";
+    auto const bar = colored(kBar, kDim, style);
+    auto shown = std::format(kLine, finding.start.line, bar, line);
+    if (!finding.start.column.has_value() || *finding.start.column > line.size())
+        return shown;
+
+    // Code that goes on in the next line is marked to the end of this one.
+    auto const first = *finding.start.column - 1;
+    auto const isOneLine = finding.end.has_value() && finding.end->line == finding.start.line;
+    auto const last = isOneLine ? finding.end->column.value_or(line.size() + 1) - 1 : line.size();
+    auto const code = line.substr(first, std::max(last, first + 1) - first);
+    auto const width = static_cast<std::size_t>(std::ranges::count_if(code, std::not_fn(isContinuationByte)));
+    auto const marker = finding.end.has_value() ? "^" + std::string(std::max(width, 1uz) - 1, '~') : "^";
+
+    return shown + std::format(kLine, "", bar, blanksFor(line.substr(0, first)) + colored(marker, kMarkerColor, style));
+}
+
 }  // namespace
 
 std::string_view
@@ -70,22 +196,40 @@ severityName(Severity severity)
 }
 
 std::string
-describe(Finding const& finding)
+toText(std::vector<Finding> findings, TextStyle style)
 {
-    auto const column =
-        finding.start.column.transform([](auto value) { return std::format(":{}", value); }).value_or("");
+    arrange(findings, std::filesystem::current_path());
 
-    return std::format("{}:{}{}: {}: {}", finding.file, finding.start.line, column, finding.rule, finding.message);
+    Sources sources;
+    std::string text;
+    for (auto const& finding : findings) {
+        text += describe(finding, style);
+        if (style.hasSource)
+            text += excerpt(finding, sources, style);
+    }
+
+    return text;
 }
 
 void
 report(std::vector<Finding> findings)
 {
-    sortByPlace(findings);
-    std::ranges::for_each(findings, [](Finding const& finding) {
-        auto const text = describe(finding);
-        output::message(output::MessageLevel{levelOf(finding.severity)}, output::MessageText{text});
-    });
+    static constexpr auto kInfo = "info";
+    static constexpr auto kFinding = "finding";
+    static constexpr auto kFile = "file";
+
+    if (findings.empty())
+        return;
+
+    auto const files = findings | std::views::transform(&Finding::file) | std::ranges::to<std::set>();
+    auto const count = std::format("{} in {}", counted(findings.size(), kFinding), counted(files.size(), kFile));
+    auto const isOnTerminal = output::isPrintedOnTerminal();
+    auto text = toText(
+        std::move(findings), {.hasSource = isOnTerminal, .isColored = isOnTerminal && !output::isColorDisabled()}
+    );
+    text.pop_back();
+    output::print(text);
+    output::message(output::MessageLevel{kInfo}, output::MessageText{count});
 }
 
 std::string
@@ -117,10 +261,7 @@ toJson(Report report)
 
     using Json = nlohmann::ordered_json;
     auto const here = std::filesystem::current_path();
-    for (auto& finding : report.findings)
-        finding.file = shortName(finding.file, here);
-
-    sortByPlace(report.findings);
+    arrange(report.findings, here);
 
     auto findings = Json::array();
     for (auto const& finding : report.findings) {

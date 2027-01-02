@@ -14,7 +14,7 @@ namespace vibe::render {
  * @brief How `vibe cast` shows findings.
  */
 enum class ReportFormat : std::uint8_t {
-    Text,  ///< Messages for people, on stderr.
+    Text,  ///< Lines for people, on stdout.
     Json,  ///< One JSON object for programs, on stdout.
 };
 
@@ -39,6 +39,21 @@ struct Report {
 };
 
 /**
+ * @brief What the text form of findings adds for people who read it on a terminal.
+ */
+struct TextStyle {
+    /**
+     * @brief Whether the source line follows each finding, with a marker below the code it is about.
+     */
+    bool hasSource = false;
+
+    /**
+     * @brief Whether the text is colored.
+     */
+    bool isColored = false;
+};
+
+/**
  * @brief Finds the name of a severity.
  *
  * @param severity The severity
@@ -48,16 +63,21 @@ std::string_view
 severityName(Severity severity);
 
 /**
- * @brief Describes a finding in one line that editors and CI can link to its location.
+ * @brief Writes findings as text, ordered by file, position, and rule.
  *
- * @param finding The finding
- * @return `file:line:column: rule: message`, without the column if it is not known
+ * Each starts with a line that editors, terminals, and CI can link to its location:
+ * `file:line:column: severity: message [check/rule]`, without the column if it is not known, and without the check if it is
+ * not known or named like the rule. Files in the current directory are named relative to it.
+ *
+ * @param findings The findings in any order
+ * @param style What to add
+ * @return The lines, each with its newline
  */
 std::string
-describe(Finding const& finding);
+toText(std::vector<Finding> findings, TextStyle style);
 
 /**
- * @brief Writes findings as messages, ordered by file, position, and rule.
+ * @brief Shows findings to the user on stdout, and then how many there are as a message.
  *
  * @param findings The findings in any order
  */
@@ -65,7 +85,7 @@ void
 report(std::vector<Finding> findings);
 
 /**
- * @brief Writes a report as a JSON object, with the findings ordered as `report` orders them.
+ * @brief Writes a report as a JSON object, with the findings ordered as `toText` orders them.
  *
  * Files in the current directory are named relative to it.
  *

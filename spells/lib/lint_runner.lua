@@ -198,7 +198,7 @@ local function emit(check, findings, suppressed)
             count = count + 1
         end
     end
-    vibe.log.info(("%s: %d finding(s)"):format(check.name, count))
+    vibe.log.debug(("%s: %d finding(s)"):format(check.name, count))
     return count > 0
 end
 
@@ -291,7 +291,7 @@ function M.run(options)
             if ignored(file, rule) then count = count + 1 end
         end
         if count > 0 then
-            vibe.log.info(
+            vibe.log.debug(
                 ("Ignoring %d file(s) under %s for %s"):format(
                     count,
                     table.concat(rule.paths, ", "),
@@ -385,7 +385,7 @@ function M.run(options)
             targetSet[target] = true
         end
         if #targets == 0 then
-            vibe.log.info(("%s: every file is ignored"):format(check.name))
+            vibe.log.debug(("%s: every file is ignored"):format(check.name))
         else
             local plugin = dofile(check.path)
             local originalAddFixit = vibe.fixits.add

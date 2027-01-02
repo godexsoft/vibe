@@ -71,7 +71,7 @@ function M.run(env)
         local written = vibe.files.write(args.report, table.concat(report, "\n") .. "\n")
         if written:has_error() then error(written:error()) end
     end
-    vibe.log.info(
+    vibe.log.debug(
         ("Checked %d files: %d optional accesses, %d checked, %d unchecked, %d in unparsed functions"):format(
             #targets,
             counts.checked + counts.unchecked + counts.unparsed,

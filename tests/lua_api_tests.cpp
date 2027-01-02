@@ -312,6 +312,7 @@ TEST_F(LuaApiTest, StatusMessageAndClockReportToTheUser)
     auto const result = lua_.safe_script(
         R"LUA(
         vibe.log.status("scan", "reading one file")
+        vibe.log.debug("only with --verbose")
         vibe.log.info("plain note")
         vibe.log.warn("careful now")
         vibe.log.error("broken thing")
@@ -328,6 +329,7 @@ TEST_F(LuaApiTest, StatusMessageAndClockReportToTheUser)
         FAIL() << error.what();
     }
 
+    EXPECT_FALSE(stderrText.contains("only with --verbose")) << stderrText;
     EXPECT_TRUE(stderrText.contains("plain note")) << stderrText;
     EXPECT_TRUE(stderrText.contains("careful now")) << stderrText;
     EXPECT_TRUE(stderrText.contains("broken thing")) << stderrText;

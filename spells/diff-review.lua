@@ -158,7 +158,7 @@ local function lint(paths)
     local log, files = vibe.log, args.files
     local reportedError
     local function ignore() end
-    vibe.log = { info = ignore, status = ignore, warn = ignore }
+    vibe.log = { debug = ignore, info = ignore, status = ignore, warn = ignore }
     vibe.log.error = function(text) reportedError = text end
     vibe.log.fatal = function(text)
         reportedError = text

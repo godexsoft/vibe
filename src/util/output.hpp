@@ -112,6 +112,22 @@ bool
 isInteractive();
 
 /**
+ * @brief Checks whether results written with `print` are read on a terminal, rather than in a file or another program.
+ *
+ * @return Whether stdout is a terminal
+ */
+bool
+isPrintedOnTerminal();
+
+/**
+ * @brief Checks whether the user asked for output without colors; see https://no-color.org.
+ *
+ * @return Whether `NO_COLOR` is set
+ */
+bool
+isColorDisabled();
+
+/**
  * @brief Stops the progress animation and clears the transient status line.
  */
 void
