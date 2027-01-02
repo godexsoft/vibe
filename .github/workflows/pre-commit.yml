@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          # The commit before this one, which is the base of a pull request, is linted too.
+          fetch-depth: 2
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31.2.0
@@ -45,3 +48,6 @@ jobs:
             pre-commit run --all-files
           nix develop .#clang --command \
             pre-commit run vibe-check-examples --all-files --hook-stage manual
+
+      - name: Check that skipping clean files hides no findings
+        run: nix develop .#clang --command tools/check-clean-files.sh HEAD^
