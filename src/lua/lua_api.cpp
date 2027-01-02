@@ -4,6 +4,7 @@
 #include "analysis/compilation_database.hpp"
 #include "analysis/project.hpp"
 #include "core/execution.hpp"
+#include "core/profile.hpp"
 #include "core/types.hpp"
 #include "lua/detail/conversions.hpp"
 #include "lua/detail/event_bindings.hpp"
@@ -100,6 +101,8 @@ constexpr auto kRenderCachedFunction = "renderCached";
 constexpr auto kRenderAllFunction = "renderAll";
 constexpr auto kFreezeFunction = "freeze";
 constexpr auto kProjectFunction = "project";
+constexpr auto kProfileModule = "profile";
+constexpr auto kAddFunction = "add";
 constexpr auto kTuiModule = "tui";
 constexpr auto kStatusFunction = "status";
 constexpr auto kFatalFunction = "fatal";
@@ -534,6 +537,13 @@ registerVibeApi(sol::state_view lua)
     templates[kRenderAllFunction] = renderTemplatesParallel;
     templates[kFreezeFunction] = freezeTable;
     vibe[kTemplatesModule] = templates;
+
+    auto profile = lua.create_table();
+    profile[kAddFunction] = [](std::string const& stage, double seconds) {
+        if (core::profile::isEnabled())
+            core::profile::add(stage, seconds);
+    };
+    vibe[kProfileModule] = profile;
 
     vibe[kProjectFunction] = detail::openProject;
     vibe[kEventsFunction] = detail::openEvents;
