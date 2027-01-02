@@ -564,6 +564,21 @@ and assertion calls before running, so one's settings do not affect the other.
 When both run, name their reports with `optional_report` and `move_report`
 instead of `report`.
 
+## Profiling a spell
+
+Set `VIBE_PROFILE` to any value to see where the time of a spell goes:
+
+```sh
+VIBE_PROFILE=1 vibe cast lint paths=src
+```
+
+Vibe prints the stages to stderr, each with its total time and number of calls: one report after `vibe.project`,
+`project:update`, or `vibe.context.process`, and one for what the spell did afterwards. `lint` adds a stage for each
+check that had files to check. Stages that run on several threads add up their time, so a stage can take longer than the
+spell. Stages marked `(wall)` show elapsed time. A stage can be part of another one. Results that checks share, such as
+types, count for the check that asks first. Spells add stages of their own with
+[`vibe.profile.add`](lua_api.md#progress-and-messages).
+
 ## Editor diagnostics
 
 `lsp` is an experimental language server. It runs the `lint` checks on a C++ file when you open or save it, shows the

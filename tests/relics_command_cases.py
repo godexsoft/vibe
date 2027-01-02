@@ -97,6 +97,10 @@ def check_clean_files(root):
     check(lint("clean=check")[0] == both, "clean=check skipped files")
     output = lint(VIBE_PROFILE="1")[1]
     check("find unchecked files" in output, "the profile ends before the spell")
+    check("check: " not in output, "the profile shows checks that had nothing to do")
+    output = lint("clean=check", VIBE_PROFILE="1")[1]
+    check("check: file-check" in output and "check: declarations-check" in output, output)
+    check("Profile" not in lint("clean=check")[1], "a profile is printed without VIBE_PROFILE")
 
     box.write_text("struct Box { long size(); };\n")
     checked, output = lint()

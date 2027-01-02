@@ -438,6 +438,7 @@ function M.run(options)
                 dirty[finding.file or ""] = true
                 return originalAddFinding(finding)
             end
+            local started = vibe.monotonicSeconds()
             local ok, result = pcall(plugin.run, {
                 args = settingsOf(check),
                 targets = targets,
@@ -446,6 +447,7 @@ function M.run(options)
                 declarations = function() return declarations(project, targets) end,
                 baseDir = check.baseDir,
             })
+            vibe.profile.add("check: " .. check.name, vibe.monotonicSeconds() - started)
             if ok and type(result) == "table" then found = emit(check, result, suppressed) or found end
             vibe.fixits.add, vibe.findings.add = originalAddFixit, originalAddFinding
             if not ok then error(result) end

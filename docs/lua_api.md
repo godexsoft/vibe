@@ -45,6 +45,7 @@ The functions are grouped in modules, such as `vibe.files` and `vibe.log`.
 | `vibe.tui.run(app)`                                                                          | The value given to `vibe.tui.quit`; see [Terminal interfaces](#terminal-interfaces)                |
 | `vibe.decodeJson(text)`                                                                      | Lua tables and values for the JSON text                                                            |
 | `vibe.monotonicSeconds()`                                                                    | Seconds on a monotonic clock (not a Result)                                                        |
+| `vibe.profile.add(stage, seconds)`                                                           | Nothing (not a Result); adds to a stage of the [profile](spells.md#profiling-a-spell)              |
 
 ## Working with the Result Type
 
@@ -931,6 +932,9 @@ vibe.log.status("scan", #files .. " files")
 local context = vibe.context.process(files):value()
 vibe.log.info(("scanned in %.2fs"):format(vibe.monotonicSeconds() - started))
 ```
+
+To show such times only when asked for, give them to `vibe.profile.add(stage, seconds)`. They appear in the
+[profile](spells.md#profiling-a-spell), where times of the same stage add up. Without `VIBE_PROFILE` the call does nothing.
 
 ## Findings
 
