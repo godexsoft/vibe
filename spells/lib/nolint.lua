@@ -69,8 +69,8 @@ local function lineComment(line, state)
             i = i + 2
         elseif two == "//" then
             return line:sub(i + 2)
-        elseif line:sub(i):match("^R\"([^%s%(%)\\]*)%(") then
-            local delimiter = line:sub(i):match("^R\"([^%s%(%)\\]*)%(")
+        elseif char == "R" and line:match("^R\"([^%s%(%)\\]*)%(", i) then
+            local delimiter = line:match("^R\"([^%s%(%)\\]*)%(", i)
             state.raw = delimiter
             i = i + #delimiter + 3
         elseif char == "\"" or char == "'" then
@@ -84,7 +84,10 @@ local function lineComment(line, state)
     if state.quote and not line:match("\\%s*$") then state.quote = nil end
 end
 
+-- The checks that each line suppresses, and the directives that have no counterpart.
 function M.parse(source)
+    -- Nearly every file ends here. Looking for comments takes longer than most checks.
+    if not source:find("NOLINT", 1, true) then return {}, {} end
     local rules, nextLine, active, issues, state = {}, {}, {}, {}, {}
     local line = 0
     for text in (source .. "\n"):gmatch("(.-)\n") do
