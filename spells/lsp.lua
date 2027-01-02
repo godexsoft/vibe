@@ -95,7 +95,8 @@ local events = vibe.events({
     patterns = patterns,
 }):value()
 
-local open, fixes, linted = {}, {}, {} -- By file: the URI, the fixes, and the text they belong to.
+-- By file: the URI, the fixes with the text they belong to, the text the project read, and the editor's text.
+local open, fixes, linted, edited = {}, {}, {}, {}
 
 -- One project serves every lint run; `refresh` keeps it up to date, and `save` makes the next start fast.
 local live
@@ -177,7 +178,7 @@ local severities = { error = 1, warning = 2, note = 3 }
 
 local function check(file)
     if not open[file] then return end
-    fixes[file], linted[file] = {}, nil
+    fixes[file], linted[file] = nil, nil
     local read = vibe.files.read(file)
     if read:has_error() then return publish(file, array({})) end
     local source = read:value()
@@ -229,16 +230,7 @@ local function check(file)
             }
         end
     end
-    for _, fix in ipairs(vibe.fixits.list()) do
-        local edits = array({})
-        for _, edit in ipairs(fix.edits) do
-            edits[#edits + 1] = {
-                newText = edit.text,
-                range = { start = position(source, edit.startByte), ["end"] = position(source, edit.endByte) },
-            }
-        end
-        fixes[file][#fixes[file] + 1] = { title = fix.title, edits = edits }
-    end
+    fixes[file] = { source = source, list = vibe.fixits.list() }
     publish(file, diagnostics)
     collectgarbage()
 end
@@ -246,6 +238,41 @@ end
 local function tryCheck(file)
     local ok, problem = pcall(check, file)
     if not ok then vibe.log.error(tostring(problem)) end
+end
+
+-- A function that moves an edit of one text to the same place in another. It returns nil for an edit that touches
+-- what changed between the two, such as a fix that was applied already.
+local function mover(old, new)
+    if old == new then
+        return function(first, last) return first, last end
+    end
+    local shortest, before, after = math.min(#old, #new), 0, 0
+    while before < shortest and old:byte(before + 1) == new:byte(before + 1) do
+        before = before + 1
+    end
+    while after < shortest - before and old:byte(#old - after) == new:byte(#new - after) do
+        after = after + 1
+    end
+    local shift = #new - #old
+
+    return function(first, last)
+        if last < before then return first, last end
+        if first > #old - after then return first + shift, last + shift end
+    end
+end
+
+-- The edits of a fix as the editor takes them, or nil when one of them has no place in its text.
+local function editsFor(fix, text, move)
+    local edits = array({})
+    for _, edit in ipairs(fix.edits) do
+        local first, last = move(edit.startByte, edit.endByte)
+        if not first then return nil end
+        edits[#edits + 1] = {
+            newText = edit.text,
+            range = { start = position(text, first), ["end"] = position(text, last) },
+        }
+    end
+    return edits
 end
 
 local function codeActions(uri, range)
@@ -260,11 +287,18 @@ local function codeActions(uri, range)
         end
     end
     local actions = array({})
-    for _, fix in ipairs(fixes[file] or {}) do
-        for _, edit in ipairs(fix.edits) do
-            if edit.range.start.line <= range["end"].line and edit.range["end"].line >= range.start.line then
-                actions[#actions + 1] =
-                    { title = fix.title, kind = "quickfix", edit = { changes = { [uri] = fix.edits } } }
+    local known = fixes[file]
+    if not known then return actions end
+    local text = edited[file] or known.source
+    local move = mover(known.source, text)
+    for _, fix in ipairs(known.list) do
+        local edits = editsFor(fix, text, move)
+        for _, edit in ipairs(edits or {}) do
+            -- A line that is inserted between two others belongs to both; the finding is often on the first.
+            local first, last = edit.range.start, edit.range["end"]
+            local isBetween = first.character == 0 and first.line == last.line and last.character == 0
+            if first.line - (isBetween and 1 or 0) <= range["end"].line and last.line >= range.start.line then
+                actions[#actions + 1] = { title = fix.title, kind = "quickfix", edit = { changes = { [uri] = edits } } }
                 break
             end
         end
@@ -280,7 +314,7 @@ local function answer(request)
             id = request.id,
             result = {
                 capabilities = {
-                    textDocumentSync = { openClose = true, change = 0, save = true },
+                    textDocumentSync = { openClose = true, change = 1, save = true },
                     codeActionProvider = true,
                 },
             },
@@ -288,12 +322,17 @@ local function answer(request)
     elseif method == "textDocument/didOpen" or method == "textDocument/didSave" then
         local file = fileOf(params.textDocument.uri)
         open[file] = params.textDocument.uri
+        edited[file] = params.textDocument.text or edited[file]
         touched[file] = true
         enqueue(file, true)
+    elseif method == "textDocument/didChange" then
+        -- Only fixes use this text. The checks wait for a save, since they read the files of the project.
+        local changes = params.contentChanges
+        edited[fileOf(params.textDocument.uri)] = changes[#changes].text
     elseif method == "textDocument/didClose" then
         local file = fileOf(params.textDocument.uri)
         if open[file] then publish(file, array({})) end
-        open[file], fixes[file], linted[file] = nil, nil, nil
+        open[file], fixes[file], linted[file], edited[file] = nil, nil, nil, nil
     elseif method == "textDocument/codeAction" then
         send({ id = request.id, result = codeActions(params.textDocument.uri, params.range) })
     elseif request.id and method then

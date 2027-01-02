@@ -20,6 +20,15 @@ OPTIONAL = SAFE.replace("int*", "std::optional<int>")
 USER = '#include "find.hpp"\n\nint use()\n{\n    auto const found = find();\n    return *found;\n}\n'
 OTHER = "int other();\n"
 DOCUMENTED = "#pragma once\n/** @brief Adds.\n * @param wrong Not there. */\nint add(int a);\n\nint bare();\n"
+GAP_CHECK = """
+local M = { name = "gap" }
+function M.run(env)
+    local file = env.targets[1]
+    vibe.fixits.add({ title = "Add a line", edits = { vibe.fixits.insert(file, 14, "\\n") } })
+    return { { file = file, line = 2, rule = "gap", message = "add a line below" } }
+end
+return M
+"""
 UNCHECKED = "unchecked access to optional"
 
 
@@ -250,6 +259,51 @@ def check_ranges(root):
     assert server.process.wait(PATIENCE) == 0, server.errors
 
 
+def check_inserted_lines(root):
+    """The fix that inserts a line is offered on both lines around it, and on no other."""
+    project = root / "insert"
+    checks = project / ".spells" / "lib" / "lint_checks"
+    checks.mkdir(parents=True)
+    (checks / "gap.lua").write_text(GAP_CHECK)
+    (project / "src").mkdir()
+    (project / "src" / "gap.cpp").write_text("int a;\nint b;\nint c;\nint d;\n")
+    server = Server(project, root / "insert-relics", "checks=gap")
+    server.request("initialize", {"rootUri": project.as_uri()})
+    server.notify("didOpen", "src/gap.cpp")
+    server.diagnostics("src/gap.cpp")
+    offered = []
+    for line in range(4):
+        cursor = {"line": line, "character": 2}
+        where = {"textDocument": {"uri": server.uri("src/gap.cpp")}, "range": {"start": cursor, "end": cursor}}
+        if server.request("textDocument/codeAction", where):
+            offered.append(line)
+    assert offered == [1, 2], offered
+
+    def fixes_in(text):
+        """Tell the server about unsaved text, and apply each fix it offers to that text."""
+        document = {"uri": server.uri("src/gap.cpp"), "version": 2}
+        change = {"textDocument": document, "contentChanges": [{"text": text}]}
+        server.send_together(("textDocument/didChange", change))
+        everything = {"start": {"line": 0, "character": 0}, "end": {"line": 100, "character": 0}}
+        results = []
+        for action in server.request("textDocument/codeAction", {"textDocument": document, "range": everything}):
+            (edit,) = action["edit"]["changes"][document["uri"]]
+            lines = text.splitlines(keepends=True)
+            assert edit["range"]["start"] == edit["range"]["end"] and edit["range"]["start"]["character"] == 0, edit
+            lines.insert(edit["range"]["start"]["line"], edit["newText"])
+            results.append("".join(lines))
+        return results
+
+    saved = "int a;\nint b;\nint c;\nint d;\n"
+    assert fixes_in(saved) == ["int a;\nint b;\n\nint c;\nint d;\n"]
+    assert fixes_in("// \u00e4\n\n" + saved) == ["// \u00e4\n\nint a;\nint b;\n\nint c;\nint d;\n"], "it moves along"
+    assert fixes_in(saved + "int e;\n") == ["int a;\nint b;\n\nint c;\nint d;\nint e;\n"]
+    assert fixes_in("int a;\nint b;\n\nint c;\nint d;\n") == [], "it was applied already"
+    assert fixes_in(saved) == ["int a;\nint b;\n\nint c;\nint d;\n"], "an undo brings it back"
+    server.process.stdin.close()
+    assert server.process.wait(PATIENCE) == 0, server.errors
+
+
 def check_pieces(root):
     """Messages arrive in pieces of any size, with other headers and spellings; a length counts bytes."""
     server = Server(root / "project", root / "piece-relics")
@@ -357,6 +411,7 @@ def main():
 
         check_paths(root)
         check_ranges(root)
+        check_inserted_lines(root)
         check_pieces(root)
         check_broken_input(root)
         check_relics(root / "project", root / "session-relics")

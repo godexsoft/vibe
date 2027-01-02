@@ -152,7 +152,12 @@ function M.check(source, root, addSpacingFix, addReplacementFix)
                             "member-spacing",
                             "add a blank line after a member with a preceding comment"
                         )
-                        if items[index + 1] == following then offerSpacingFix(following, "member-spacing") end
+                        -- The comment of the next member moves down with it; one behind this member stays.
+                        local below = items[index + 1]
+                        if not startsLine(below) then below = items[index + 2] end
+                        if below and not below:text(source):match("^//[/!]<") then
+                            offerSpacingFix(below, "member-spacing")
+                        end
                     end
                 end
             end
