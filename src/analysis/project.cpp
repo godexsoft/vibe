@@ -54,6 +54,10 @@ sourceFiles(std::vector<std::filesystem::path> const& paths)
 std::string
 fileKey(std::filesystem::path const& path)
 {
+    // Asking for the working directory takes much longer than making a key, and queries make one each time.
+    if (path.is_absolute())
+        return path.lexically_normal().string();
+
     std::error_code error;
 
     return fileKey(path, std::filesystem::current_path(error));
