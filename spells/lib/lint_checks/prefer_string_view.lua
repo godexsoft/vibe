@@ -1,7 +1,7 @@
 -- Find `char const*` parameters of functions and lambdas, where std::string_view keeps the length and takes any string.
 -- Allowed are parameters whose type something else decides: extern "C" functions, C variadic functions, literal
 -- operators, and overloads that stand beside one with std::string_view.
-local M = { name = "prefer-string-view", tree = true }
+local M = { name = "prefer-string-view", scope = "file", tree = true }
 
 local scopes = { translation_unit = true, declaration_list = true, field_declaration_list = true }
 local parameterKinds = { parameter_declaration = true, optional_parameter_declaration = true }

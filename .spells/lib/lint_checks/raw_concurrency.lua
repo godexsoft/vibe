@@ -1,6 +1,7 @@
 -- raw-concurrency: threads, futures, and execution contexts that bypass the shared stdexec context.
 local M = {}
 M.name = "raw-concurrency"
+M.scope = "file"
 M.tree = true
 
 function M.run(env)

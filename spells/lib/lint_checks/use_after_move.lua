@@ -1,5 +1,5 @@
 -- use-after-move: uses of variables after std::move or std::forward on some path.
-local M = { name = "use-after-move", tree = true, flow = true }
+local M = { name = "use-after-move", scope = "declarations", tree = true, flow = true }
 
 function M.run(env)
     local args = env.args

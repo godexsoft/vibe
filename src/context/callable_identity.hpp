@@ -29,7 +29,7 @@ constexpr auto kEllipsis = "...";
  * @param rhs The second parameter list
  * @return Whether the lists declare the same template shape
  */
-inline bool
+[[nodiscard]] inline bool
 hasSameTemplateShape(std::vector<TemplateParameter> const& lhs, std::vector<TemplateParameter> const& rhs)
 {
     return lhs.size() == rhs.size() && std::ranges::all_of(std::views::zip(lhs, rhs), [](auto const& pair) {
@@ -181,7 +181,7 @@ appendTemplateShape(std::string& signature, std::vector<TemplateParameter> const
  * @return The identity key
  */
 template <typename Callable, typename Spelling = SourceSpelling>
-std::string
+[[nodiscard]] std::string
 signatureKey(Callable const& callable, bool includeOwner = true, Spelling const& spelling = {})
 {
     static constexpr auto kDestructorMarker = "~";
@@ -250,7 +250,7 @@ signatureKey(Callable const& callable, bool includeOwner = true, Spelling const&
  * @return The owning record or namespace, such as `::api::Reader`
  */
 template <typename Callable>
-std::string_view
+[[nodiscard]] std::string_view
 signatureScope(Callable const& callable)
 {
     if constexpr (std::same_as<Callable, MemberFunction>) {
@@ -276,7 +276,7 @@ signatureScope(Callable const& callable)
  * @return The identity key
  */
 template <typename Callable>
-std::string
+[[nodiscard]] std::string
 canonicalKey(Callable const& callable, type_identity::TypeNormalizer const& normalizer, bool includeOwner = true)
 {
     // Parameters of enclosing class templates come first, so `Box::put(T)` declared in the class and
@@ -302,10 +302,29 @@ canonicalKey(Callable const& callable, type_identity::TypeNormalizer const& norm
  * @return The identity key
  */
 template <typename Callable>
-std::string
+[[nodiscard]] std::string
 identityKey(Callable const& callable)
 {
     return callable.identityKey.empty() ? signatureKey(callable) : callable.identityKey;
+}
+
+/**
+ * @brief Whether a function is really a call of a macro with a body, such as `TEST(Suite, Name) { ... }`.
+ *
+ * Only constructors, destructors, conversions, and deduction guides have no return type, and except for the last, they
+ * have an owner.
+ *
+ * @param function The function
+ * @return Whether nothing can call it by its name
+ */
+[[nodiscard]] inline bool
+isMacroCall(Function const& function)
+{
+    return function.returnType.empty()
+        && function.qualifiedOwner.empty()
+        && function.declaringRecord.empty()
+        && !function.qualifiers.isConversion
+        && !function.qualifiers.isDeductionGuide;
 }
 
 /**

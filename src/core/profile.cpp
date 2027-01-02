@@ -69,6 +69,9 @@ report(std::string_view title)
         stages = std::exchange(reg.stages, {});
     }
 
+    if (stages.empty())
+        return;
+
     std::println(stderr, kProfile, title);
     for (auto const& stage : stages)
         std::println(stderr, kProfileFormat, stage.name, stage.seconds, stage.calls);

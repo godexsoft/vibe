@@ -13,7 +13,7 @@ namespace vibe::core::profile {
  *
  * @return Whether profiling is on
  */
-bool
+[[nodiscard]] bool
 isEnabled();
 
 /**
@@ -28,7 +28,7 @@ void
 add(std::string_view stage, double seconds);
 
 /**
- * @brief Prints every stage's total time and call count to stderr, then clears them.
+ * @brief Prints every stage's total time and call count to stderr, then clears them. Prints nothing without stages.
  *
  * @param title The heading of the report
  */

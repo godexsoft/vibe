@@ -284,6 +284,9 @@ end
 | `files()`, `tree(path)`, `source(path)` | The scanned files, and a file's tree and text; other files are read and parsed on request                                                                                                                                                 |
 | `update(files)`                         | A Result with `{ changed, removed, declarationsChanged }`; see [Updating a project](#updating-a-project)                                                                                                                                  |
 | `save()`                                | A Result without a value once a relic holds the project as it is now; see [Updating a project](#updating-a-project)                                                                                                                       |
+| `parse(files)`                          | Nothing; parses files on worker threads, for a spell that will ask for most of their trees                                                                                                                                                |
+| `findUnchecked(checks)`                 | For each `{ check, files, declarations }`, the files that are not known to be clean, or `nil` without relics; see [Remembering clean files](#remembering-clean-files)                                                                     |
+| `rememberClean(checks)`                 | A Result without a value once the files of each check are remembered as clean                                                                                                                                                             |
 | `typeOf(node[, { byName = true }])`     | The expression's Type, or `nil` when the rules cannot tell                                                                                                                                                                                |
 | `declarationOf(identifier)`             | `{ kind, name, node, initializer, type, record, identityKey, specializationOf }`; callable identity fields appear when a direct call resolves to one candidate; kind is `local`, `parameter`, `capture`, `field`, `global`, or `function` |
 | `callTargets(call)`                     | `{ candidates, ambiguous, member, constructs }`, the overloads left after filtering by arguments and receiver; each candidate has `qualifiedName`, `identityKey`, optional `specializationOf`, `parameterTypes`, and `locations`          |
@@ -404,6 +407,25 @@ report ambiguity explicitly. Spells must not treat an unknown answer as proof th
 
 Flow methods accept nodes from the Flow's own tree. A node from another tree, including another file
 in the same Project, raises an error. `latest` and `latestBefore` check every event node as well.
+
+### Remembering clean files
+
+A spell that checks files can skip those that were clean in an earlier run, as the shared lint runner does:
+
+```lua
+local request = { check = "my-check 1 limit=80", files = files, declarations = true }
+local unchecked = project:findUnchecked({ request })
+local toCheck = unchecked and unchecked[1] or files
+-- ... check the files in toCheck, and collect the clean ones together with those that were skipped ...
+request.files = clean
+project:rememberClean({ request })
+```
+
+`check` must identify the check with everything that decides its answer besides the files: its name, its settings, and
+its code. A file is not known to be clean after its path or text changed. With `declarations = true`, neither is one
+that refers to a declaration that changed, directly or through the types of other declarations. Use this when the check
+asks for types, declarations, or flows. Locations, documentation, and function bodies in other files do not count. What is
+remembered lies beside the [relics](../README.md#relics) of the project, and `vibe relics purge` removes it too.
 
 ### Checking files in parallel
 

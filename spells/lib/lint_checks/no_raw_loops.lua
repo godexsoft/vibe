@@ -1,6 +1,6 @@
 -- Identify ordinary loops whose iteration is expressible as a range or algorithm.
 -- Stateful parsing, graph/worklist traversal, and coupled cursor advancement keep their loops.
-local M = { name = "no-raw-loops", tree = true }
+local M = { name = "no-raw-loops", scope = "file", tree = true }
 
 local function candidate(node, source)
     local kind = node:type()

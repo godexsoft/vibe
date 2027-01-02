@@ -92,7 +92,7 @@ public:
      * @param root The project root; the current directory unless one is named
      * @return The store, or why the project has none
      */
-    static std::expected<Store, std::string>
+    [[nodiscard]] static std::expected<Store, std::string>
     open(std::filesystem::path const& root = kDefaultProjectRoot);
 
     /**
@@ -185,6 +185,25 @@ public:
         std::vector<std::string> files = {},
         Limits const& limits = {}
     ) const;
+
+    /**
+     * @brief Loads what `saveMarks` saved.
+     *
+     * @return The marks, the latest first; none when there are none or they are damaged
+     */
+    [[nodiscard]] std::vector<std::uint64_t>
+    loadMarks() const;
+
+    /**
+     * @brief Saves marks, which tell that something with a certain hash is known, such as a file without findings.
+     *
+     * Earlier marks stay, up to a million in total. When two processes save at once, the marks of one can get lost.
+     *
+     * @param marks The marks that were used or made now
+     * @return Nothing on success, or why they could not be saved
+     */
+    [[nodiscard]] std::expected<void, std::string>
+    saveMarks(std::vector<std::uint64_t> marks) const;
 
     /**
      * @brief Describes the relics.

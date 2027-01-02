@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <limits>
 #include <ranges>
 #include <string>
@@ -163,7 +164,7 @@ ModelIndex::ModelIndex(Context const& context)
         }
     }
 
-    for (auto const& function : context.functions) {
+    for (auto const& function : context.functions | std::views::filter(std::not_fn(callable_identity::isMacroCall))) {
         auto const name = lastComponent(function.name);
         auto callable = makeCallable(function, name, {}, parentScope(function.name));
         if (callable.isNoreturn)

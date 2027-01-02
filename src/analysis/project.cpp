@@ -7,18 +7,24 @@
 #include "analysis/resolver.hpp"
 #include "analysis/syntax.hpp"
 #include "context/declaration_comparison.hpp"
+#include "context/declaration_digests.hpp"
 #include "context/scope_lookup.hpp"
 #include "context/type_identity.hpp"
+#include "core/execution.hpp"
+#include "core/profile.hpp"
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
 #include "parse/source_scan.hpp"
+#include "relic/store.hpp"
 #include "util/file_io.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -27,6 +33,7 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -189,13 +196,13 @@ Project::file(std::filesystem::path const& path)
             return found->second.get();
     }
 
-    auto contents = util::readFileContents(path);
+    auto const contents = source(path);
     if (not contents.has_value())
-        return std::unexpected(std::move(contents).error());
+        return std::unexpected(contents.error());
 
     auto entry = std::make_unique<File>();
     entry->path = path;
-    entry->source = std::move(*contents);
+    entry->source = contents->get();
     if (!entry->source.empty()) {
         auto tree = parse::parseCpp(SourceText{entry->source});
         if (not tree.has_value())
@@ -215,6 +222,56 @@ Project::file(std::filesystem::path const& path)
         byTree_.emplace(found->second->tree.get(), found->second.get());
 
     return found->second.get();
+}
+
+std::expected<std::reference_wrapper<std::string const>, std::string>
+Project::source(std::filesystem::path const& path)
+{
+    auto key = fileKey(path);
+    {
+        std::shared_lock const lock(filesMutex_);
+        if (auto const parsed = files_.find(key); parsed != files_.end())
+            return std::cref(parsed->second->source);
+
+        if (auto const read = sources_.find(key); read != sources_.end())
+            return std::cref(*read->second);
+    }
+
+    auto contents = util::readFileContents(path);
+    if (!contents.has_value())
+        return std::unexpected(std::move(contents).error());
+
+    // As in `file`, the first thread that read the file wins.
+    std::unique_lock const lock(filesMutex_);
+    auto& kept = sources_[std::move(key)];
+    if (kept == nullptr)
+        kept = std::make_unique<std::string const>(std::move(*contents));
+
+    return std::cref(*kept);
+}
+
+void
+Project::parse(std::vector<std::filesystem::path> const& paths)
+{
+    core::profile::Timer const timer("parse files (wall)");
+    core::parallelFor(paths.size(), [&](std::size_t index) { std::ignore = file(paths[index]); });
+}
+
+DeclarationDigests const&
+Project::declarationDigests()
+{
+    std::call_once(digestsOnce_, [this] {
+        core::profile::Timer const timer("digest declarations (wall)");
+        digests_ = std::make_unique<DeclarationDigests>(context_);
+    });
+
+    return *digests_;
+}
+
+std::optional<relic::Store> const&
+Project::relics() const
+{
+    return options_.relics;
 }
 
 Project::File*

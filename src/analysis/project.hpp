@@ -4,9 +4,11 @@
 #include "analysis/model_index.hpp"
 #include "analysis/node_key.hpp"
 #include "analysis/resolver.hpp"
+#include "context/declaration_digests.hpp"
 #include "core/types.hpp"
 #include "parse/source_processing.hpp"
 #include "parse/source_scan.hpp"
+#include "relic/store.hpp"
 #include "util/treesitter.hpp"
 #include "util/treesitter_node.hpp"
 
@@ -18,6 +20,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
@@ -166,7 +169,7 @@ public:
      * @param options What to resolve and which trees to keep
      * @return The project, or the first failure
      */
-    static std::expected<std::shared_ptr<Project>, std::string>
+    [[nodiscard]] static std::expected<std::shared_ptr<Project>, std::string>
     load(std::vector<SourceFile> const& files, Options const& options);
 
     /**
@@ -182,7 +185,7 @@ public:
      * @param files The files that were edited, added, or removed; naming an unchanged file does no harm
      * @return The new project and what changed, or the first failure
      */
-    std::expected<ProjectUpdate, std::string>
+    [[nodiscard]] std::expected<ProjectUpdate, std::string>
     update(std::vector<std::filesystem::path> const& files);
 
     /**
@@ -218,8 +221,42 @@ public:
      * @param path The file, absolute or relative to the working directory
      * @return The file, or why it could not be read or parsed
      */
-    std::expected<File*, std::string>
+    [[nodiscard]] std::expected<File*, std::string>
     file(std::filesystem::path const& path);
+
+    /**
+     * @brief A file's text, without parsing the file.
+     *
+     * @param path The file, absolute or relative to the working directory
+     * @return The text, the same that `file` gives, or why the file could not be read
+     */
+    [[nodiscard]] std::expected<std::reference_wrapper<std::string const>, std::string>
+    source(std::filesystem::path const& path);
+
+    /**
+     * @brief Parses files in parallel, for spells that will ask for all of their trees. Skips files with an error, which
+     * `file` reports.
+     *
+     * @param paths The files
+     */
+    void
+    parse(std::vector<std::filesystem::path> const& paths);
+
+    /**
+     * @brief The digests of declarations, built on first use.
+     *
+     * @return The digests
+     */
+    [[nodiscard]] DeclarationDigests const&
+    declarationDigests();
+
+    /**
+     * @brief Where the project keeps its relics.
+     *
+     * @return The store, or nothing when it keeps none
+     */
+    [[nodiscard]] std::optional<relic::Store> const&
+    relics() const;
 
     /**
      * @brief The file a tree belongs to.
@@ -227,7 +264,7 @@ public:
      * @param tree A tree from `file()`
      * @return The file, or nothing for trees the project does not own
      */
-    File*
+    [[nodiscard]] File*
     fileOf(ts::Tree const* tree);
 
     /**
@@ -235,7 +272,7 @@ public:
      *
      * @return The index
      */
-    ModelIndex const&
+    [[nodiscard]] ModelIndex const&
     index();
 
     /**
@@ -244,7 +281,7 @@ public:
      * @param file A file of this project
      * @return The resolver
      */
-    Resolver&
+    [[nodiscard]] Resolver&
     resolver(File& file);
 
     /**
@@ -254,7 +291,7 @@ public:
      * @param function The function definition or lambda expression
      * @return The flow
      */
-    Flow const&
+    [[nodiscard]] Flow const&
     flow(File& file, ts::Node const& function);
 
     /**
@@ -317,6 +354,9 @@ private:
     mutable std::shared_mutex filesMutex_;
     std::unordered_map<std::string, std::unique_ptr<File>> files_;
     std::unordered_map<ts::Tree const*, File*> byTree_;
+    std::unordered_map<std::string, std::unique_ptr<std::string const>> sources_;
+    std::once_flag digestsOnce_;
+    std::unique_ptr<DeclarationDigests> digests_;
     std::once_flag indexOnce_;
     std::unique_ptr<ModelIndex> index_;
     std::once_flag lookupOnce_;
@@ -342,7 +382,7 @@ private:
  * @param path The path
  * @return The key
  */
-std::string
+[[nodiscard]] std::string
 fileKey(std::filesystem::path const& path);
 
 /**
@@ -353,7 +393,7 @@ fileKey(std::filesystem::path const& path);
  * @param directory The absolute directory that a relative path starts from
  * @return The key
  */
-std::string
+[[nodiscard]] std::string
 fileKey(std::filesystem::path const& path, std::filesystem::path const& directory);
 
 }  // namespace vibe::analysis

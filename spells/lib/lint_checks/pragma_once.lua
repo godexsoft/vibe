@@ -1,5 +1,5 @@
 -- Require a single, first-line header guard convention.
-local M = { name = "pragma-once" }
+local M = { name = "pragma-once", scope = "file" }
 
 function M.run(env)
     local findings = {}

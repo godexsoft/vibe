@@ -1,5 +1,5 @@
 -- optional-access: dereferences of optionals that no earlier check covers.
-local M = { name = "optional-access", tree = true, flow = true }
+local M = { name = "optional-access", scope = "declarations", tree = true, flow = true }
 
 function M.run(env)
     local args = env.args
