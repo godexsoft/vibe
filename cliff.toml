@@ -30,6 +30,10 @@ filter_unconventional = false
 filter_commits = false
 tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+(-b[0-9]+|-rc[0-9]+)?$"
 sort_commits = "oldest"
+# The commit of #68 has the title of another change.
+commit_preprocessors = [
+  { pattern = "^feat: Findings API \\(#68\\)", replace = "feat: Lint for string views instead of char pointers (#68)" },
+]
 commit_parsers = [
   { message = "^feat", group = "Features" },
   { message = "^fix", group = "Fixes" },

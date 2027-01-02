@@ -48,7 +48,7 @@ The C++ standard library comes from the toolchain: libstdc++ from GCC 16.2 on Li
 
 | Package                         | Version | License                                                 |
 | ------------------------------- | ------- | ------------------------------------------------------- |
-| vibe                            | 0.1.0   | MIT                                                     |
+| vibe                            | 0.2.0   | MIT                                                     |
 | cmark                           | 0.31.2  | BSD-2-Clause                                            |
 | Lua                             | 5.4.9   | MIT                                                     |
 | spdlog                          | 1.17.0  | MIT                                                     |
