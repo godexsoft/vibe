@@ -568,7 +568,7 @@ vim.lsp.enable("vibe")
 
 The server keeps one project in memory. A save scans only the saved file. When a declaration changed, the server also checks
 the other open files. It notices files that another program changes, such as `git checkout`, within a few
-seconds. It does not see unsaved text.
+seconds. It checks a file when it is saved. Fixes stay in the right place while you edit, but new findings wait for the next save.
 
 After 30 seconds without a change, and when the editor stops it, the server saves its scan as a [relic](../README.md#relics), so that the
 next start needs no scan. `save_after=SECONDS` changes the time.

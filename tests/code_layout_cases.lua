@@ -132,6 +132,32 @@ layout.check(
 )
 assert(#commentOffsets == 1, "one gap needs one blank line")
 assert(withComment:sub(commentOffsets[1] + 1):find("^    // Keep"), "do not split a comment from its statement")
+local documentedMembers = [[
+struct Position {
+    /** The line. */
+    int line;
+    /** The column. */
+    int column;
+    // The file.
+    int file; ///< Its index.
+    int after;
+    /** Continued behind. */
+    int last; ///< First line,
+              ///< and second.
+    int end;
+};
+]]
+local memberOffsets = {}
+layout.check(
+    documentedMembers,
+    vibe.cpp.parse(documentedMembers):value():rootNode(),
+    function(byte) memberOffsets[#memberOffsets + 1] = byte end
+)
+table.sort(memberOffsets)
+assert(#memberOffsets == 3, "member-spacing fixes: " .. #memberOffsets)
+for index, text in ipairs({ "    /** The column", "    // The file", "    int after;" }) do
+    assert(documentedMembers:sub(memberOffsets[index] + 1, memberOffsets[index] + #text) == text, text)
+end
 local guard = [[
 void check(Node root) {
     if (root.isNull())
